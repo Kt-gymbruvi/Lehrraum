@@ -6,6 +6,8 @@ import { AbdeckEbene, ScheinwerferEbene } from '../fenster/Zeigen.tsx'
 import { neuesInstrument, type Instrument, type InstrumentArt } from '../kern/instrumente.ts'
 import { GANZ_ABGEDECKT, SCHEINWERFER_START, type Abdeckung, type Scheinwerfer } from '../kern/zeigen.ts'
 import { einzufuegen, neueAblage, type Ablage } from '../kern/ablage.ts'
+import { eingefuegterText, KOPIE_HINWEIS, textZumEinfuegen, wasEinfuegen } from '../kern/einfuegen.ts'
+import type { Menuepunkt } from './Kontextmenue.tsx'
 import { AUSWAHL_RAND, geloest, gruppiert, istEineGruppe, type AuswahlArt } from '../kern/auswahl.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
@@ -34,12 +36,12 @@ import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
 /** Steht nach dem Kopieren in der Zwischenablage des Systems (eingefügt wird in der Tafel die Kopie selbst) */
-const KOPIE_HINWEIS = 'Aus einer Lehrraum-Tafel kopiert – einfügen lässt es sich nur in einer Lehrraum-Tafel.'
 import { Pruefansicht } from './Pruefansicht.tsx'
 import { Seitenleiste } from './Seitenleiste.tsx'
 import { Bearbeiten, Kontextkapsel, WERKZEUGE, Werkzeugleiste } from './Werkzeugleiste.tsx'
 import { Zeichenflaeche, type Werkzeug } from './Zeichenflaeche.tsx'
 
+type Ort = { x: number; y: number }
 type Speicherstand = 'laedt' | 'gespeichert' | 'ungespeichert' | 'fehler'
 const SPEICHERTEXT: Record<Speicherstand, string> = {
   laedt: 'Wird geladen …',
@@ -510,16 +512,80 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     setWerkzeug('auswahl')
     setAuswahl([neu.id])
   }
-  /** Fügt die Kopie in der Mitte des sichtbaren Ausschnitts ein und wählt sie aus */
-  const fuegeEin = () => {
+  /** Mitte des sichtbaren Ausschnitts (Tafel-Koordinaten) */
+  const sichtMitte = () => zuTafel(kamera, (flaeche.current?.clientWidth || 800) / 2, (flaeche.current?.clientHeight || 600) / 2)
+  /** Fügt die Kopie ein – mittig um `ort` (langes Drücken, Rechtsklick), sonst in der Mitte des Ausschnitts – und wählt sie aus */
+  const fuegeEin = (ort?: Ort) => {
     if (!ablage) return
-    const [mx, my] = zuTafel(kamera, (flaeche.current?.clientWidth || 800) / 2, (flaeche.current?.clientHeight || 600) / 2)
+    const [mx, my] = ort ? [ort.x, ort.y] : sichtMitte()
     const neu = einzufuegen(ablage, mx, my)
     if (!neu.length) return
     fuehreAus({ art: 'hinzufuegen', elemente: neu })
     setWerkzeug('auswahl')
     setAuswahl(neu.map((e) => e.id))
   }
+
+  /** Text von außen (Zwischenablage): in Farbe und Größe des Textwerkzeugs; an der Stelle `ort` oder mittig */
+  const fuegeTextEin = (roh: string, ort?: Ort) => {
+    if (schueler) return setMeldung({ text: 'Hier gehen nur Fotos und Bilder.', fehler: true })
+    const text = textZumEinfuegen(roh)
+    if (!text) return
+    const neu = eingefuegterText(text, schriftgroesse(staerke), farbe, neueId(), ort ?? null, sichtMitte(), textMass)
+    fuehreAus({ art: 'hinzufuegen', elemente: [neu] })
+    setWerkzeug('auswahl')
+    setAuswahl([neu.id])
+  }
+  /**
+   * Menüpunkt „Einfügen“ (langes Drücken, Rechtsklick): liest die Zwischenablage des Systems und fügt an der Stelle
+   * ein. Safari fragt dabei mit einer eigenen kleinen Blase „Einfügen“ nach; Chrome einmal um Erlaubnis. Das Lesen
+   * muss direkt im Antippen beginnen – deshalb wird `read()` vor jedem `await` aufgerufen.
+   */
+  const fuegeAusZwischenablageEin = (ort: Ort) => {
+    const ablageDa = !!ablage
+    const nichts = () => setMeldung({ text: 'In der Zwischenablage ist nichts, was sich hier einfügen lässt.', fehler: true })
+    const lesen = navigator.clipboard?.read?.bind(navigator.clipboard)
+    if (!lesen) {
+      if (ablageDa) return fuegeEin(ort)
+      return setMeldung({ text: 'Dieser Browser lässt die Zwischenablage nicht lesen – bitte mit Strg + V einfügen.', fehler: true })
+    }
+    lesen()
+      .then(async (inhalte) => {
+        const typen = inhalte.flatMap((i) => [...i.types])
+        const mit = (art: (t: string) => boolean) => inhalte.find((i) => i.types.some(art))
+        const textInhalt = mit((t) => t === 'text/plain')
+        const text = textInhalt ? await (await textInhalt.getType('text/plain')).text() : null
+        const was = wasEinfuegen(typen, text, ablageDa)
+        if (was === 'ablage') fuegeEin(ort)
+        else if (was === 'text' && text) fuegeTextEin(text, ort)
+        else if (was === 'pdf' || was === 'bild') {
+          const art = was === 'pdf' ? (t: string) => t === 'application/pdf' : (t: string) => t.startsWith('image/')
+          const inhalt = mit(art)
+          const typ = inhalt?.types.find(art)
+          if (!inhalt || !typ) return nichts()
+          const blob = await inhalt.getType(typ)
+          dateien.current([new File([blob], was === 'pdf' ? 'Eingefügt.pdf' : 'Eingefügt', { type: typ })], ort)
+        } else nichts()
+      })
+      .catch(() => {
+        // Abgelehnt (Blase weggetippt, keine Erlaubnis): dann wenigstens die Kopie aus der Tafel
+        if (ablageDa) fuegeEin(ort)
+        else setMeldung({ text: 'Die Zwischenablage ließ sich nicht lesen. Am PC geht auch Strg + V.', fehler: true })
+      })
+  }
+  /** Stelle des Menüpunkts „Bild oder PDF wählen …“ – dort kommt das gewählte Bild hin */
+  const dateiOrt = useRef<Ort | null>(null)
+  const dateiWahl = useRef<HTMLInputElement>(null)
+  const kontextPunkte = (tx: number, ty: number): Menuepunkt[] => [
+    { name: 'Einfügen', symbol: 'einfuegen', tun: () => fuegeAusZwischenablageEin({ x: tx, y: ty }) },
+    {
+      name: schueler ? 'Foto oder Bild wählen …' : 'Bild oder PDF wählen …',
+      symbol: 'bild',
+      tun: () => {
+        dateiOrt.current = { x: tx, y: ty }
+        dateiWahl.current?.click()
+      },
+    },
+  ]
 
   // ---------- Gruppieren und Reihenfolge ----------
   const eineGruppe = istEineGruppe(gewaehlte)
@@ -711,14 +777,14 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [meldung])
   const fehlerMeldung = (e: unknown) => setMeldung({ text: e instanceof Error ? e.message : 'Das hat nicht geklappt.', fehler: true })
 
-  /** Legt Bilder in die Mitte des sichtbaren Ausschnitts (mehrere leicht versetzt) und wählt das letzte aus. */
-  async function fuegeBilderEin(dateien: Blob[]) {
+  /** Legt Bilder mittig um `ort` oder in die Mitte des sichtbaren Ausschnitts (mehrere leicht versetzt) und wählt das letzte aus. */
+  async function fuegeBilderEin(dateien: Blob[], ort?: Ort) {
     if (!dateien.length) return
     setMeldung({ text: dateien.length === 1 ? 'Bild wird eingefügt …' : 'Bilder werden eingefügt …', laeuft: true })
     try {
       const b = flaeche.current?.clientWidth || 800
       const h = flaeche.current?.clientHeight || 600
-      const [mx, my] = zuTafel(kamera, b / 2, h / 2)
+      const [mx, my] = ort ? [ort.x, ort.y] : zuTafel(kamera, b / 2, h / 2)
       let letzte = ''
       for (const [i, datei] of dateien.entries()) {
         const fertig = await nimmBild(datei, schueler ? SCHUELER_BILD : undefined)
@@ -767,19 +833,19 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
 
   /** Dateien aus Auswahl, Zwischenablage oder Hineinziehen: Bilder kommen auf die Seite, ein PDF wird zu neuen Seiten. */
-  function nimmDateien(dateien: File[]) {
+  function nimmDateien(dateien: File[], ort?: Ort) {
     if (schueler) {
       // Schüler: nur Fotos und Bilder, höchstens `maxBilder` je Seite, klein gerechnet (sie gehen verschlüsselt über den Server)
       const bilder = dateien.filter(istBilddatei)
       if (!bilder.length) return setMeldung({ text: 'Hier gehen nur Fotos und Bilder.', fehler: true })
       const frei = schueler.maxBilder - seite.elemente.filter((e) => e.art === 'bild').length
       if (frei <= 0) return setMeldung({ text: `Höchstens ${schueler.maxBilder} Fotos je Seite.`, fehler: true })
-      return void fuegeBilderEin(bilder.slice(0, frei))
+      return void fuegeBilderEin(bilder.slice(0, frei), ort)
     }
     const pdf = dateien.find(istPdf)
     const bilder = dateien.filter(istBilddatei)
     if (pdf) void oeffnePdf(pdf)
-    else if (bilder.length) void fuegeBilderEin(bilder)
+    else if (bilder.length) void fuegeBilderEin(bilder, ort)
     else if (dateien.length) setMeldung({ text: 'Diese Datei lässt sich nicht einfügen (möglich sind Bilder und PDF).', fehler: true })
   }
   const dateien = useRef(nimmDateien)
@@ -841,8 +907,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       if (ziel && (ziel.tagName === 'INPUT' || ziel.tagName === 'TEXTAREA')) return
       ersatzWeg()
       const gefunden = [...(e.clipboardData?.files ?? [])]
+      const text = e.clipboardData?.getData?.('text/plain') || null
       e.preventDefault()
-      if (gefunden.length) dateien.current(gefunden)
+      // Text aus Word oder Excel bringt oft ein Bild der Auswahl mit – dann gilt der Text (kern/einfuegen.ts)
+      const was = wasEinfuegen(gefunden.map((d) => (istPdf(d) ? 'application/pdf' : d.type)), text, true)
+      if (was === 'text' && text) tasten.current.fuegeTextEin(text)
+      else if (gefunden.length && was !== 'ablage') dateien.current(gefunden)
       else tasten.current.fuegeEin() // nichts von außen: die Kopie aus der Tafel einfügen
     }
     window.addEventListener('paste', einfuegen)
@@ -850,8 +920,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
 
   // ---------- Tastatur ----------
-  const tasten = useRef({ zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne })
-  tasten.current = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne }
+  const tasten = useRef({ zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne })
+  tasten.current = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne }
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
       if (uebersichtOffen.current) return
@@ -1038,7 +1108,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     beiStaerke: waehleStaerke,
     beiLeeren: () => entferne(seite.elemente.map((e) => e.id)),
     kannEinfuegen: ablage !== null,
-    beiEinfuegen: fuegeEin,
+    beiEinfuegen: () => fuegeEin(),
     beiLoeschen: loescheAuswahl,
     beiBild: () => bildWahl.current?.click(),
     instrumente: instrumente.map((i) => i.art),
@@ -1120,6 +1190,18 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         </div>
         <div className="kopf-seite rechts">
           {schueler?.kopfzeile}
+          <input
+            ref={dateiWahl}
+            type="file"
+            accept={schueler ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.pdf'}
+            hidden
+            aria-label={schueler ? 'Foto oder Bild wählen' : 'Bild oder PDF wählen'}
+            onChange={(e) => {
+              nimmDateien([...(e.target.files ?? [])], dateiOrt.current ?? undefined)
+              dateiOrt.current = null
+              e.target.value = ''
+            }}
+          />
           <input ref={bildWahl} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple hidden aria-label="Bilddatei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
           {!schueler && (
             <>
@@ -1222,6 +1304,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               blatt={blatt}
               begrenze={begrenze}
               instrumente={instrumente}
+              kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} />}

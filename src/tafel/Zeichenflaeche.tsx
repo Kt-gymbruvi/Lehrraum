@@ -51,6 +51,8 @@ import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_TEXT, type Formart, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
 import { innen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
+import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
+import { aufsBlattGeholt, DRUCK_MS, DRUCK_TOLERANZ } from '../kern/einfuegen.ts'
 import { beginneWischzug, neueTeile, RADIERER_RADIUS, RADIERER_STANDARD, wischBefehl, wischeWeiter, type Radierer, type Wischzug } from '../kern/radieren.ts'
 import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
@@ -93,6 +95,11 @@ type Props = {
   begrenze?: (k: Kamera) => Kamera
   /** Lineal, Geodreieck, Winkelmesser: ein Strich, der dicht an einer Kante beginnt, wird angelegt */
   instrumente?: Instrument[]
+  /**
+   * Langes Drücken mit dem Finger (ohne Bewegung) oder Rechtsklick: ein Menü an dieser Stelle. `punkte` liefert seine
+   * Einträge für die Stelle (Tafel-Koordinaten), `tabelle`: dazu „Tabelle hier“. Fehlt: kein Menü (z. B. auf der Bühne).
+   */
+  kontext?: { punkte: (tx: number, ty: number) => Menuepunkt[]; tabelle?: boolean }
 }
 
 /** So nah (Bildschirm-Pixel) muss ein Strich an einer Kante beginnen, damit er angelegt wird */
@@ -201,7 +208,7 @@ export const setzeHaltezeit = (ms: number) => {
 const keineGrenze = (k: Kamera) => k
 const KEINE: Instrument[] = []
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -210,6 +217,12 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const [editor, setEditor] = useState<Editor | null>(null)
   /** Feld „Tabelle einfügen“: wo angetippt wurde (Tafel) und wo das Feld steht (Bildschirm) */
   const [wahl, setWahl] = useState<{ tx: number; ty: number; x: number; y: number } | null>(null)
+  /** Menü nach langem Drücken oder Rechtsklick: Stelle auf der Tafel und auf dem Bildschirm */
+  const [menue, setMenue] = useState<{ tx: number; ty: number; x: number; y: number } | null>(null)
+  /** Ein Finger liegt still auf: nach `DRUCK_MS` öffnet sich das Menü (zeiger: welcher Finger, x/y: wo er aufsetzte) */
+  const druck = useRef<{ uhr: ReturnType<typeof setTimeout>; zeiger: number; x: number; y: number } | null>(null)
+  /** Art des zuletzt aufgesetzten Zeigers – ein Rechtsklick-Menü gibt es nur nach der Maus */
+  const letzterTyp = useRef('')
   // Bilder werden nachgeladen; ist eines da, neu zeichnen
   const [bildStand, setBildStand] = useState(0)
   useEffect(() => beiBildGeladen(() => setBildStand((n) => n + 1)), [])
@@ -217,8 +230,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   /** Eine verschobene Ansicht, die erst mit dem nächsten Bildwechsel weitergemeldet wird */
   const kameraOffen = useRef<Kamera | null>(null)
   // Aktuelle Werte für die Eingabe-Funktionen (die sich sonst bei jedem Zeichnen neu anmelden müssten)
-  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente })
-  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente }
+  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente, kontext })
+  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente, kontext }
   /** Wo Maus oder schwebender Stift gerade ist (Bildschirm) – dort zeigt ein Kreis die Größe des Radierers (beim Laserpointer: ein roter Punkt) */
   const schwebe = useRef<{ x: number; y: number } | null>(null)
   /** Spuren des Laserpointers: nur hier auf der oberen Ebene, nie gespeichert, nicht im Verlauf */
@@ -520,6 +533,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (geplant.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(geplant.current)
       if (haltUhr.current) clearTimeout(haltUhr.current)
       if (nachgeplant.current) clearTimeout(nachgeplant.current)
+      if (druck.current) clearTimeout(druck.current.uhr)
     },
     [],
   )
@@ -726,7 +740,63 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
   }
 
+  // ---------- Langes Drücken (Finger) und Rechtsklick: Menü an der Stelle ----------
+  function lassDruckLos() {
+    if (druck.current) clearTimeout(druck.current.uhr)
+    druck.current = null
+  }
+  /** Öffnet das Menü bei (x, y) (Bildschirm); auf einem Blatt fester Größe an den nächsten Rand des Blatts geholt */
+  function oeffneMenue(x: number, y: number) {
+    const s = stand.current
+    if (!s.kontext) return
+    if (s.editor) schliesseEditor()
+    setWahl(null)
+    const [rx, ry] = zuTafel(s.kamera, x, y)
+    const { x: tx, y: ty } = aufsBlattGeholt(rx, ry, s.blatt)
+    const r = rahmen.current
+    const anzahl = s.kontext.punkte(tx, ty).length + (s.kontext.tabelle ? 1 : 0)
+    const [mb, mh] = menueMass(anzahl)
+    const fb = r?.clientWidth || 800
+    const fh = r?.clientHeight || 600
+    setMenue({ tx, ty, x: Math.max(8, Math.min(x, fb - mb - 8)), y: Math.max(8, Math.min(y, fh - mh - 8)) })
+  }
+  /**
+   * Ein einzelner Finger setzt auf: Bleibt er `DRUCK_MS` still liegen (und kein Stift, kein zweiter Finger kommt dazu),
+   * öffnet sich das Menü. Was er bis dahin begonnen hat (ein Punkt, eine Form ohne Größe, ein Auswahlrahmen,
+   * Verschieben), wird verworfen. Nicht beim Radieren (schon radiert) und nicht beim Anfassen der Auswahl.
+   */
+  function halteFinger(zeigerId: number, x: number, y: number) {
+    const uhr = setTimeout(() => {
+      druck.current = null
+      if (!zeiger.current.has(zeigerId) || zeiger.current.size !== 1) return
+      const a = aktiv.current
+      if (a && a.art !== 'geste' && a.art !== 'schwenken' && a.art !== 'zeichnen' && a.art !== 'form' && a.art !== 'rahmen' && a.art !== 'zeigen') return
+      if (a?.art === 'zeichnen' && a.strich.punkte.length > 1) return
+      if (a?.art === 'zeigen') a.spur.ende = Date.now()
+      if (haltUhr.current) clearTimeout(haltUhr.current)
+      haltUhr.current = null
+      aktiv.current = null
+      zeiger.current.delete(zeigerId)
+      zeichneOben()
+      oeffneMenue(x, y)
+    }, DRUCK_MS)
+    druck.current = { uhr, zeiger: zeigerId, x, y }
+  }
+  const menuepunkte: Menuepunkt[] = menue && kontext
+    ? [
+        ...kontext.punkte(menue.tx, menue.ty),
+        ...(kontext.tabelle
+          ? [{ name: 'Tabelle hier', symbol: 'tabelle' as const, tun: () => {
+              const r = rahmen.current
+              setWahl({ tx: menue.tx, ty: menue.ty, x: Math.max(8, Math.min(menue.x, (r?.clientWidth || 800) - 248)), y: Math.max(8, Math.min(menue.y, (r?.clientHeight || 600) - 168)) })
+            } }]
+          : []),
+      ]
+    : []
+
   function runter(e: ReactPointerEvent<HTMLDivElement>) {
+    letzterTyp.current = e.pointerType
+    lassDruckLos()
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return // im Eingabefeld: normales Tippen und Markieren
     if (e.pointerType === 'mouse' && e.button !== 0) return
     e.preventDefault()
@@ -755,8 +825,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       setWahl(null) // Tippen neben das Feld „Tabelle einfügen“ schließt es
       return
     }
+    if (menue) return // das Antippen daneben schließt das Menü (useSchliessenDraussen) und zeichnet nichts
     fangen()
     zeiger.current.set(e.pointerId, { x, y, typ: e.pointerType })
+    if (e.pointerType === 'touch' && stand.current.kontext && finger().length === 1) halteFinger(e.pointerId, x, y)
     if (e.pointerType === 'pen') {
       stiftGesehen = true
       letzterStift = Date.now()
@@ -895,6 +967,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       plane()
     }
     if (e.pointerType === 'pen') letzterStift = Date.now()
+    if (druck.current?.zeiger === e.pointerId) {
+      const [dx, dy] = ort(e)
+      if (Math.hypot(dx - druck.current.x, dy - druck.current.y) > DRUCK_TOLERANZ) lassDruckLos()
+    }
     if (!z || !a) return
     const [x, y] = ort(e)
     z.x = x
@@ -993,6 +1069,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
 
   function hoch(e: ReactPointerEvent<HTMLDivElement>, abgebrochen = false) {
     if (e.pointerType === 'pen') letzterStift = Date.now()
+    if (druck.current?.zeiger === e.pointerId) lassDruckLos()
     // Bricht der Browser einen Stiftstrich ab (am iPad z. B. beim schnellen Wiederaufsetzen), gilt, was bis dahin
     // geschrieben war – sonst verschwände der Strich. Bei Fingern heißt ein Abbruch meist „Geste“: dort verwerfen.
     if (abgebrochen && e.pointerType === 'pen') abgebrochen = false
@@ -1170,7 +1247,15 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         schwebe.current = null
         plane()
       }}
-      onContextMenu={(e) => e.preventDefault()}
+      onContextMenu={(e) => {
+        if ((e.target as HTMLElement).tagName === 'TEXTAREA') return // im Eingabefeld: das Menü des Browsers (Einfügen …)
+        e.preventDefault()
+        // Nur nach der Maus (Rechtsklick) oder der Menütaste: Finger haben ihr eigenes langes Drücken, und am
+        // Stift ist Halten das Begradigen (Windows meldet langes Halten des Stifts sonst auch als Rechtsklick)
+        if (letzterTyp.current === 'touch' || letzterTyp.current === 'pen') return
+        const [x, y] = ort(e)
+        oeffneMenue(x, y)
+      }}
     >
       <canvas ref={unten} width={Math.round(b * dpr)} height={Math.round(h * dpr)} />
       <canvas ref={oben} width={Math.round(b * dpr)} height={Math.round(h * dpr)} />
@@ -1212,6 +1297,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
           }}
         />
       )}
+      {menue && menuepunkte.length > 0 && <Kontextmenue links={menue.x} oben={menue.y} punkte={menuepunkte} beiSchliessen={() => setMenue(null)} />}
       {wahl && <Tabellenwahl links={wahl.x} oben={wahl.y} beiFertig={legeTabelleAn} beiAbbrechen={() => setWahl(null)} />}
     </div>
   )

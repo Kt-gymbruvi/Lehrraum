@@ -323,3 +323,10 @@ Einzelheiten und Abnahmekriterien in `docs/SPEC-zeichenwerkzeuge-und-auswahl.md`
 
 ## 2026-11-22 – QR-Code-Fenster aus der Tafel entfernt
 - **Das Fenster „QR-Code“ (frei wählbare Adresse) ist raus**; gespeicherte Fenster dieser Art fallen beim Laden weg. Die Funktion liegt jetzt als Werkzeug auf der Startseite (`werkzeuge/qr-code/` im Repo Kt-gymbruvi.github.io): braucht weder Konto noch Klasse und läuft auf jedem Gerät. `src/kern/qrcode.ts` bleibt für das Freigabefenster „Mitmachen“.
+
+## 2026-12-03 – Einfügen an der Stelle (langes Drücken, Rechtsklick)
+- **Langes Drücken nur mit dem Finger, nur ohne Bewegung:** Halten mit dem Stift ist das Begradigen; ein Finger, der schon eine Linie zieht, soll weiter begradigen können. Daher öffnet das Menü nur ein Finger, der von Anfang an stillliegt (500 ms, 10 px Spielraum) – kürzer als das Begradigen (600 ms). Was er bis dahin begonnen hat (Punkt, Form ohne Größe, Auswahlrahmen, Verschieben), wird verworfen. Nicht beim Radieren (schon radiert) und nicht beim Anfassen der Auswahl.
+- **Rechtsklick nur nach der Maus:** Windows meldet langes Halten des Stifts als Rechtsklick – das würde das Begradigen stören.
+- **Ein eigenes Menü statt direkt einfügen:** Safari erlaubt das Lesen der Zwischenablage nur direkt in einem Antippen, und das Menü bietet zugleich die Dateiwahl (für PDFs, die die Browser aus der Zwischenablage nicht herausgeben) und „Tabelle hier“.
+- **Text schlägt Bild:** Word und Excel legen zum kopierten Text ein Bild der Auswahl in die Zwischenablage; eingefügt werden soll der Text. Ein Bild mit bloßer Adresse daneben bleibt ein Bild.
+- **Text ohne Formatierung, ohne neues Datenformat:** Der Text auf der Tafel hat keine feste Breite; lange Zeilen werden beim Einfügen nach 60 Zeichen umbrochen. Excel-Zellen werden (noch) keine Tabelle.
