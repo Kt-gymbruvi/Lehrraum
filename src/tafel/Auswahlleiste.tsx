@@ -3,6 +3,7 @@
 import { useLayoutEffect, useRef } from 'react'
 import { DREH_ABSTAND, GRIFF_TREFFER } from '../kern/auswahl.ts'
 import type { Rechteck } from '../kern/geometrie.ts'
+import { PLUS_ABSTAND, PLUS_ABSTAND_OBEN } from '../kern/verbinder.ts'
 import { Symbol, type SymbolName } from '../ui/Symbol.tsx'
 
 export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tun: () => void }
@@ -11,8 +12,8 @@ export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tu
 const ABSTAND = 12
 const RAND = 8
 
-/** rahmen: der gezeichnete Auswahlrahmen in Pixeln der Tafelfläche */
-export function Auswahlleiste({ rahmen, knoepfe }: { rahmen: Rechteck; knoepfe: Befehlsknopf[] }) {
+/** rahmen: der gezeichnete Auswahlrahmen in Pixeln der Tafelfläche; plus: der Block hat Plus-Griffe – die Leiste rückt hinter sie */
+export function Auswahlleiste({ rahmen, knoepfe, plus = false }: { rahmen: Rechteck; knoepfe: Befehlsknopf[]; plus?: boolean }) {
   const leiste = useRef<HTMLDivElement>(null)
 
   useLayoutEffect(() => {
@@ -25,8 +26,9 @@ export function Auswahlleiste({ rahmen, knoepfe }: { rahmen: Rechteck; knoepfe: 
     const [mx, my] = [(l + r) / 2, (o + u) / 2]
     const halb = GRIFF_TREFFER / 2
     // Unter den unteren Griffen (bei kleinen Auswahlen rücken sie nach außen) – oder über dem Drehgriff
-    const unten = Math.max(u, my + halb) + halb + ABSTAND
-    const oben = Math.min(o, my - halb) - DREH_ABSTAND - halb - ABSTAND - h
+    // Mit Plus-Griffen: unter den unteren bzw. über den oberen Plus-Griff, damit er frei bleibt
+    const unten = (plus ? u + PLUS_ABSTAND : Math.max(u, my + halb)) + halb + ABSTAND
+    const oben = (plus ? o - PLUS_ABSTAND_OBEN : Math.min(o, my - halb) - DREH_ABSTAND) - halb - ABSTAND - h
     const y = unten + h <= hoehe - RAND ? unten : oben >= RAND ? oben : Math.max(RAND, Math.min(unten, hoehe - h - RAND))
     const x = Math.max(RAND, Math.min(mx - b / 2, breite - b - RAND))
     el.style.left = `${Math.round(x)}px`

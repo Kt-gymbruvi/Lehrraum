@@ -9,6 +9,7 @@ import { einzufuegen, neueAblage, type Ablage } from '../kern/ablage.ts'
 import { eingefuegterText, KOPIE_HINWEIS, textZumEinfuegen, wasEinfuegen } from '../kern/einfuegen.ts'
 import type { Menuepunkt } from './Kontextmenue.tsx'
 import { AUSWAHL_RAND, geloest, gruppiert, istEineGruppe, type AuswahlArt } from '../kern/auswahl.ts'
+import { zeigtPlus } from '../kern/verbinder.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
@@ -1350,7 +1351,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
-            {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} />}
+            {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} plus={gewaehlte.length === 1 && zeigtPlus(gewaehlte[0])} />}
             {abdeckung && <AbdeckEbene wert={abdeckung} beiAendern={setAbdeckung} beiSchliessen={() => setAbdeckung(null)} />}
             {scheinwerfer && <ScheinwerferEbene wert={scheinwerfer} beiAendern={setScheinwerfer} beiSchliessen={() => setScheinwerfer(null)} />}
             {!schueler && <Fensterebene fenster={fenster} beiAendern={setFenster} schueler={klasseId ? (klasse?.schueler ?? []) : null} beiText={schreibeText} />}
