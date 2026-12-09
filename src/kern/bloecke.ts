@@ -186,11 +186,23 @@ export function aufsBlatt(z: Zettel, blatt: [number, number] | null): Zettel {
 /** Schriftgröße des Vornamens unten auf einem eingeschickten Zettel */
 export const autorGroesse = (z: Zettel) => Math.max(10, Math.round(Math.min(z.b, z.h) * 0.075))
 
-/** Textfeld eines Zettels (ungedreht, relativ zu seiner linken oberen Ecke); mit Vornamen bleibt unten Platz für ihn */
+/** Plakette mit den Punkten einer Abstimmung oben rechts auf dem Zettel: Mitte und Halbmesser (ungedreht, relativ) */
+export function punktPlakette(z: Zettel): { x: number; y: number; r: number } {
+  const r = Math.max(12, Math.round(Math.min(z.b, z.h) * 0.1))
+  const abstand = Math.min(z.b, z.h) * 0.04
+  return { x: z.b - abstand - r, y: abstand + r, r }
+}
+
+/**
+ * Textfeld eines Zettels (ungedreht, relativ zu seiner linken oberen Ecke); mit Vornamen bleibt unten Platz für ihn,
+ * mit Punkten oben für die Plakette.
+ */
 export function zettelFeld(z: Zettel): { x: number; y: number; b: number; h: number } {
   const r = z.b * ZETTEL_RAND
   const unten = z.autor ? autorGroesse(z) * 1.3 : 0
-  return { x: r, y: r, b: Math.max(1, z.b - 2 * r), h: Math.max(1, z.h - 2 * r - unten) }
+  const p = z.punkte !== undefined ? punktPlakette(z) : null
+  const oben = p ? Math.max(0, p.y + p.r - r) : 0
+  return { x: r, y: r + oben, b: Math.max(1, z.b - 2 * r), h: Math.max(1, z.h - 2 * r - unten - oben) }
 }
 
 /**

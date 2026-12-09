@@ -7,6 +7,7 @@ import { neueSeite, type Bild, type Seite, type Strich, type Text } from '../ker
 import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, type Sitzungsdaten } from '../kern/sitzung.ts'
 import { gemerkteFreigabe } from '../speicher/freigabe.ts'
 import { schuelerZettel, zettelSeite } from '../kern/sammeln.ts'
+import { stimmSeite, type Option } from '../kern/abstimmen.ts'
 import { bytesVon } from '../speicher/dateien.ts'
 import { Freigabefenster } from '../schueler/Freigabefenster.tsx'
 import { speichereKlasse } from '../speicher/datenbank.ts'
@@ -538,4 +539,87 @@ describe('Freigabefenster: Zettel sammeln (W4)', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeDisabled()
   }, 20000)
+})
+
+describe('Freigabefenster: Abstimmen (W5)', () => {
+  const optionen: Option[] = [
+    { id: 'za', text: 'Licht', farbe: '#1b6b43' },
+    { id: 'zb', text: 'Wasser', farbe: '#e68a00' },
+  ]
+  it('ohne Zettel geht es nicht; mit Zetteln: Frage aus dem Abschnitt, Summen ohne Namen, Punkte an die Zettel', async () => {
+    const k = klasse()
+    const beiPunkte = vi.fn(() => 2)
+    const { unmount } = render(<Freigabefenster klasse={k} seite={gezeigteSeite} beiUebernehmen={vi.fn()} beiSchliessen={vi.fn()} abrufMs={40} abstimmung={{ optionen: [], titel: '' }} />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Abstimmen' }))
+    expect(screen.getByText(/keine Zettel mit Text/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'QR-Code erzeugen' })).toBeDisabled()
+    unmount()
+
+    zeige(k, { abstimmung: { optionen, titel: 'Ideen' }, beiPunkte })
+    await nutzer.click(await screen.findByRole('button', { name: 'Abstimmen' }))
+    expect(screen.getByRole('textbox', { name: 'Frage' })).toHaveValue('Ideen')
+    expect(screen.getByText('2 Zettel stehen', { exact: false })).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: '5 Punkte' }))
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const [, , iv, roh] = lege.mock.calls[0]
+    expect(roh).not.toContain('Licht')
+    const daten = (await oeffneSitzung(await sitzungsSchluessel(gemerkteFreigabe(k.id)!.schluessel), { iv, daten: roh }))!
+    expect(daten.abstimmen).toEqual({ frage: 'Ideen', punkte: 5, optionen })
+    expect(daten.sammeln).toBeUndefined()
+
+    await schuelerSchreibt(k.id, 0, stimmSeite('s', daten.abstimmen!, { za: 1, zb: 4 }))
+    await schuelerSchreibt(k.id, 1, stimmSeite('t', daten.abstimmen!, { za: 5 }))
+    expect(await screen.findByText(/2 Schüler haben abgestimmt · 10 Punkte/)).toBeInTheDocument()
+    const zeilen = screen.getAllByRole('listitem').filter((li) => li.closest('.fg-rangliste'))
+    expect(zeilen.map((li) => li.textContent)).toEqual(['Licht6', 'Wasser4'])
+    expect(screen.getByLabelText('6 Punkte')).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'Punkte an die Zettel und ordnen' }))
+    expect(beiPunkte).toHaveBeenCalledWith(new Map([['za', 6], ['zb', 4]]), true)
+    expect(screen.getByText('Punkte stehen an 2 Zetteln, nach Punkten geordnet.')).toBeInTheDocument()
+  })
+
+  it('in der Klassentafel: Zettel sammeln, legen, abstimmen – Punkte an den Zetteln, rücknehmbar', async () => {
+    const k = klasse()
+    await speichereKlasse(k)
+    render(
+      <MemoryRouter initialEntries={[`/tafel?klasse=${k.id}`]}>
+        <App />
+      </MemoryRouter>,
+    )
+    const nutzer = userEvent.setup()
+    // 1. Zettel sammeln und auf die Tafel legen
+    await nutzer.click(await screen.findByRole('button', { name: 'Mitmachen freigeben' }))
+    await nutzer.click(await screen.findByRole('button', { name: 'Zettel sammeln' }))
+    await nutzer.type(screen.getByRole('textbox', { name: 'Frage' }), 'Ideen')
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await schuelerSchreibt(k.id, 0, zettelSeite('s', [{ ...schuelerZettel('Licht', '#1b6b43'), id: 'z1' }, { ...schuelerZettel('Wasser', '#e68a00'), id: 'z2' }]))
+    await nutzer.click(await screen.findByRole('button', { name: 'Auf die Tafel (2)' }, { timeout: 8000 }))
+    await nutzer.click(screen.getByRole('button', { name: 'Fertig – Rest löschen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, alles löschen' }))
+    // 2. Abstimmen über alle Zettel der Seite (keine Auswahl); die Frage kommt nicht aus einem einzelnen Abschnitt
+    await nutzer.click(await screen.findByRole('button', { name: 'Abstimmen' }))
+    expect(screen.getByText('2 Zettel stehen', { exact: false })).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const merk = gemerkteFreigabe(k.id)!
+    const daten = (await oeffneSitzung(await sitzungsSchluessel(merk.schluessel), { iv: store.sitzung!.iv, daten: store.sitzung!.daten }))!
+    const [licht, wasser] = daten.abstimmen!.optionen
+    expect([licht.text, wasser.text]).toEqual(['Licht', 'Wasser'])
+    await schuelerSchreibt(k.id, 0, stimmSeite('s', daten.abstimmen!, { [wasser.id]: 3 }))
+    await screen.findByText(/1 Schüler hat abgestimmt/, undefined, { timeout: 8000 })
+    await nutzer.click(screen.getByRole('button', { name: 'Punkte an die Zettel und ordnen' }))
+    expect(screen.getByText('Punkte stehen an 2 Zetteln, nach Punkten geordnet.')).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'Schließen' }))
+    // Alles auswählen: Zettel mit Punkten lassen sich nach Punkten ordnen und die Punkte entfernen
+    await nutzer.keyboard('{Control>}a{/Control}')
+    expect(await screen.findByRole('button', { name: 'Punkte entfernen' })).toBeInTheDocument()
+    await nutzer.keyboard('{Escape}')
+    await nutzer.click(screen.getByRole('button', { name: 'Rückgängig' }))
+    await nutzer.keyboard('{Control>}a{/Control}')
+    expect(await screen.findByRole('button', { name: 'Ausschneiden' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Punkte entfernen' })).toBeNull()
+  }, 30000)
 })

@@ -7,6 +7,7 @@ import { klassenName, type Klasse } from '../kern/klassen.ts'
 import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, zettelSchluessel, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
+import { PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
 import type { Seite } from '../kern/modell.ts'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
@@ -29,6 +30,10 @@ type Props = {
   beiUebernehmen: (seiten: Seite[]) => void
   /** Eingeschickte Zettel auf die Tafel legen (Raster in einem Abschnitt, rücknehmbar) */
   beiZettel?: (eingang: { vorname: string; zettel: Zettel[] }[], sammeln: Sammeln) => void
+  /** Zettel für eine Abstimmung: die ausgewählten (auch in ausgewählten Abschnitten), sonst alle der Seite */
+  abstimmung?: { optionen: Option[]; titel: string }
+  /** Punkte an die Zettel der gezeigten Seite schreiben (auf Wunsch danach nach Punkten ordnen); Anzahl der gefundenen Zettel */
+  beiPunkte?: (summen: Map<string, number>, ordnen: boolean) => number
   beiSchliessen: () => void
   /** Abstand der Abrufe in Millisekunden (nur für Tests anders) */
   abrufMs?: number
@@ -45,7 +50,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -56,8 +61,9 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
   const [mitVorlage, setMitVorlage] = useState(false)
   const [gaeste, setGaeste] = useState(2)
   // Zettel sammeln (statt Seite bearbeiten)
-  const [art, setArt] = useState<'seite' | 'zettel'>('seite')
+  const [art, setArt] = useState<'seite' | 'zettel' | 'abstimmen'>('seite')
   const [frage, setFrage] = useState('')
+  const [punkte, setPunkte] = useState<number>(PUNKTE_VORGABE)
   const [anzahl, setAnzahl] = useState<number>(ZETTEL_VORGABE)
   const [namen, setNamen] = useState(false)
   /** schon auf die Tafel gelegte Zettel (Platz, Kennung, Text) – nur neue kommen beim nächsten Mal dazu */
@@ -152,7 +158,9 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
       setGewaehlt(new Set())
       setGelegt(new Set())
       const sammeln = art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
-      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, mitVorlage && !sammeln ? seite : undefined, gaeste, sammeln))
+      const abstimmen = art === 'abstimmen' && abstimmung ? neuesAbstimmen(frage, punkte, abstimmung.optionen) : undefined
+      if (art === 'abstimmen' && !abstimmen?.optionen.length) throw new Error('Es gibt keine Zettel zum Abstimmen.')
+      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, abstimmen))
       setPhase('laeuft')
     } catch (e) {
       setFehler(fehlerText(e))
@@ -238,6 +246,18 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
     setGelegt((alt) => new Set([...alt, ...neueZettel.flatMap((x) => x.zettel.map((z) => zettelSchluessel(x.platz, z)))]))
     setMeldung(`${anzahlNeu === 1 ? '1 Zettel' : `${anzahlNeu} Zettel`} auf die Tafel gelegt${sammeln.namen ? ' (mit Vornamen)' : ' (ohne Namen)'}.`)
   }
+  // Abstimmen: nur Summen, nie wer wofür (die einzelnen Abgaben bleiben im Speicher dieses Fensters)
+  const abstimmen = f?.daten.abstimmen
+  const stimmen = abstimmen ? sichtbar.map((z) => cache.current.get(z.platz)).filter((e) => !!e).map((e) => stimmenAus(e.seite, abstimmen)).filter((v) => vergeben(v) > 0) : []
+  const summen = abstimmen ? zaehle(stimmen, abstimmen) : new Map<string, number>()
+  const ergebnis = abstimmen ? rangliste(abstimmen, summen) : []
+  const hoechste = Math.max(1, ...ergebnis.map((o) => o.punkte))
+  const vergebenGesamt = ergebnis.reduce((n, o) => n + o.punkte, 0)
+  const schreibePunkte = (ordnen: boolean) => {
+    if (!abstimmen || !beiPunkte) return
+    const n = beiPunkte(summen, ordnen)
+    setMeldung(n ? `Punkte stehen an ${n === 1 ? '1 Zettel' : `${n} Zetteln`}${ordnen ? ', nach Punkten geordnet' : ''}.` : 'Die Zettel der Abstimmung liegen nicht auf der gezeigten Seite. Schließe das Fenster, wechsle zur Seite mit den Zetteln und öffne „Mitmachen“ wieder.')
+  }
 
   return (
     <div className="freigabe" role="dialog" aria-label="Mitmachen freigeben">
@@ -277,8 +297,51 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
                 <button type="button" className="f-knopf" aria-pressed={art === 'zettel'} onClick={() => setArt('zettel')}>
                   Zettel sammeln
                 </button>
+                <button
+                  type="button"
+                  className="f-knopf"
+                  aria-pressed={art === 'abstimmen'}
+                  onClick={() => {
+                    if (art !== 'abstimmen' && !frage.trim() && abstimmung?.titel) setFrage(abstimmung.titel)
+                    setArt('abstimmen')
+                  }}
+                >
+                  Abstimmen
+                </button>
               </div>
-              {art === 'seite' ? (
+              {art === 'abstimmen' ? (
+                <>
+                  <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und verteilen Punkte auf Zettel deiner Tafel – auch mehrere auf denselben. Du siehst nur die Summen, nie wer wofür gestimmt hat.</p>
+                  {abstimmung?.optionen.length ? (
+                    <>
+                      <p className="klein">
+                        {abstimmung.optionen.length === 1 ? '1 Zettel steht' : `${abstimmung.optionen.length} Zettel stehen`} zur Wahl: die ausgewählten Zettel und Abschnitte, ohne Auswahl alle Zettel der Seite.
+                      </p>
+                      <ul className="fg-zettel">
+                        {abstimmung.optionen.map((o) => (
+                          <li key={o.id} style={{ background: hellerTon(o.farbe) }}>
+                            {o.text}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  ) : (
+                    <p className="schueler-hinweis">Auf dieser Seite gibt es keine Zettel mit Text. Lege erst Zettel an (oder sammle sie mit „Zettel sammeln“) und wähle sie oder ihren Abschnitt aus.</p>
+                  )}
+                  <label className="fg-feld">
+                    <span>Frage</span>
+                    <input type="text" value={frage} maxLength={MAX_FRAGE} placeholder="z. B. Welche Idee wollen wir zuerst ausprobieren?" onChange={(e) => setFrage(e.target.value)} />
+                  </label>
+                  <h2>Punkte je Schüler</h2>
+                  <div className="fg-dauern" role="group" aria-label="Punkte je Schüler">
+                    {PUNKTE_ANZAHLEN.map((n) => (
+                      <button key={n} type="button" className="f-knopf" aria-pressed={punkte === n} onClick={() => setPunkte(n)}>
+                        {n === 1 ? '1 Punkt' : `${n} Punkte`}
+                      </button>
+                    ))}
+                  </div>
+                </>
+              ) : art === 'seite' ? (
                 <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und schreiben auf einer eigenen Seite. Du siehst alle Seiten und kannst die besten auf die Tafel der Klasse kopieren. Alles andere wird gelöscht.</p>
               ) : (
                 <>
@@ -334,7 +397,7 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
                   {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können. Was du vorher gesperrt hast, bleibt bei ihnen fest.</p>}
                 </>
               )}
-              <button type="button" className="f-knopf haupt" disabled={arbeitet} onClick={() => void los()}>
+              <button type="button" className="f-knopf haupt" disabled={arbeitet || (art === 'abstimmen' && !abstimmung?.optionen.length)} onClick={() => void los()}>
                 {arbeitet ? 'Wird angelegt …' : 'QR-Code erzeugen'}
               </button>
             </>
@@ -377,7 +440,34 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
             </div>
           </section>
 
-          {sammeln ? (
+          {abstimmen ? (
+          <section aria-label="Ergebnis der Abstimmung">
+            <div className="fg-leiste">
+              <h2>{abstimmen.frage || 'Abstimmung'}</h2>
+              <span className="klein">
+                {stimmen.length === 1 ? '1 Schüler hat' : `${stimmen.length} Schüler haben`} abgestimmt · {vergebenGesamt === 1 ? '1 Punkt' : `${vergebenGesamt} Punkte`} · je {abstimmen.punkte === 1 ? '1 Punkt' : `${abstimmen.punkte} Punkte`}
+              </span>
+              <button type="button" className="f-knopf" disabled={!beiPunkte} onClick={() => schreibePunkte(false)}>
+                Punkte an die Zettel
+              </button>
+              <button type="button" className="f-knopf haupt" disabled={!beiPunkte} onClick={() => schreibePunkte(true)}>
+                Punkte an die Zettel und ordnen
+              </button>
+            </div>
+            <ol className="fg-rangliste">
+              {ergebnis.map((o) => (
+                <li key={o.id} style={{ background: hellerTon(o.farbe) }}>
+                  <span>{o.text}</span>
+                  <span className="fg-balken" aria-hidden="true">
+                    <span style={{ width: `${(o.punkte / hoechste) * 100}%` }} />
+                  </span>
+                  <strong aria-label={`${o.punkte === 1 ? '1 Punkt' : `${o.punkte} Punkte`}`}>{o.punkte}</strong>
+                </li>
+              ))}
+            </ol>
+            <p className="klein">Wer mitmacht: {sichtbar.filter((z) => z.status !== 'frei').map((z) => z.name).join(', ') || 'noch niemand'}. Wofür jemand gestimmt hat, wird nirgends gezeigt.</p>
+          </section>
+          ) : sammeln ? (
           <section aria-label="Eingeschickte Zettel">
             <div className="fg-leiste">
               <h2>{sammeln.frage || 'Eingeschickte Zettel'}</h2>
@@ -453,7 +543,7 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiS
           <section className="fg-ende">
             {loeschFrage ? (
               <>
-                <p role="alert">{sammeln ? 'Alles löschen? Zettel, die du nicht auf die Tafel gelegt hast, sind dann endgültig weg.' : 'Alles löschen? Seiten, die du nicht auf die Klassentafel kopiert hast, sind dann endgültig weg.'}</p>
+                <p role="alert">{abstimmen ? 'Alles löschen? Das Ergebnis ist dann weg – schreib die Punkte vorher an die Zettel.' : sammeln ? 'Alles löschen? Zettel, die du nicht auf die Tafel gelegt hast, sind dann endgültig weg.' : 'Alles löschen? Seiten, die du nicht auf die Klassentafel kopiert hast, sind dann endgültig weg.'}</p>
                 <div className="fg-knoepfe">
                   <button type="button" className="f-knopf haupt" disabled={arbeitet} onClick={() => void allesLoeschen()}>
                     Ja, alles löschen

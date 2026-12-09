@@ -13,6 +13,7 @@ import Tafel from '../tafel/Tafel.tsx'
 import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
+import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Verteilung } from '../kern/abstimmen.ts'
 import './schueler.css'
 
 type Kontext = { schluessel: CryptoKey; daten: Sitzungsdaten; ende: string; belegt: Set<string> }
@@ -153,7 +154,11 @@ export default function Mitmachen() {
 
   if (!gueltig) return <Hinweis titel="Dieser Link stimmt nicht">Bitte scanne den QR-Code noch einmal.</Hinweis>
   if (fehler) return <Hinweis titel="Hier geht es nicht weiter">{fehler}</Hinweis>
-  if (start && kontext) return kontext.daten.sammeln ? <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} /> : <Schreiben code={code} kontext={kontext} start={start} />
+  if (start && kontext) {
+    if (kontext.daten.abstimmen) return <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} />
+    if (kontext.daten.sammeln) return <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} />
+    return <Schreiben code={code} kontext={kontext} start={start} />
+  }
   if (!kontext) return <Hinweis titel="Einen Moment …">Die Klasse wird geladen.</Hinweis>
 
   const gaeste = kontext.daten.plaetze.filter((p) => p.gast)
@@ -303,19 +308,9 @@ function Schreiben({ code, kontext, start }: { code: string; kontext: Kontext; s
   )
 }
 
-// ---------- Zettel einschicken (Lehrkraft sammelt Zettel zu einer Frage) ----------
-const FARB_NAMEN: Record<string, string> = { '#e68a00': 'Gelb', '#c62828': 'Rosa', '#1b6b43': 'Grün', '#1d4fc4': 'Blau', '#6a1b9a': 'Violett' }
-
-function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln }) {
-  const [sende, setSende] = useState<SendeStand>('bereit')
-  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
-  const [zettel, setZettel] = useState<Zettel[]>(() => zettelAus(start.seite, sammeln.max))
-  const [text, setText] = useState('')
-  const [farbe, setFarbe] = useState<string>(SCHUELER_FARBEN[0])
-  /** Kennung des Zettels, der gerade geändert wird (null: neuer Zettel) */
-  const [aendert, setAendert] = useState<string | null>(null)
+/** Senden ohne Seite der Tafel (Zettel einschicken, Abstimmen): Speicher anlegen, beim Verlassen sofort senden */
+function useAbgabe(code: string, kontext: Kontext, start: Start, setSende: (s: SendeStand) => void) {
   const speicher = useRef<AbgabeSpeicher | null>(null)
-
   useEffect(() => {
     const s = erzeugeAbgabeSpeicher({ code, platz: start.platz.platz, hash: start.hash, schluessel: kontext.schluessel, stand0: start.stand, beiStand: setSende })
     speicher.current = s
@@ -329,7 +324,84 @@ function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext:
       s.stoppe()
       speicher.current = null
     }
-  }, [code, start, kontext.schluessel])
+  }, [code, start, kontext.schluessel, setSende])
+  return speicher
+}
+
+// ---------- Abstimmen (Punkte auf Zettel der Tafel verteilen) ----------
+function Punkten({ code, kontext, start, abstimmen }: { code: string; kontext: Kontext; start: Start; abstimmen: Abstimmen }) {
+  const [sende, setSende] = useState<SendeStand>('bereit')
+  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [v, setV] = useState<Verteilung>(() => stimmenAus(start.seite, abstimmen))
+  const speicher = useAbgabe(code, kontext, start, setSende)
+  const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
+  const rest = abstimmen.punkte - vergeben(v)
+  const setze = (id: string, plus: boolean) => {
+    if (aus) return
+    const neu = setzePunkt(v, id, plus, abstimmen)
+    if (neu === v) return
+    setV(neu)
+    speicher.current?.melde(stimmSeite(start.seite.id, abstimmen, neu)) // gebündelt: mehrere Tipps hintereinander gehen zusammen
+  }
+  const punkteText = (n: number) => (n === 1 ? '1 Punkt' : `${n} Punkte`)
+  return (
+    <main className="schueler-seite einschicken abstimmen">
+      <p className="schueler-kopfzeile">
+        <strong>{platzName(start.platz)}</strong>
+        <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
+        <span className="einschicken-stand" role="status"> · {zeitUm && sende !== 'verloren' ? 'Die Zeit ist um' : SPEICHER_TEXT[sende]}</span>
+      </p>
+      <h1>{abstimmen.frage || 'Verteile deine Punkte'}</h1>
+      <p className="abstimmen-rest" aria-live="polite">
+        {aus ? `Du hast ${punkteText(abstimmen.punkte - rest)} vergeben.` : rest > 0 ? `Noch ${punkteText(rest)} von ${abstimmen.punkte} zu vergeben` : 'Alle Punkte vergeben – du kannst sie noch umverteilen.'}
+      </p>
+      {!aus && abstimmen.punkte > 1 && <p className="klein">Du kannst auch mehrere Punkte auf denselben Zettel setzen. Niemand sieht, wofür du gestimmt hast.</p>}
+      {aus && (
+        <p className="schueler-hinweis" role="alert">
+          {sende === 'verloren' ? 'Dieser Name wird auf einem anderen Gerät benutzt.' : 'Die Zeit ist um. Deine Punkte sind angekommen.'}
+        </p>
+      )}
+      <ul className="einschicken-liste abstimmen-liste">
+        {abstimmen.optionen.map((o) => {
+          const n = v[o.id] ?? 0
+          const kurz = o.text.slice(0, 30)
+          return (
+            <li key={o.id} style={{ background: hellerTon(o.farbe) }} className={n ? 'hat-punkte' : undefined}>
+              <p>{o.text}</p>
+              <div className="abstimmen-zeile">
+                <button type="button" className="f-knopf abstimmen-knopf" aria-label={`Einen Punkt weg von „${kurz}“`} disabled={aus || n === 0} onClick={() => setze(o.id, false)}>
+                  −
+                </button>
+                <span className="abstimmen-punkte" aria-label={`${punkteText(n)} auf „${kurz}“`}>
+                  {Array.from({ length: n }, (_, i) => (
+                    <span key={i} className="abstimmen-punkt" aria-hidden="true" />
+                  ))}
+                  {n === 0 && <span className="klein">keine Punkte</span>}
+                </span>
+                <button type="button" className="f-knopf abstimmen-knopf" aria-label={`Einen Punkt auf „${kurz}“`} disabled={aus || rest <= 0} onClick={() => setze(o.id, true)}>
+                  +
+                </button>
+              </div>
+            </li>
+          )
+        })}
+      </ul>
+    </main>
+  )
+}
+
+// ---------- Zettel einschicken (Lehrkraft sammelt Zettel zu einer Frage) ----------
+const FARB_NAMEN: Record<string, string> = { '#e68a00': 'Gelb', '#c62828': 'Rosa', '#1b6b43': 'Grün', '#1d4fc4': 'Blau', '#6a1b9a': 'Violett' }
+
+function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln }) {
+  const [sende, setSende] = useState<SendeStand>('bereit')
+  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [zettel, setZettel] = useState<Zettel[]>(() => zettelAus(start.seite, sammeln.max))
+  const [text, setText] = useState('')
+  const [farbe, setFarbe] = useState<string>(SCHUELER_FARBEN[0])
+  /** Kennung des Zettels, der gerade geändert wird (null: neuer Zettel) */
+  const [aendert, setAendert] = useState<string | null>(null)
+  const speicher = useAbgabe(code, kontext, start, setSende)
 
   const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
   /** Neue Liste merken und gleich senden */

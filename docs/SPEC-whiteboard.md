@@ -63,6 +63,7 @@ Entscheidungen der Lehrkraft (09.12.2026):
 ## Etappe W5 – Abstimmen (optional)
 - Nach dem Sammeln: „Abstimmen“ schickt die Zettel (nur Text, verschlüsselt) an die Schüler; jeder hat N Punkte (Start 3) und verteilt sie. An der Tafel erscheint je Zettel die Zahl der Punkte; „Nach Punkten ordnen“.
 - Punkte werden gezählt, nicht namentlich gezeigt.
+- Umgesetzt (09.12.2026): eigene Freigabe „Abstimmen“ mit neuem QR-Code über die ausgewählten Zettel/Abschnitte (ohne Auswahl alle der Seite); Punkte je Schüler 1/3/5, häufeln erlaubt; Punkte als Plakette am Zettel gespeichert (Datenmodell Version 17); „Punkte an die Zettel (und ordnen)“, an der Auswahl „Nach Punkten ordnen“ und „Punkte entfernen“ (`kern/abstimmen.ts`).
 
 ## Grundsätze für alle Etappen
 - Logik nach `src/kern/` (neue Dateien voraussichtlich `bloecke.ts`, `verbinder.ts`, `ausrichten.ts`, `suche.ts`), ohne Browser getestet; jede Änderung als Befehl über `befehle.ts`.

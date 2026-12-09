@@ -2,7 +2,7 @@
 import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
 import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellHintergruende, zellRand } from '../kern/tabelle.ts'
-import { autorGroesse, DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
+import { autorGroesse, punktPlakette, DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
 import { bildquelle } from './bildquellen.ts'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
@@ -166,6 +166,22 @@ function zeichneZettel(ctx: Ctx, z: Zettel, ohneText: boolean) {
       ctx.textBaseline = 'alphabetic'
       ctx.textAlign = 'left'
       ctx.fillText(z.autor, z.b * 0.09, z.h - z.b * 0.06)
+      ctx.restore()
+    }
+    if (z.punkte !== undefined) {
+      // Punkte aus der Abstimmung: dunkelblaue Plakette oben rechts (ohne Punkte grau)
+      const p = punktPlakette(z)
+      const zahl = String(z.punkte)
+      ctx.save()
+      ctx.fillStyle = z.punkte > 0 ? '#1d3a8a' : '#9aa3b2'
+      ctx.beginPath()
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.font = `bold ${Math.round(p.r * (zahl.length > 2 ? 0.8 : 1.05))}px ${SCHRIFT}`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(zahl, p.x, p.y + p.r * 0.05)
       ctx.restore()
     }
     if (!z.text) return

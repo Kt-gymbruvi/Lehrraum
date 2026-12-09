@@ -359,3 +359,78 @@
   min-height: 2.75rem; /* 44 px */
   font-size: 0.9rem;
 }
+
+/* ---------- Abstimmen (W5): Punkte auf Zettel verteilen ---------- */
+.abstimmen-rest {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin: 0.25rem 0 0.5rem;
+}
+.abstimmen-liste {
+  margin-top: 1rem;
+}
+.abstimmen-liste li {
+  min-height: 7rem;
+}
+.abstimmen-liste li.hat-punkte {
+  outline: 3px solid #1d3a8a;
+}
+.abstimmen-zeile {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.abstimmen-knopf {
+  min-width: 3.5rem; /* 56 px */
+  min-height: 3.5rem;
+  font-size: 1.6rem;
+  font-weight: 700;
+  padding: 0;
+  justify-content: center;
+}
+.abstimmen-punkte {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.3rem;
+}
+.abstimmen-punkt {
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: #1d3a8a;
+}
+/* Ergebnis im Freigabefenster der Lehrkraft */
+.fg-rangliste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.fg-rangliste li {
+  display: grid;
+  grid-template-columns: minmax(8rem, 2fr) 3fr 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.35rem;
+  color: #1d2433;
+}
+.fg-balken {
+  height: 0.8rem;
+  border-radius: 0.4rem;
+  background: rgb(29 58 138 / 0.12);
+  overflow: hidden;
+}
+.fg-balken > span {
+  display: block;
+  height: 100%;
+  background: #1d3a8a;
+}
+.fg-rangliste strong {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

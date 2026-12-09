@@ -68,6 +68,10 @@ const ZEICHNUNGEN = {
   verteilenSenkrecht: 'M4 3h16M4 21h16M8 8.5h8v3H8zM8 13h8v3H8z',
   raster: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   waerme: 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14M15 5v14M11 11h3v3h-3zM16 15.5h3v2.5h-3z',
+  // Nach Punkten ordnen: drei Balken, längster oben, mit Punkt davor
+  nachPunkten: 'M9 6h11M9 12h7M9 18h4M4 5h2v2H4zM4 11h2v2H4zM4 17h2v2H4z',
+  // Punkte entfernen: Kreis mit Strich
+  punkteWeg: 'M12 4a8 8 0 1 1 0 16 8 8 0 0 1 0-16zM6.5 6.5l11 11',
   abschnitt: 'M3.5 5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 9h17M6.5 6.3h6',
   flaecheHell: 'M4 6h16v12H4zM4 14l8-8M8 18l10-10M14 18l6-6',
   ellipse: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',

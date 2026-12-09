@@ -34,6 +34,7 @@ import { exportierePdf, importierePdf, istPdf, kannTeilen, ladeHerunter, pdfName
 import { Symbol } from '../ui/Symbol.tsx'
 import { Suche } from './Suche.tsx'
 import { zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
+import { kannNachPunktenOrdnen, mitPunkten, nachPunktenOrdnen, ohnePunkte, optionenAus } from '../kern/abstimmen.ts'
 import type { Fund } from '../kern/suche.ts'
 import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
@@ -829,6 +830,21 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     fuehreAus({ art: 'hinzufuegen', elemente: neu })
   }
 
+  // ---------- Abstimmen (Mitmachen „Abstimmen“) ----------
+  /** Punkte an die Zettel der gezeigten Seite (auf Wunsch gleich nach Punkten ordnen) – ein Schritt im Verlauf */
+  const schreibePunkte = (summen: Map<string, number>, ordnen: boolean): number => {
+    const gefunden = seite.elemente.filter((e) => e.art === 'zettel' && summen.has(e.id))
+    const { nachher } = mitPunkten(seite.elemente, summen)
+    const neu = new Map(nachher.map((e) => [e.id, e]))
+    if (ordnen) {
+      const geordnet = nachPunktenOrdnen(gefunden.map((e) => neu.get(e.id) ?? e))
+      for (const e of geordnet.nachher) neu.set(e.id, e)
+    }
+    const alt = seite.elemente.filter((e) => neu.has(e.id))
+    if (alt.length) beiErsetzen(alt, alt.map((e) => neu.get(e.id)!))
+    return gefunden.length
+  }
+
   // ---------- Seiten ----------
   const blaettern = (tun: (b: Seitenfolge) => Seitenfolge) => {
     setAuswahl([])
@@ -1179,13 +1195,36 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     const { vorher, nachher } = raeumeAuf(gewaehlte, wie)
     if (vorher.length) beiErsetzen(vorher, nachher)
   }
+  const punkteOrdnen: Befehlsknopf = {
+    name: 'Nach Punkten ordnen',
+    symbol: 'nachPunkten',
+    titel: 'Zettel mit Punkten als Raster ordnen – die meisten Punkte oben links',
+    tun: () => {
+      const { vorher, nachher } = nachPunktenOrdnen(gewaehlte)
+      if (vorher.length) beiErsetzen(vorher, nachher)
+    },
+  }
   const aufraeumKnoepfe: Befehlsknopf[] = kannAufraeumen(gewaehlte, 'links')
     ? [{
         name: 'Ausrichten',
         symbol: 'ausrichten',
         titel: 'Ausrichten, verteilen, als Raster ordnen',
         tun: () => undefined,
-        unter: AUFRAEUMEN.filter((a) => kannAufraeumen(gewaehlte, a.wie)).map((a) => ({ name: a.name, symbol: a.symbol, titel: a.titel, tun: () => raeume(a.wie) })),
+        unter: [
+          ...AUFRAEUMEN.filter((a) => kannAufraeumen(gewaehlte, a.wie)).map((a) => ({ name: a.name, symbol: a.symbol, titel: a.titel, tun: () => raeume(a.wie) })),
+          ...(kannNachPunktenOrdnen(gewaehlte) ? [punkteOrdnen] : []),
+        ],
+      }]
+    : []
+  const punkteWegKnoepfe: Befehlsknopf[] = gewaehlte.some((e) => e.art === 'zettel' && e.punkte !== undefined)
+    ? [{
+        name: 'Punkte entfernen',
+        symbol: 'punkteWeg',
+        titel: 'Die Punkte der Abstimmung von den Zetteln nehmen',
+        tun: () => {
+          const { vorher, nachher } = ohnePunkte(gewaehlte)
+          if (vorher.length) beiErsetzen(vorher, nachher)
+        },
       }]
     : []
   const sperrKnopf: Befehlsknopf = {
@@ -1256,6 +1295,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     ...verbinderKnoepfe,
     ...(eineTabelle ? tabellenKnoepfe(eineTabelle) : []),
     ...aufraeumKnoepfe,
+    ...punkteWegKnoepfe,
     ...(schueler ? [] : [sperrKnopf]),
     { name: 'Löschen', symbol: 'leeren', titel: 'Löschen (Entf)', tun: loescheAuswahl },
   ]
@@ -1572,6 +1612,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           seite={fuerSchueler(seite, format)}
           beiUebernehmen={uebernimmSeiten}
           beiZettel={legeZettel}
+          abstimmung={optionenAus(seite.elemente, auswahl)}
+          beiPunkte={schreibePunkte}
           beiSchliessen={() => setFreigabeOffen(false)}
         />
       )}

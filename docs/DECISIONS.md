@@ -4,6 +4,14 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Whiteboard-Bausteine W5: Abstimmen mit Punkten (Datenmodell Version 17)
+- **Neue Freigabe statt Umschalten in der laufenden Sitzung** (Entscheidung der Lehrkraft): Die Sitzungsdaten lassen sich ohne neue Migration nicht nachträglich ändern; ein Umweg über den Bildspeicher wäre fehleranfällig. Vorteil: Die Lehrkraft sortiert und fasst vorher an der Tafel zusammen, und es geht auch mit selbst geschriebenen Zetteln. Nachteil: noch einmal scannen.
+- **Punkte am Zettel gespeichert** (`punkte?`, Version 17, Entscheidung der Lehrkraft): Sie bleiben nach dem Ende sichtbar, auf allen Geräten, und „Nach Punkten ordnen“ geht jederzeit. Plakette oben rechts, dunkelblau; 0 Punkte grau, damit man sieht, dass abgestimmt wurde.
+- **Häufeln erlaubt** (Entscheidung der Lehrkraft): Punkte wie beim Punktekleben frei verteilen.
+- **Zur Wahl steht, was ausgewählt ist** (Zettel und Inhalt ausgewählter Abschnitte), ohne Auswahl alle Zettel der Seite, in Lesereihenfolge, höchstens 40. Die Optionen tragen die Kennung des Zettels an der Tafel – so finden die Punkte ihren Zettel, auch wenn er inzwischen verschoben wurde. Liegt er nicht auf der gezeigten Seite, sagt das Fenster das.
+- **Abgabe bleibt eine Seite** (Zettel mit Kennung und `punkte`), damit Senden, Verschlüsseln und Server unverändert bleiben. Gezählt wird nur Bekanntes, höchstens die erlaubte Zahl je Schüler.
+- **Nur Summen zeigen:** Das Fenster zeigt, wer mitmacht, aber nie, wer wofür gestimmt hat; die einzelnen Abgaben bleiben im Speicher des Fensters.
+
 ## 2026-12-09 – Whiteboard-Bausteine W4: Zettel sammeln über Mitmachen (Datenmodell Version 16)
 - **Vorname als Feld des Zettels (`autor?`) → Version 16**, statt als Textzeile im Zettel: Er bleibt klein und unten, wächst nicht mit dem Text und lässt sich nicht versehentlich überschreiben. Ein Gerät mit Version 15 hätte ihn beim Abgleich still verworfen, darum neue Version.
 - **Keine neue Migration:** Die Abgabe bleibt eine verschlüsselte Seite (`lr_abgaben`), die nur Zettel enthält; die Sitzungsdaten tragen zusätzlich `sammeln` (Frage, Höchstzahl, Namen) – `SITZUNG_VERSION` bleibt 1, ältere Sitzungen haben das Feld einfach nicht.
