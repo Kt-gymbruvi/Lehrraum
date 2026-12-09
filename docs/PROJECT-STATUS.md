@@ -1,12 +1,19 @@
 # Projektstand – Lehrraum
 
 Stand: 09.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 und W2, Datenmodell Version 14 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 40 Testdateien, 517 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 40 Testdateien, 519 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Nachbesserungen nach dem ersten Test am iPad (Datenmodell Version 15) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+- **Befehlsleiste verdeckte den unteren Plus-Griff:** Bei einem Block mit Plus-Griffen rückt sie jetzt unter den unteren (bzw. über den oberen) Plus-Griff.
+- **Beschriftung neben dem Verbinder** statt mittendurch: über einer waagrechten, rechts neben einer senkrechten Linie, schräg dazwischen (`beschriftungsMitte` in `kern/geometrie.ts`).
+- **Schrift kleiner / größer** an der Auswahl (Stufen 12 … 128, `kern/schrift.ts`) für Text, Tabelle, Zettel, Text in Formen (die Form wächst mit), Beschriftung von Verbindern und Titel von Abschnitten (die Titelleiste wächst mit). Jedes Element geht eine Stufe von seiner eigenen Größe aus.
+- **Datenmodell Version 15:** Verbinder `textGroesse`, Abschnitt `titelGroesse`; Version 14 wird unverändert übernommen. Nach dem Veröffentlichen auf jedem Gerät einmal neu laden.
+- Tests: 519 grün, Build grün. Im Browser (Chromium, 1024 × 768) Beschriftungen waagrecht und senkrecht, Schrift größer an Verbinder und Zettel, Lage der Befehlsleiste angesehen. **Am iPad ungeprüft.**
 
 ## Whiteboard-Bausteine, Etappe W2: Verbinder und Abschnitte (Datenmodell Version 14) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
 - **Datenmodell Version 14:** neue Elementarten `verbinder` (`von`, `nach`, gespeicherter Verlauf `punkte`, Spitzen, Linienart, eckig, Biegung, Beschriftung) und `abschnitt` (Rahmen mit Titel). Version 13 wird unverändert übernommen; Verbinder ohne vorhandene Enden fallen beim Laden weg, Abschnitte liegen immer hinten. Auf jedem Gerät einmal neu laden, bevor dort weitergearbeitet wird.

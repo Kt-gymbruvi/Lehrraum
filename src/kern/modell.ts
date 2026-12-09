@@ -16,7 +16,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 14
+export const TAFEL_VERSION = 15
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -150,8 +150,10 @@ export type Verbinder = Gemeinsam & {
   eckig?: true
   /** Nur gerade Verbinder: Abstand der Kurvenmitte von der Geraden, quer zur Richtung von → nach (fehlt: gerade) */
   biegung?: number
-  /** Beschriftung mittig auf dem Verbinder */
+  /** Beschriftung neben der Mitte des Verbinders */
   beschriftung?: string
+  /** Schriftgröße der Beschriftung (seit Version 15; fehlt: 22) */
+  textGroesse?: number
 }
 
 /** Abschnitt (seit Version 14): Rahmen mit Titel in einem hellen Ton – liegt immer hinter allem anderen */
@@ -163,6 +165,8 @@ export type Abschnitt = Gemeinsam & {
   h: number
   titel: string
   farbe: string
+  /** Schriftgröße des Titels (seit Version 15; fehlt: 24) */
+  titelGroesse?: number
 }
 
 export type Bild = Gemeinsam & {
@@ -386,6 +390,7 @@ const istZahl = (x: unknown): x is number => typeof x === 'number' && Number.isF
 const istObjekt = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x)
 const istFarbe = (x: unknown): x is string => typeof x === 'string' && /^#[0-9a-fA-F]{6}$/.test(x)
 const istStaerke = (x: unknown): x is number => istZahl(x) && x > 0 && x <= 200
+const istSchrift = (x: unknown): x is number => istZahl(x) && x >= 6 && x <= 400
 
 /** Winkel auf -180 < w ≤ 180 Grad bringen */
 export function normiereWinkel(w: number): number {
@@ -482,12 +487,13 @@ function pruefeElement(x: unknown): Element | null {
     if (x.eckig === true) v.eckig = true
     else if (istZahl(x.biegung) && Math.abs(x.biegung) > 1e-9) v.biegung = x.biegung
     if (typeof x.beschriftung === 'string' && x.beschriftung.trim()) v.beschriftung = x.beschriftung.slice(0, MAX_BESCHRIFTUNG)
+    if (istSchrift(x.textGroesse)) v.textGroesse = x.textGroesse
     return v
   }
   if (x.art === 'abschnitt') {
     if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h)) return null
     const titel = typeof x.titel === 'string' ? x.titel.slice(0, MAX_BESCHRIFTUNG) : ''
-    return { art: 'abschnitt', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, titel, farbe: x.farbe, ...zusatz(x, false) }
+    return { art: 'abschnitt', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, titel, farbe: x.farbe, ...(istSchrift(x.titelGroesse) ? { titelGroesse: x.titelGroesse } : {}), ...zusatz(x, false) }
   }
   return null
 }
@@ -503,7 +509,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 14.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 15.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -512,7 +518,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

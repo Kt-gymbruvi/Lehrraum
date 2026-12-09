@@ -10,6 +10,7 @@ import { eingefuegterText, KOPIE_HINWEIS, textZumEinfuegen, wasEinfuegen } from 
 import type { Menuepunkt } from './Kontextmenue.tsx'
 import { AUSWAHL_RAND, geloest, gruppiert, istEineGruppe, type AuswahlArt } from '../kern/auswahl.ts'
 import { zeigtPlus } from '../kern/verbinder.ts'
+import { schriftStufe, schriftVon } from '../kern/schrift.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
@@ -1052,6 +1053,19 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       }),
     )
   const kehreUm = () => beiErsetzen(pfeile, pfeile.map((f) => ({ ...f, x1: f.x2, y1: f.y2, x2: f.x1, y2: f.y1 })))
+  // Schrift der Auswahl eine Stufe kleiner oder größer (Text, Tabelle, Zettel, Text in Formen, Beschriftung, Titel)
+  const mitText = gewaehlte.filter((e) => schriftVon(e) !== null)
+  const schrift = (richtung: 1 | -1) => {
+    const { vorher, nachher } = schriftStufe(mitText, richtung)
+    if (vorher.length) beiErsetzen(vorher, nachher)
+  }
+  const jetzt = mitText.length === 1 ? ` (jetzt ${Math.round(schriftVon(mitText[0])!)})` : ''
+  const schriftKnoepfe: Befehlsknopf[] = mitText.length
+    ? [
+        { name: 'Schrift kleiner', symbol: 'schriftKleiner', titel: `Schrift kleiner${jetzt}`, tun: () => schrift(-1) },
+        { name: 'Schrift größer', symbol: 'schriftGroesser', titel: `Schrift größer${jetzt}`, tun: () => schrift(1) },
+      ]
+    : []
   const LINIEN_TEXT = { voll: 'durchgezogen', gestrichelt: 'gestrichelt', gepunktet: 'gepunktet' } as const
   const eineTabelle = gewaehlte.length === 1 && gewaehlte[0].art === 'tabelle' ? gewaehlte[0] : null
   /** Befehle für eine ausgewählte Tabelle; jeder ist ein Schritt im Verlauf (Zeilen und Spalten am Ende) */
@@ -1127,6 +1141,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           { name: 'Richtung umkehren', symbol: 'umkehren' as const, titel: 'Pfeil umdrehen – die Spitze wechselt ans andere Ende', tun: kehreUm },
         ]
       : []),
+    ...schriftKnoepfe,
     ...verbinderKnoepfe,
     ...(eineTabelle ? tabellenKnoepfe(eineTabelle) : []),
     { name: 'Löschen', symbol: 'leeren', titel: 'Löschen (Entf)', tun: loescheAuswahl },

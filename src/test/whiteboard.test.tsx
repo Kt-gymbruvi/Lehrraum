@@ -24,7 +24,7 @@ const roh = (elemente: unknown[], version = TAFEL_VERSION) => pruefeTafel({ sche
 
 describe('Datenmodell Version 13', () => {
   it('nimmt Blockformen, helle Füllung, Text in Formen und Zettel an; Unsinn fällt weg', () => {
-    expect(TAFEL_VERSION).toBe(14)
+    expect(TAFEL_VERSION).toBe(15)
     const t = roh([
       block('a', 'raute', { hell: true, text: 'Glucose', textGroesse: 30 }),
       { ...block('b', 'wolke'), hell: true, gefuellt: true }, // nie beides: kräftig gewinnt
@@ -51,9 +51,9 @@ describe('Datenmodell Version 13', () => {
   it('übernimmt Version 12 unverändert und lehnt neuere Fassungen ab', () => {
     const alt = { ...neuesTafelbild(), version: 12, seiten: [neueSeite([block('r', 'rechteck', { gefuellt: true })])] }
     const t = pruefeTafel(JSON.parse(JSON.stringify(alt)))!
-    expect(t.version).toBe(14)
+    expect(t.version).toBe(15)
     expect(t.seiten[0].elemente).toEqual(alt.seiten[0].elemente)
-    expect(roh([zettel('z')], 15)).toBeNull()
+    expect(roh([zettel('z')], 16)).toBeNull()
   })
 })
 

@@ -1,5 +1,5 @@
 // Zeichnet Elemente der Tafel auf ein Canvas – für die Zeichenfläche und für den PDF-Export.
-import { ABSCHNITT_KOPF, BESCHRIFTUNG_GROESSE, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
+import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
 import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellRand } from '../kern/tabelle.ts'
 import { DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
@@ -158,7 +158,7 @@ function zeichneZettel(ctx: Ctx, z: Zettel, ohneText: boolean) {
   })
 }
 
-/** Verbinder: Weg (gerade, gebogen oder eckig), Spitzen, Beschriftung mittig auf weißer Unterlage */
+/** Verbinder: Weg (gerade, gebogen oder eckig), Spitzen, Beschriftung neben der Mitte auf weißer Unterlage */
 function zeichneVerbinder(ctx: Ctx, v: Verbinder, ohneText: boolean) {
   ctx.lineCap = 'round'
   ctx.lineJoin = 'round'
@@ -188,7 +188,7 @@ function zeichneVerbinder(ctx: Ctx, v: Verbinder, ohneText: boolean) {
   ctx.roundRect(r[0], r[1], r[2] - r[0], r[3] - r[1], 8)
   ctx.fill()
   ctx.fillStyle = DUNKEL
-  mittigeZeilen(ctx, v.beschriftung.split('\n'), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, BESCHRIFTUNG_GROESSE)
+  mittigeZeilen(ctx, v.beschriftung.split('\n'), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, beschriftungsGroesse(v))
 }
 
 /** Abschnitt: heller Ton mit Rand in der Farbe, Titel oben links */
@@ -210,18 +210,17 @@ function zeichneAbschnitt(ctx: Ctx, a: Abschnitt, ohneText: boolean) {
   if (ohneText || !a.titel) return
   ctx.save()
   ctx.beginPath()
-  ctx.rect(a.x, a.y, a.b, Math.min(ABSCHNITT_KOPF, a.h))
+  const kopf = abschnittKopf(a)
+  ctx.rect(a.x, a.y, a.b, Math.min(kopf, a.h))
   ctx.clip()
   ctx.fillStyle = DUNKEL
-  ctx.font = `600 ${ABSCHNITT_TITEL}px ${SCHRIFT}`
+  ctx.font = `600 ${titelGroesse(a)}px ${SCHRIFT}`
   ctx.textBaseline = 'middle'
   ctx.textAlign = 'left'
-  ctx.fillText(a.titel.split('\n')[0], a.x + 16, a.y + ABSCHNITT_KOPF / 2 + 1)
+  ctx.fillText(a.titel.split('\n')[0], a.x + 16, a.y + kopf / 2 + 1)
   ctx.restore()
 }
 
-/** Schriftgröße des Titels eines Abschnitts */
-export const ABSCHNITT_TITEL = 24
 
 /**
  * frisch = true: der Strich entsteht oder wird bewegt – seinen Pfad nicht merken.

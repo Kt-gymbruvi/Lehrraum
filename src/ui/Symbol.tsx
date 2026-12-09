@@ -46,6 +46,9 @@ const ZEICHNUNGEN = {
   formenMehr: 'M4 4h7v7H4zM17.5 4l3.5 3.5-3.5 3.5-3.5-3.5zM7.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 14h7v6h-7z',
   // Klebezettel mit umgeknickter Ecke
   zettel: 'M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 12.5h5',
+  // Schrift kleiner / größer: ein A mit Minus bzw. Plus
+  schriftKleiner: 'M3 19l5.5-13 5.5 13M5 14.5h7M16 8h6',
+  schriftGroesser: 'M3 19l5.5-13 5.5 13M5 14.5h7M16 8h6M19 5v6',
   // Eckig geführter Verbinder: Linie mit zwei rechten Winkeln
   eckig: 'M4 18h6V6h10M16 2.5L20 6l-4 3.5',
   // Abschnitt: Rahmen mit Titelleiste

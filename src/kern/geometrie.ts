@@ -652,30 +652,49 @@ export function verbinderSpitzen(v: Verbinder): [number, number][][] {
 }
 
 /** Mitte des Weges (nach Länge): dort stehen Beschriftung und Biegegriff */
-export function verbinderMitte(v: Verbinder): [number, number] {
+export const verbinderMitte = (v: Verbinder): [number, number] => mitteMitRichtung(v).punkt
+
+/** Mitte des Weges und die Richtung (Einheitsvektor) des Stücks, auf dem sie liegt */
+function mitteMitRichtung(v: Verbinder): { punkt: [number, number]; richtung: [number, number] } {
   const p = verbinderPfad(v)
   const laengen = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]))
   let rest = laengen.reduce((a, b) => a + b, 0) / 2
   for (let i = 0; i < laengen.length; i++) {
     if (rest <= laengen[i] && laengen[i] > 0) {
       const t = rest / laengen[i]
-      return [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t]
+      const [dx, dy] = [(p[i + 1][0] - p[i][0]) / laengen[i], (p[i + 1][1] - p[i][1]) / laengen[i]]
+      return { punkt: [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t], richtung: [dx, dy] }
     }
     rest -= laengen[i]
   }
-  return p[0]
+  return { punkt: p[0], richtung: [1, 0] }
 }
 
-/** Schriftgröße der Beschriftung eines Verbinders */
+/** Schriftgröße der Beschriftung eines Verbinders (Standard) */
 export const BESCHRIFTUNG_GROESSE = 22
+export const beschriftungsGroesse = (v: Verbinder): number => v.textGroesse ?? BESCHRIFTUNG_GROESSE
 
-/** Ungefähre Fläche der Beschriftung (für Treffer und Rahmen) */
+/**
+ * Mitte eines Kastens (Breite b, Höhe h) für die Beschriftung: neben der Linie, nicht darauf – über einer waagrechten,
+ * rechts neben einer senkrechten Linie, schräg dazwischen.
+ */
+export function beschriftungsMitte(v: Verbinder, b: number, h: number): [number, number] {
+  const { punkt: [mx, my], richtung: [dx, dy] } = mitteMitRichtung(v)
+  // Quer zur Linie, nach oben (bei fast senkrechter Linie nach rechts)
+  let [nx, ny] = [dy, -dx]
+  if (ny > 0 || (Math.abs(ny) < 0.2 && nx < 0)) [nx, ny] = [-nx, -ny]
+  const d = Math.abs(nx) * (b / 2) + Math.abs(ny) * (h / 2) + v.staerke / 2 + 4
+  return [mx + nx * d, my + ny * d]
+}
+
+/** Ungefähre Fläche der Beschriftung (für Treffer, Rahmen und Zeichnen) */
 export function beschriftungsRahmen(v: Verbinder): Rechteck | null {
   if (!v.beschriftung) return null
-  const [mx, my] = verbinderMitte(v)
+  const g = beschriftungsGroesse(v)
   const zeilen = v.beschriftung.split('\n')
-  const b = Math.max(...zeilen.map((z) => z.length)) * BESCHRIFTUNG_GROESSE * 0.55 + 16
-  const h = zeilen.length * BESCHRIFTUNG_GROESSE * ZEILENHOEHE + 8
+  const b = Math.max(...zeilen.map((z) => z.length)) * g * 0.55 + 12
+  const h = zeilen.length * g * ZEILENHOEHE + 4
+  const [mx, my] = beschriftungsMitte(v, b, h)
   return [mx - b / 2, my - h / 2, mx + b / 2, my + h / 2]
 }
 
@@ -716,15 +735,19 @@ export const imUmriss = (e: Element, x: number, y: number): boolean => {
   return !!p && imVieleckPunkte(x, y, p)
 }
 
-/** Höhe der Titelleiste eines Abschnitts */
+/** Mindesthöhe der Titelleiste eines Abschnitts und Standardgröße seines Titels */
 export const ABSCHNITT_KOPF = 44
+export const ABSCHNITT_TITEL = 24
+export const titelGroesse = (a: Abschnitt): number => a.titelGroesse ?? ABSCHNITT_TITEL
+/** Höhe der Titelleiste: wächst mit der Schrift des Titels */
+export const abschnittKopf = (a: Abschnitt): number => Math.max(ABSCHNITT_KOPF, Math.round(titelGroesse(a) * 1.8))
 
 /** Ein Abschnitt wird nur an Rand und Titelleiste getroffen – in seinem Inneren liegt, was zu ihm gehört */
 function trifftAbschnitt(a: Abschnitt, x: number, y: number, r: number): boolean {
   const g = r + 3
   const aussen = x >= a.x - g && x <= a.x + a.b + g && y >= a.y - g && y <= a.y + a.h + g
   if (!aussen) return false
-  if (y <= a.y + Math.min(ABSCHNITT_KOPF, a.h)) return true
+  if (y <= a.y + Math.min(abschnittKopf(a), a.h)) return true
   return x <= a.x + g || x >= a.x + a.b - g || y >= a.y + a.h - g
 }
 

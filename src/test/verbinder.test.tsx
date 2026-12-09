@@ -3,7 +3,8 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { anwenden, ausfuehren, entfernenBefehl, leererVerlauf, ordnenBefehl, rueckgaengig, zuruecknehmen } from '../kern/befehle.ts'
 import { auswahlRahmen } from '../kern/auswahl.ts'
-import { beruehrtRechteck, rahmen, trifft, verbinderPfad, verschoben } from '../kern/geometrie.ts'
+import { abschnittKopf, beruehrtRechteck, beschriftungsRahmen, rahmen, trifft, verbinderPfad, verschoben } from '../kern/geometrie.ts'
+import { naechsteStufe, schriftStufe, schriftVon } from '../kern/schrift.ts'
 import { neueSeite, neuesTafelbild, pruefeTafel, TAFEL_VERSION, type Abschnitt, type Element, type Form, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { kopiere } from '../kern/seiten.ts'
 import { abschnittInhalt, biegungZu, BLOCK_LUECKE, endeBei, gleicherBlock, nachziehen, neuerVerbinder, plusGriffe, weg, zeigtPlus } from '../kern/verbinder.ts'
@@ -26,9 +27,9 @@ const stil = { farbe: '#1d2433', staerke: 3 }
 const roh = (elemente: unknown[], version = TAFEL_VERSION) => pruefeTafel({ schema: 'lehrraum/tafel', version, id: 't', seiten: [{ id: 's', elemente }] })
 const nah = (p: number[], q: number[]) => p.forEach((v, i) => expect(v).toBeCloseTo(q[i], 1))
 
-describe('Datenmodell Version 14', () => {
+describe('Datenmodell Version 14 und 15', () => {
   it('nimmt Verbinder und Abschnitte an; Verbinder ohne Enden fallen weg, Abschnitte liegen hinten', () => {
-    expect(TAFEL_VERSION).toBe(14)
+    expect(TAFEL_VERSION).toBe(15)
     const a = zettel('a', 0, 0)
     const b = zettel('b', 400, 0)
     const v = neuerVerbinder(a, b, { ...stil, spitzen: 'beide', linie: 'gestrichelt' })
@@ -48,7 +49,7 @@ describe('Datenmodell Version 14', () => {
     expect(e[0]).toEqual(abschnitt('s', -50, -50, 800, 400))
     // Version 13 wird unverändert übernommen, Neueres nicht geraten
     expect(roh([a], 13)!.seiten[0].elemente).toEqual([a])
-    expect(roh([a], 15)).toBeNull()
+    expect(roh([a], 16)).toBeNull()
   })
 })
 
@@ -105,7 +106,7 @@ describe('Verlauf der Verbinder', () => {
     const v = neuerVerbinder(a, b, stil)
     expect(trifft(v, 290, 92, 4)).toBe(true)
     expect(trifft(v, 290, 130, 4)).toBe(false)
-    expect(trifft({ ...v, beschriftung: 'Glucose' }, 290, 100, 0)).toBe(true) // auf der Beschriftung
+    expect(trifft({ ...v, beschriftung: 'Glucose' }, 290, 70, 0)).toBe(true) // auf der Beschriftung über der Linie
     expect(rahmen(v)[0]).toBeLessThanOrEqual(180)
     expect(biegungZu(a, b, 290, 93)).toBeUndefined() // fast gerade: gerade
     expect(biegungZu(a, b, 290, 150)).toBe(60)
@@ -118,6 +119,40 @@ describe('Verlauf der Verbinder', () => {
     expect(endeBei([r], 150, 100, 4)?.id).toBe('r')
     expect(endeBei([linie], 150, 100, 4)).toBeNull()
     expect(endeBei([abschnitt('s', 0, 0, 300, 200)], 150, 10, 4)).toBeNull()
+  })
+})
+
+describe('Beschriftung neben der Linie und Schriftgröße', () => {
+  const a = zettel('a', 0, 0)
+  it('Beschriftung steht über einer waagrechten und rechts neben einer senkrechten Linie, ohne sie zu berühren', () => {
+    const waagrecht = { ...neuerVerbinder(a, zettel('b', 400, 0), stil), beschriftung: 'Glucose' }
+    const r = beschriftungsRahmen(waagrecht)!
+    expect(r[3]).toBeLessThan(90 - stil.staerke / 2) // ganz über der Linie bei y = 90
+    expect((r[0] + r[2]) / 2).toBeCloseTo(290, 0)
+    const senkrecht = { ...neuerVerbinder(a, zettel('u', 0, 400), stil), beschriftung: 'Wasser' }
+    const s = beschriftungsRahmen(senkrecht)!
+    expect(s[0]).toBeGreaterThan(90 + stil.staerke / 2) // rechts neben der Linie bei x = 90
+    // Version 15: Schriftgröße der Beschriftung und des Titels wird geprüft
+    const t = roh([a, zettel('b', 400, 0), { ...waagrecht, textGroesse: 36 }, { ...abschnitt('s', 0, 0, 900, 500), titelGroesse: 9999 }])!
+    expect(t.seiten[0].elemente.find((e) => e.art === 'verbinder')).toMatchObject({ textGroesse: 36 })
+    expect(t.seiten[0].elemente[0]).not.toHaveProperty('titelGroesse')
+  })
+
+  it('Schrift kleiner/größer: jedes Element eine Stufe von seiner eigenen Größe aus; Formen wachsen mit', () => {
+    expect(naechsteStufe(24, 1)).toBe(30)
+    expect(naechsteStufe(22, 1)).toBe(24)
+    expect(naechsteStufe(12, -1)).toBe(12)
+    const v = { ...neuerVerbinder(a, zettel('b', 400, 0), stil), beschriftung: 'Glucose' }
+    const s = abschnitt('s', 0, 0, 900, 500)
+    const f = rechteck('r', 0, 0, 120, 60, { text: 'Kohlenstoffdioxid und Wasser', textGroesse: 24 })
+    const ohneText = rechteck('o', 0, 0, 10, 10)
+    expect(schriftVon(ohneText)).toBeNull()
+    const { vorher, nachher } = schriftStufe([a, v, s, f, ohneText], 1)
+    expect(vorher.map((e) => e.id)).toEqual(['a', v.id, 's', 'r'])
+    expect(nachher.map(schriftVon)).toEqual([30, 24, 30, 30])
+    const groesser = nachher[3] as Form
+    expect(groesser.y2).toBeGreaterThan(60) // der Text passt nicht mehr: die Form wächst nach unten
+    expect(abschnittKopf(nachher[2] as Abschnitt)).toBeGreaterThanOrEqual(54)
   })
 })
 
@@ -240,6 +275,8 @@ describe('Verbinder und Abschnitte an der Tafel', () => {
     await nutzer.type(await screen.findByRole('textbox', { name: 'Beschriftung des Verbinders' }), 'Glucose{Enter}')
     await waitFor(async () => expect((await seite())[2]).toMatchObject({ beschriftung: 'Glucose' }))
     tippe(390, 190)
+    await nutzer.click(knopf('Schrift größer'))
+    await waitFor(async () => expect((await seite())[2]).toMatchObject({ textGroesse: 24 }))
     await nutzer.click(knopf('Eckig führen'))
     await waitFor(async () => expect((await seite())[2]).toMatchObject({ eckig: true, beschriftung: 'Glucose' }))
   })

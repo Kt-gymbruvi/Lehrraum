@@ -4,6 +4,11 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Beschriftung neben dem Verbinder, Schriftgröße an der Auswahl (Datenmodell Version 15)
+- **Beschriftung über bzw. rechts neben der Linie** (Wunsch der Lehrkraft nach dem Test am iPad): mittendurch war sie schwer zu lesen. Der Abstand richtet sich nach der Größe der Beschriftung, damit sie die Linie nie berührt.
+- **Schrift kleiner/größer als zwei Knöpfe an der Auswahl** mit festen Stufen, jedes Element von seiner eigenen Größe aus: wirkt gleich für alle Textarten. Verworfen: die drei Stärke-Punkte der Kapsel (nur drei Größen, und bei Formen ändern sie die Linienbreite).
+- **Neue Felder = neue Version (15)**, obwohl sie wegfallen dürften: Ein Gerät mit Version 14 hätte die Größen beim Abgleich sonst still verworfen.
+
 ## 2026-12-09 – Whiteboard-Bausteine W2: Verbinder und Abschnitte (Datenmodell Version 14)
 - **Verlauf wird gespeichert, aber immer nachgezogen:** Jeder Verbinder trägt seine Punkte, damit Zeichnen, Treffer, Export und Prüfung ohne seine Enden auskommen. Nach jedem Befehl (auch Rückgängig/Wiederholen) berechnet `nachziehen` den Verlauf aus der Lage der Enden neu – so muss kein Befehl die Verbinder mitführen. Verworfen: Verlauf nur beim Zeichnen berechnen (dann bräuchten Treffer, Rahmen und PDF-Export jeweils die ganze Seite).
 - **Verbinder ohne Ende verschwinden** beim Nachziehen und Laden; alle üblichen Löschwege nehmen die Verbinder deshalb gleich mit in den Befehl, damit Rückgängig beides zurückholt.

@@ -50,7 +50,7 @@ import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
-import { imInnern, ABSCHNITT_KOPF, BESCHRIFTUNG_GROESSE, verbinderMitte } from '../kern/geometrie.ts'
+import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
 import { innen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
@@ -60,7 +60,7 @@ import { beginneWischzug, neueTeile, RADIERER_RADIUS, RADIERER_STANDARD, wischBe
 import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
 import { aufBlatt, type Blatt } from '../kern/blatt.ts'
-import { ABSCHNITT_TITEL, schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
+import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
 
 export type { Werkzeug }
 
@@ -250,10 +250,11 @@ function blockLage(e: Form | Zettel): { x: number; y: number; b: number; h: numb
 
 /** Wo das Eingabefeld für die Beschriftung eines Verbinders oder den Titel eines Abschnitts liegt (Tafel) */
 function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number; h: number } {
-  if (e.art === 'abschnitt') return { x: e.x, y: e.y, b: Math.max(e.b, 240), h: ABSCHNITT_KOPF }
-  const [mx, my] = verbinderMitte(e)
-  const h = BESCHRIFTUNG_GROESSE * ZEILENHOEHE * 2 + 12
-  return { x: mx - 140, y: my - h / 2, b: 280, h }
+  if (e.art === 'abschnitt') return { x: e.x, y: e.y, b: Math.max(e.b, 240), h: abschnittKopf(e) }
+  const g = beschriftungsGroesse(e)
+  const [b, h] = [Math.max(280, g * 12), g * ZEILENHOEHE * 2 + 12]
+  const [mx, my] = beschriftungsMitte(e, b, h)
+  return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
 export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext }: Props) {
@@ -738,7 +739,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     setVersteckt(new Set())
     setTextAus(t.id)
     const text = t.art === 'abschnitt' ? t.titel : (t.beschriftung ?? '')
-    setEditor({ id: t.id, x: 0, y: 0, groesse: t.art === 'abschnitt' ? ABSCHNITT_TITEL : BESCHRIFTUNG_GROESSE, farbe: DUNKEL, text, vorher: null, titel: t })
+    setEditor({ id: t.id, x: 0, y: 0, groesse: t.art === 'abschnitt' ? titelGroesse(t) : beschriftungsGroesse(t), farbe: DUNKEL, text, vorher: null, titel: t })
   }
   const bearbeiteBlock = (b: Form | Zettel) => (b.art === 'zettel' ? bearbeiteZettel(b) : bearbeiteForm(b))
   /** Eine Zelle der Tabelle beschreiben */
@@ -1525,7 +1526,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             padding: `0 ${(titel.abschnitt ? 16 : 8) * kamera.zoom}px`,
             fontSize: editor.groesse * kamera.zoom,
             fontWeight: titel.abschnitt ? 600 : undefined,
-            lineHeight: titel.abschnitt ? `${ABSCHNITT_KOPF * kamera.zoom}px` : ZEILENHOEHE,
+            lineHeight: titel.abschnitt ? `${titel.h * kamera.zoom}px` : ZEILENHOEHE,
             color: editor.farbe,
             fontFamily: SCHRIFT,
           } : block ? {
