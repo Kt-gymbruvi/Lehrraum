@@ -44,6 +44,7 @@ Gesamtplan, Zielarchitektur und Audit liegen im Startseiten-Repo: `../Kt-gymbruv
 - Tests ersetzen `tafel/bilder.ts` und `tafel/pdf.ts` (jsdom kann keine Bilder oder PDFs verarbeiten); Änderungen dort immer mit echten Dateien im Browser prüfen.
 
 ## Arbeitsweise
+- **Entscheidungen der Lehrkraft immer als Auswahlfrage zum Anklicken stellen** (Fragewerkzeug mit Optionen, Empfehlung zuerst), nicht als Liste im Text (Wunsch der Lehrkraft, 09.12.2026).
 - Nach jeder Etappe: `npm test` und `npm run build` (enthält die TypeScript-Prüfung); zusammenfassen, was getestet wurde und was nicht. Zeichnen und Stift lassen sich nur am echten Gerät beurteilen – das immer dazusagen.
 - Lokal ansehen: `npm run dev`, dann http://localhost:5173/Lehrraum/ (oder Vorschau-Eintrag „lehrraum“ im Startseiten-Repo, Port 5200).
 - Nichts veröffentlichen (Push auf `main` löst das Deployment aus) und nichts löschen ohne ausdrückliche Zustimmung der Lehrkraft. Auf diesem Rechner gibt es kein `gh`; den Stand eines Laufs zeigt https://api.github.com/repos/Kt-gymbruvi/Lehrraum/actions/runs.

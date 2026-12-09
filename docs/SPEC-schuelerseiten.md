@@ -54,7 +54,7 @@ Stand: 20.11.2026 · Entwurf, Entscheidungen der Lehrkraft eingetragen · Etappe
 9. **Aufgabenblatt mit Bildern und PDF-Seiten:** Bilder, Hintergrundbild und importierte PDF-Seiten gehen mit. Sie werden auf dem Gerät der Lehrkraft mit dem Sitzungsschlüssel verschlüsselt (fester „Platz“ `vorlage`) und in `lr_vorlagebilder` abgelegt (Migration 019, höchstens 12 Bilder, 2,5 Mio. Zeichen je Bild, 20 Mio. zusammen). Schüler holen sie beim Start einzeln, laden sie nicht erneut hoch und zählen sie nicht zu ihren 8 Fotos. Scheitert das Hochladen, wird die Freigabe wieder gelöscht.
 
 ## Offene Entscheidungen
-5. **Datenschutz:** Schülerarbeiten (auch verschlüsselt) auf dem Server und Namen im QR-Code-Fluss mit Schulleitung/Datenschutzbeauftragten klären, bevor es im Unterricht läuft.
+5. **Erledigt (09.12.2026):** Datenschutz mit der Schulleitung geklärt, alles in Ordnung. ~~Schülerarbeiten (auch verschlüsselt) auf dem Server und Namen im QR-Code-Fluss mit Schulleitung/Datenschutzbeauftragten klären, bevor es im Unterricht läuft.~~
 6. Missbrauch: Wer den QR-Code fotografiert, kommt hinein. Gegenmaßnahmen: kurze Dauer, belegte Namen, Lehrkraft kann Plätze sperren, Code nur auf dem Beamer.
 
 ## Etappen (1 bis 4 gebaut, Migration 017 noch nicht auf dem Server ausgeführt)

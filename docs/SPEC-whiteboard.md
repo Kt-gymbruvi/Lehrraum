@@ -1,6 +1,6 @@
 # SPEC – Whiteboard-Bausteine in der Tafel (Entwurf)
 
-Stand: 09.12.2026 · **Entwurf, nicht freigegeben** · nichts gebaut
+Stand: 09.12.2026 · **freigegeben** (Lehrkraft, 09.12.2026) · Etappe W1 in Arbeit
 
 ## Wunsch der Lehrkraft (09.12.2026)
 - Auf den Tafeln einen „Whiteboard-Bereich“ mit den Funktionen der Whiteboard-Artefakte von Claude.
@@ -51,9 +51,9 @@ Entscheidungen der Lehrkraft (09.12.2026):
 - Im Freigabefenster „Mitmachen“ eine zweite Art: **„Zettel sammeln“** (statt „Seite bearbeiten“), mit Frage (z. B. „Was braucht eine Pflanze zum Wachsen?“) und Höchstzahl je Schüler (Start 3).
 - Schülerseite: Frage, Textfeld, Farbe, „Senden“; eigene Zettel bis zum Ende ändern oder zurückziehen. Kein Zeichnen.
 - Lehrkraft: Die Zettel erscheinen im Fenster laufend (Abruf wie bisher); **„Auf die Tafel“** legt sie als Raster in einem neuen Abschnitt mit der Frage als Titel in die sichtbare Mitte (rücknehmbar). Danach sortiert die Lehrkraft sie von Hand in Abschnitte.
-- **Namen stehen nicht auf den Zetteln an der Tafel** (die Tafel wird projiziert); im Fenster sieht die Lehrkraft, von wem ein Zettel ist. (Annahme – bitte bestätigen.)
+- **Namen einstellbar:** Beim Start wählt die Lehrkraft „mit Namen“ oder „ohne Namen“. Ohne Namen stehen keine Namen auf den Zetteln an der Tafel (im Fenster sieht die Lehrkraft weiter, von wem ein Zettel ist); mit Namen trägt jeder Zettel unten klein den Vornamen.
 - Technik: dieselbe Sitzung, derselbe Sitzungsschlüssel, dieselbe Abgabe (`lr_abgaben`, verschlüsselt); die Abgabe ist eine Seite, die nur Zettel enthält. Voraussichtlich **keine neue Migration**.
-- **Abhängigkeit:** Mitmachen ist gebaut, aber nicht veröffentlicht; Migrationen 017–019 sind noch nicht auf dem Server, und die Datenschutzfrage mit der Schulleitung ist offen (SPEC Schülerseiten, Punkt 5). W4 kann erst danach in den Unterricht.
+- **Abhängigkeit:** Mitmachen ist gebaut, aber nicht veröffentlicht; Migrationen 017–019 müssen vorher auf dem Server ausgeführt werden. Datenschutz ist mit der Schulleitung geklärt (09.12.2026).
 
 ## Etappe W5 – Abstimmen (optional)
 - Nach dem Sammeln: „Abstimmen“ schickt die Zettel (nur Text, verschlüsselt) an die Schüler; jeder hat N Punkte (Start 3) und verteilt sie. An der Tafel erscheint je Zettel die Zahl der Punkte; „Nach Punkten ordnen“.
@@ -66,8 +66,8 @@ Entscheidungen der Lehrkraft (09.12.2026):
 - Zeichenfläche: Verbinder werden nur neu berechnet, wenn sich eines ihrer Enden bewegt; Messung mit `#/pruefen`.
 - Am iPad und SMART Board prüfen, vor allem: Text in Formen mit Bildschirmtastatur, Ziehen von Verbindern mit Stift und Finger, Abschnitte verschieben bei vielen Zetteln.
 
-## Offene Entscheidungen
-1. Reihenfolge: W1 → W2 → W3 → W4 → W5 (Vorschlag). W4 lohnt sich erst, wenn Mitmachen veröffentlicht ist.
-2. Neue Familie „Zettel“ in der linken Leiste (+1 Knopf) – oder Zettel und Abschnitt in die Familie „Formen“ (Leiste bleibt gleich lang, aber Formen wird voll)? Vorschlag: eigene Familie.
-3. Namen auf eingeschickten Zetteln nur im Fenster, nicht an der Tafel (W4) – bestätigen.
-4. Auf der Bühne (Präsentieren): Zettel ja, Verbinder/Abschnitte nein? Vorschlag: Bühne unverändert lassen.
+## Entschieden (09.12.2026, Lehrkraft)
+1. Reihenfolge W1 → W2 → W3 → W4 → W5.
+2. **Eigene Familie „Zettel“** in der linken Leiste (Varianten Zettel | Abschnitt).
+3. Namen auf eingeschickten Zetteln **einstellbar** (W4).
+4. **Alle Whiteboard-Funktionen auch auf der Bühne (Präsentieren)** – gerade dort, weil mehr Platz ist: Familie „Zettel“ auf der Bühne, Formen mit den neuen Arten, Text in Formen, Verbinder, Abschnitte; Kapsel mit den passenden Einstellungen.
