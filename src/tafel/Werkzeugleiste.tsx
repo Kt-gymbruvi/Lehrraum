@@ -88,6 +88,7 @@ export const WERKZEUGE: { wert: Werkzeug; name: string; symbol: SymbolName; tast
   { wert: 'wolke', name: 'Wolke', symbol: 'wolke', taste: '' },
   { wert: 'dokument', name: 'Dokument', symbol: 'dokument', taste: '' },
   { wert: 'zettel', name: 'Zettel', symbol: 'zettel', taste: 'N' },
+  { wert: 'abschnitt', name: 'Abschnitt', symbol: 'abschnitt', taste: 'B' },
   { wert: 'fuellen', name: 'Füllen', symbol: 'farbeimer', taste: 'F' },
   { wert: 'laser', name: 'Laserpointer', symbol: 'laser', taste: 'Z' },
 ]
@@ -352,6 +353,8 @@ export function Werkzeugleiste(p: Props) {
             ? mitTaste(`${w.name}${formBeschreibung(w.wert, f)}`, w.taste)
             : w.wert === 'zettel'
               ? `${w.name} (${w.taste}) – antippen: neuer Klebezettel, gleich beschreiben`
+            : w.wert === 'abschnitt'
+              ? `${w.name} (${w.taste}) – Rahmen aufziehen: Bereich mit Titel; verschieben nimmt mit, was darin liegt`
             : w.wert === 'laser'
               ? `${w.name} (${w.taste}) – zeigen, die Spur verschwindet von selbst`
               : w.wert === 'fuellen'

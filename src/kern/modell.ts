@@ -16,7 +16,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 13
+export const TAFEL_VERSION = 14
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -127,6 +127,44 @@ export type Zettel = Gemeinsam & {
   drehung?: number
 }
 
+/** Spitzen eines Verbinders: am Ende (Normalfall, wird nicht gespeichert), an beiden Enden oder keine */
+export type Spitzen = 'ende' | 'beide' | 'keine'
+
+/**
+ * Verbinder (seit Version 14): Linie oder Pfeil zwischen zwei Elementen (`von`, `nach` = Kennungen). Der Verlauf
+ * `punkte` wird nach jeder Änderung aus der Lage der Enden neu berechnet (kern/verbinder.ts) und nur gespeichert,
+ * damit Zeichnen, Treffer und Export ohne die Enden auskommen.
+ */
+export type Verbinder = Gemeinsam & {
+  art: 'verbinder'
+  von: string
+  nach: string
+  /** gerade: Anfang und Ende (gebogen: dazu der Punkt in der Mitte der Kurve); eckig: alle Knickpunkte */
+  punkte: [number, number][]
+  farbe: string
+  staerke: number
+  linie?: Exclude<Linienart, 'voll'>
+  /** fehlt: Spitze am Ende */
+  spitzen?: Exclude<Spitzen, 'ende'>
+  /** rechtwinklig geführt statt gerade */
+  eckig?: true
+  /** Nur gerade Verbinder: Abstand der Kurvenmitte von der Geraden, quer zur Richtung von → nach (fehlt: gerade) */
+  biegung?: number
+  /** Beschriftung mittig auf dem Verbinder */
+  beschriftung?: string
+}
+
+/** Abschnitt (seit Version 14): Rahmen mit Titel in einem hellen Ton – liegt immer hinter allem anderen */
+export type Abschnitt = Gemeinsam & {
+  art: 'abschnitt'
+  x: number
+  y: number
+  b: number
+  h: number
+  titel: string
+  farbe: string
+}
+
 export type Bild = Gemeinsam & {
   art: 'bild'
   /** linke obere Ecke (ungedreht), Breite, Höhe in Tafel-Einheiten */
@@ -166,7 +204,7 @@ export type Tabelle = Gemeinsam & {
   drehung?: number
 }
 
-export type Element = Strich | Text | Form | Bild | Tabelle | Zettel
+export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt
 
 /**
  * Hintergrund einer Seite (ein eigenes Bild): liegt bei (0, 0), lässt sich nicht auswählen oder radieren.
@@ -259,6 +297,8 @@ export const MAX_SEITEN = 60
 export const MAX_TEXT = 2000
 /** Text in einer Form oder auf einem Zettel */
 export const MAX_BLOCKTEXT = 1000
+/** Längste Beschriftung eines Verbinders und längster Titel eines Abschnitts */
+export const MAX_BESCHRIFTUNG = 200
 
 /** Zufällige Kennung; crypto.randomUUID fehlt auf http-Seiten (Test im WLAN), deshalb getRandomValues. */
 export function neueId(): string {
@@ -432,15 +472,38 @@ function pruefeElement(x: unknown): Element | null {
     const groesse = istZahl(x.groesse) && x.groesse >= 6 && x.groesse <= 400 ? x.groesse : 24
     return { art: 'zettel', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, text: x.text.slice(0, MAX_BLOCKTEXT), groesse, farbe: x.farbe, ...zusatz(x, true) }
   }
+  if (x.art === 'verbinder') {
+    if (!istKennung(x.von) || !istKennung(x.nach) || x.von === x.nach || !istStaerke(x.staerke) || !Array.isArray(x.punkte)) return null
+    const punkte = x.punkte.slice(0, 8).filter((p): p is [number, number] => Array.isArray(p) && istZahl(p[0]) && istZahl(p[1])).map((p): [number, number] => [p[0], p[1]])
+    if (punkte.length < 2) return null
+    const v: Verbinder = { art: 'verbinder', id: x.id, von: x.von, nach: x.nach, punkte, farbe: x.farbe, staerke: x.staerke, ...zusatz(x, false) }
+    if (x.linie === 'gestrichelt' || x.linie === 'gepunktet') v.linie = x.linie
+    if (x.spitzen === 'beide' || x.spitzen === 'keine') v.spitzen = x.spitzen
+    if (x.eckig === true) v.eckig = true
+    else if (istZahl(x.biegung) && Math.abs(x.biegung) > 1e-9) v.biegung = x.biegung
+    if (typeof x.beschriftung === 'string' && x.beschriftung.trim()) v.beschriftung = x.beschriftung.slice(0, MAX_BESCHRIFTUNG)
+    return v
+  }
+  if (x.art === 'abschnitt') {
+    if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h)) return null
+    const titel = typeof x.titel === 'string' ? x.titel.slice(0, MAX_BESCHRIFTUNG) : ''
+    return { art: 'abschnitt', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, titel, farbe: x.farbe, ...zusatz(x, false) }
+  }
   return null
 }
 
 /** Unbekannte oder kaputte Elemente werden weggelassen, statt das ganze Bild zu verwerfen. */
-export const pruefeElemente = (x: unknown): Element[] => (Array.isArray(x) ? x : []).map(pruefeElement).filter((e): e is Element => e !== null)
+export function pruefeElemente(x: unknown): Element[] {
+  const alle = (Array.isArray(x) ? x : []).map(pruefeElement).filter((e): e is Element => e !== null)
+  // Verbinder nur zwischen vorhandenen Elementen (keinen Verbindern); Abschnitte liegen immer hinten
+  const enden = new Set(alle.filter((e) => e.art !== 'verbinder').map((e) => e.id))
+  const gueltig = alle.filter((e) => e.art !== 'verbinder' || (enden.has(e.von) && enden.has(e.nach)))
+  return [...gueltig.filter((e) => e.art === 'abschnitt'), ...gueltig.filter((e) => e.art !== 'abschnitt')]
+}
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 13.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 14.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -449,7 +512,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

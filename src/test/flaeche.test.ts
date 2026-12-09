@@ -93,7 +93,7 @@ describe('Gefüllte Fläche als Element', () => {
     expect((pruefeElemente([{ ...f, punkte: [[0, 0, 0.5], [1, 1, 0.5]] }])[0] as Strich).flaeche).toBeUndefined() // kein Vieleck
     const roh = pruefeTafel({ ...neuesTafelbild(), seiten: [neueSeite([f])] })!
     expect((roh.seiten[0].elemente[0] as Strich).flaeche).toBe(true)
-    expect(roh.version).toBe(13)
+    expect(roh.version).toBe(14)
   })
 })
 

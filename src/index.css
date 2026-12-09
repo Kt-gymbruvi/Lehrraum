@@ -1516,6 +1516,17 @@ input {
   overflow: auto;
   border-radius: 4px;
 }
+.beschriftung-eingabe {
+  background: rgb(255 255 255 / 0.96);
+  border-radius: 8px;
+}
+.titel-eingabe {
+  box-sizing: border-box;
+  white-space: nowrap;
+  overflow: hidden;
+  resize: none;
+  background: transparent;
+}
 .zell-eingabe {
   box-sizing: border-box;
   transform-origin: 0 0;

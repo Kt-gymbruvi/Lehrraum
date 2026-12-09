@@ -25,7 +25,8 @@ export function seiteDazu(b: Buch, vorlage?: { muster?: Muster }): Buch {
 export function kopie(e: Element, dx = 0, dy = 0): Element {
   const id = neueId()
   if (e.art === 'strich') return { ...e, id, punkte: e.punkte.map(([x, y, d]) => [x + dx, y + dy, d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([x, y, d]): Punkt => [x + dx, y + dy, d])) } : {}) }
-  if (e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel') return { ...e, id, x: e.x + dx, y: e.y + dy }
+  if (e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel' || e.art === 'abschnitt') return { ...e, id, x: e.x + dx, y: e.y + dy }
+  if (e.art === 'verbinder') return { ...verschoben(e, dx, dy), id }
   return { ...verschoben(e, dx, dy), id } // Form: mit dem Biegepunkt gebogener Linien
 }
 
@@ -35,11 +36,20 @@ export function kopie(e: Element, dx = 0, dy = 0): Element {
  */
 export function kopiere(elemente: Element[], dx = 0, dy = 0): Element[] {
   const gruppen = new Map<string, string>()
-  return elemente.map((e) => {
+  const ids = new Map<string, string>()
+  const kopien = elemente.map((e) => {
     const k = kopie(e, dx, dy)
+    ids.set(e.id, k.id)
     if (!e.gruppe) return k
     if (!gruppen.has(e.gruppe)) gruppen.set(e.gruppe, neueId())
     return { ...k, gruppe: gruppen.get(e.gruppe)! }
+  })
+  // Verbinder hängen in der Kopie an den Kopien ihrer Enden; fehlt ein Ende in der Kopie, bleibt der Verbinder weg
+  return kopien.flatMap((k): Element[] => {
+    if (k.art !== 'verbinder') return [k]
+    const von = ids.get(k.von)
+    const nach = ids.get(k.nach)
+    return von && nach ? [{ ...k, von, nach }] : []
   })
 }
 

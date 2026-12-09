@@ -14,7 +14,7 @@ import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, type Blatt } from '../kern/blatt.ts'
 import { geaendert, vorlageAus, type Klasse } from '../kern/klassen.ts'
-import { benutzteDateien, istFuellbar, LINIENARTEN, linienartVon, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild } from '../kern/modell.ts'
+import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
 import type { Radierer } from '../kern/radieren.ts'
 import { istFarbwert, mitEigenerFarbe, normiereFarbe } from '../kern/farben.ts'
@@ -622,7 +622,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Stärke wählen: gilt für Neues – und ändert Strichbreite bzw. Schriftgröße der Auswahl */
   const waehleStaerke = (s: number) => {
     setStaerke(s)
-    const neu = gewaehlte.map((e): Element => (e.art === 'bild' || e.art === 'zettel' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
+    const neu = gewaehlte.map((e): Element => (e.art === 'bild' || e.art === 'zettel' || e.art === 'abschnitt' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
     const geaendert = gewaehlte.filter((e, i) => JSON.stringify(e) !== JSON.stringify(neu[i]))
     if (geaendert.length) beiErsetzen(geaendert, neu.filter((_, i) => geaendert.includes(gewaehlte[i])))
   }
@@ -995,11 +995,50 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
   // Ausgewählte Formen: Linienart der Reihe nach umschalten (durchgezogen → gestrichelt → gepunktet)
   const formen = gewaehlte.filter((e): e is Form => e.art === 'form')
-  const naechsteLinie = formen.length ? LINIENARTEN[(LINIENARTEN.indexOf(linienartVon(formen[0])) + 1) % LINIENARTEN.length] : 'voll'
-  const mitLinie = (f: Form): Form => {
+  // Linienart gilt für Formen und Verbinder
+  const mitLinienart = gewaehlte.filter((e): e is Form | Verbinder => e.art === 'form' || e.art === 'verbinder')
+  const naechsteLinie = mitLinienart.length ? LINIENARTEN[(LINIENARTEN.indexOf(mitLinienart[0].linie ?? 'voll') + 1) % LINIENARTEN.length] : 'voll'
+  const mitLinie = <T extends Form | Verbinder>(f: T): T => {
     const { linie: _weg, ...rest } = f
-    return naechsteLinie === 'voll' ? rest : { ...rest, linie: naechsteLinie }
+    return (naechsteLinie === 'voll' ? rest : { ...rest, linie: naechsteLinie }) as T
   }
+  // Ausgewählte Verbinder: Spitzen der Reihe nach (am Ende → an beiden Enden → keine), Richtung, gerade oder eckig
+  const verbinder = gewaehlte.filter((e): e is Verbinder => e.art === 'verbinder')
+  const SPITZEN_FOLGE = ['ende', 'beide', 'keine'] as const
+  const SPITZEN_TEXT = { ende: 'Spitze am Ende', beide: 'Spitzen an beiden Enden', keine: 'keine Spitzen' } as const
+  const naechsteSpitzen = verbinder.length ? SPITZEN_FOLGE[(SPITZEN_FOLGE.indexOf(verbinder[0].spitzen ?? 'ende') + 1) % 3] : 'ende'
+  const alleEckig = verbinder.length > 0 && verbinder.every((v) => v.eckig)
+  const aendereVerbinder = (f: (v: Verbinder) => Verbinder) => beiErsetzen(verbinder, verbinder.map(f))
+  const verbinderKnoepfe: Befehlsknopf[] = verbinder.length
+    ? [
+        {
+          name: 'Spitzen',
+          symbol: naechsteSpitzen === 'beide' ? 'pfeilBeide' : naechsteSpitzen === 'keine' ? 'linie' : 'pfeil',
+          titel: `Spitzen ändern – als Nächstes: ${SPITZEN_TEXT[naechsteSpitzen]}`,
+          tun: () =>
+            aendereVerbinder((v) => {
+              const { spitzen: _weg, ...rest } = v
+              return naechsteSpitzen === 'ende' ? rest : { ...rest, spitzen: naechsteSpitzen }
+            }),
+        },
+        {
+          name: 'Richtung umkehren',
+          symbol: 'umkehren',
+          titel: 'Verbinder umdrehen – die Spitze wechselt ans andere Ende',
+          tun: () => aendereVerbinder((v) => ({ ...v, von: v.nach, nach: v.von, punkte: [...v.punkte].reverse(), ...(v.biegung ? { biegung: -v.biegung } : {}) })),
+        },
+        {
+          name: alleEckig ? 'Gerade führen' : 'Eckig führen',
+          symbol: alleEckig ? 'linie' : 'eckig',
+          titel: alleEckig ? 'Verbinder gerade führen (lässt sich dann biegen)' : 'Verbinder rechtwinklig um die Ecke führen',
+          tun: () =>
+            aendereVerbinder((v) => {
+              const { eckig: _e, biegung: _b, ...rest } = v
+              return alleEckig ? rest : { ...rest, eckig: true }
+            }),
+        },
+      ]
+    : []
   // Ausgewählte Pfeile: zwei Spitzen an/aus, Richtung umkehren
   const pfeile = formen.filter((f) => f.form === 'pfeil')
   const alleBeidseitig = pfeile.length > 0 && pfeile.every((f) => f.beidseitig)
@@ -1069,13 +1108,13 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               : { name: 'Hell füllen', symbol: 'flaecheHell' as const, titel: 'Innen hell in einem Ton der Farbe füllen – Text bleibt lesbar', tun: fuelle },
         ]
       : []),
-    ...(formen.length
+    ...(mitLinienart.length
       ? [
           {
             name: 'Linienart',
             symbol: naechsteLinie === 'voll' ? ('linie' as const) : naechsteLinie === 'gestrichelt' ? ('linieGestrichelt' as const) : ('liniePunkte' as const),
             titel: `Linienart ändern – als Nächstes ${LINIEN_TEXT[naechsteLinie]}`,
-            tun: () => beiErsetzen(formen, formen.map(mitLinie)),
+            tun: () => beiErsetzen(mitLinienart, mitLinienart.map(mitLinie)),
           },
         ]
       : []),
@@ -1087,6 +1126,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           { name: 'Richtung umkehren', symbol: 'umkehren' as const, titel: 'Pfeil umdrehen – die Spitze wechselt ans andere Ende', tun: kehreUm },
         ]
       : []),
+    ...verbinderKnoepfe,
     ...(eineTabelle ? tabellenKnoepfe(eineTabelle) : []),
     { name: 'Löschen', symbol: 'leeren', titel: 'Löschen (Entf)', tun: loescheAuswahl },
   ]

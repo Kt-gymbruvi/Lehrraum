@@ -42,6 +42,8 @@ Entscheidungen der Lehrkraft (09.12.2026):
 - Zusätzlich an einem ausgewählten Block: vier **Plus-Griffe** (44 px Trefferfläche); Ziehen aus einem Griff zieht einen Verbinder, Loslassen auf leerer Fläche legt dort einen **gleichen Block** an und verbindet ihn (schnelles Weiterbauen einer Concept-Map).
 - **Abschnitte** (`art: 'abschnitt'`, Rahmen mit Titel, heller Ton): liegen immer hinter allem anderen. Verschieben nimmt mit, was beim Anfassen zur Mitte darin liegt (Zugehörigkeit wird nicht gespeichert, nur aus der Lage bestimmt). Größe ändern verschiebt nichts.
 
+- Umgesetzt (09.12.2026): Plus-Griffe nur an Zettel und Whiteboard-Blöcken (nicht an leeren Umrissen); neue Blöcke mit 160 Lücke, gleich zum Schreiben offen; Abschnitte werden nur an Rand und Titelleiste getroffen und nicht gedreht; Beschriftung auch per Doppeltipp auf den Biegegriff.
+
 ## Etappe W3 – Tabelle, Suchen, Sperren, Ausrichten
 - **Tabelle:** Farbe je Zelle (helle Töne) und **Wärmebild** je Spalte oder Zeile (Zahlen werden nach Größe eingefärbt). Datenmodell Version 15.
 - **Suchen** (Lupe in der Kopfzeile, Strg + F): findet getippten Text in Text, Blöcken, Zetteln, Verbinder-Beschriftungen, Tabellen und Abschnittstiteln auf allen Seiten; Pfeile springen von Fund zu Fund (Seite wechseln, Ansicht hinführen, Fund kurz hervorheben).

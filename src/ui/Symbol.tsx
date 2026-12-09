@@ -46,6 +46,10 @@ const ZEICHNUNGEN = {
   formenMehr: 'M4 4h7v7H4zM17.5 4l3.5 3.5-3.5 3.5-3.5-3.5zM7.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 14h7v6h-7z',
   // Klebezettel mit umgeknickter Ecke
   zettel: 'M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 12.5h5',
+  // Eckig geführter Verbinder: Linie mit zwei rechten Winkeln
+  eckig: 'M4 18h6V6h10M16 2.5L20 6l-4 3.5',
+  // Abschnitt: Rahmen mit Titelleiste
+  abschnitt: 'M3.5 5.5a2 2 0 0 1 2-2h13a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2zM3.5 9h17M6.5 6.3h6',
   flaecheHell: 'M4 6h16v12H4zM4 14l8-8M8 18l10-10M14 18l6-6',
   ellipse: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',
   // Ausfüllen: Fläche mit Schraffur

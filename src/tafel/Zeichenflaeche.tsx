@@ -48,9 +48,10 @@ import { formAllein, fuelleFlaeche } from '../kern/fuellen.ts'
 import { anKante, fangeKante, type Instrument, type Kante } from '../kern/instrumente.ts'
 import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
-import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
+import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
-import { imInnern } from '../kern/geometrie.ts'
+import { imInnern, ABSCHNITT_KOPF, BESCHRIFTUNG_GROESSE, verbinderMitte } from '../kern/geometrie.ts'
+import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
 import { innen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
 import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
@@ -59,7 +60,7 @@ import { beginneWischzug, neueTeile, RADIERER_RADIUS, RADIERER_STANDARD, wischBe
 import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
 import { aufBlatt, type Blatt } from '../kern/blatt.ts'
-import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
+import { ABSCHNITT_TITEL, schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
 
 export type { Werkzeug }
 
@@ -124,6 +125,22 @@ const linieAllein = (gewaehlt: Element[]): Form | null => {
   const f = gewaehlt.length === 1 ? gewaehlt[0] : null
   return f?.art === 'form' && (f.form === 'linie' || f.form === 'pfeil') ? f : null
 }
+/** Genau ein Verbinder ausgewählt? Dann kein Rahmen mit Griffen, nur (wenn gerade) der Griff zum Biegen. */
+const verbinderAllein = (gewaehlt: Element[]): Verbinder | null => (gewaehlt.length === 1 && gewaehlt[0].art === 'verbinder' ? gewaehlt[0] : null)
+/** Genau ein Block (Form mit Fläche oder Zettel) ausgewählt? Dann gibt es die Plus-Griffe zum Weiterbauen. */
+const blockAllein = (gewaehlt: Element[]): Form | Zettel | null => (gewaehlt.length === 1 && zeigtPlus(gewaehlt[0]) ? gewaehlt[0] : null)
+/** Griffe am Auswahlrahmen: keine bei einer Linie oder einem Verbinder allein; Abschnitte drehen sich nicht */
+function rahmenGriffe(gewaehlt: Element[], r: Rechteck, zoom: number) {
+  if (linieAllein(gewaehlt) || verbinderAllein(gewaehlt)) return []
+  const alle = griffe(r, zoom, nurEcken(gewaehlt))
+  return gewaehlt.every((e) => e.art === 'abschnitt') ? alle.filter((g) => g.name !== 'drehen') : alle
+}
+const biegeGriffVon = (v: Verbinder) => (v.eckig ? null : verbinderMitte(v))
+/** Plus-Griff an der Stelle (Tafel) oder null */
+function plusGriffBei(r: Rechteck, x: number, y: number, zoom: number): Richtung | null {
+  for (const g of plusGriffe(r, zoom)) if (Math.hypot(x - g.x, y - g.y) <= GRIFF_TREFFER / 2 / zoom) return g.richtung
+  return null
+}
 type Linienpunkt = 'anfang' | 'ende' | 'mitte'
 /** Die Griffe einer Linie; den in der Mitte nur, wenn daneben noch Platz zum Anfassen und Verschieben bleibt */
 function linienGriffe(f: Form, zoom: number): { punkt: Linienpunkt; x: number; y: number }[] {
@@ -181,6 +198,12 @@ type Aktiv =
   /** Eine Linie oder einen Pfeil am Griff in der Mitte biegen – oder ein Ende verschieben */
   | { art: 'biegen'; zeiger: number; f: Form; neu: Form; punkt: Linienpunkt }
   | { art: 'geste'; mitteX: number; mitteY: number; abstand: number }
+  /** Abschnitt aufziehen (Tafel-Koordinaten) */
+  | { art: 'abschnitt'; zeiger: number; x1: number; y1: number; x2: number; y2: number }
+  /** Aus einem Plus-Griff weiterbauen: Zeiger bei x/y (Tafel); weit: schon gezogen (sonst Antippen) */
+  | { art: 'weiter'; zeiger: number; block: Form | Zettel; richtung: Richtung; sx: number; sy: number; x: number; y: number; weit: boolean }
+  /** Einen geraden Verbinder in der Mitte biegen */
+  | { art: 'verbiegen'; zeiger: number; v: Verbinder; neu: Verbinder }
   /** Breite einer Tabellenspalte ziehen: startX in den Koordinaten der Tabelle */
   | { art: 'spalte'; zeiger: number; t: Tabelle; spalte: number; startX: number; breite: number; neu: Tabelle }
 
@@ -189,7 +212,7 @@ type Anlage = { i: Instrument; k: Kante; abstand: number }
 
 /** zelle: es wird eine Zelle einer Tabelle beschrieben (x, y: ihre linke obere Ecke, gedreht wie die Tabelle) */
 /** block: es wird der Text einer Form oder eines Zettels geschrieben (vorher: wie das Element vorher war; beim neuen Zettel ist er noch nicht auf der Tafel) */
-type Editor = { id: string | null; x: number; y: number; groesse: number; farbe: string; text: string; vorher: Text | null; zelle?: { t: Tabelle; r: number; s: number }; block?: { vorher: Form | Zettel; neu: boolean } }
+type Editor = { id: string | null; x: number; y: number; groesse: number; farbe: string; text: string; vorher: Text | null; zelle?: { t: Tabelle; r: number; s: number }; block?: { vorher: Form | Zettel; neu: boolean }; titel?: Verbinder | Abschnitt }
 
 /** Wurde in dieser Sitzung schon ein Stift benutzt? Dann verschieben Finger nur noch (gilt über Seitenwechsel hinweg). */
 let stiftGesehen = false
@@ -223,6 +246,14 @@ function blockLage(e: Form | Zettel): { x: number; y: number; b: number; h: numb
   }
   const t = textfeld(e)
   return { x: t.x - t.b / 2, y: t.y - t.h / 2, b: t.b, h: t.h, rand: 0, grund: 'transparent', drehung: drehungVon(e), ox: (e.x1 + e.x2) / 2 - (t.x - t.b / 2), oy: (e.y1 + e.y2) / 2 - (t.y - t.h / 2) }
+}
+
+/** Wo das Eingabefeld für die Beschriftung eines Verbinders oder den Titel eines Abschnitts liegt (Tafel) */
+function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number; h: number } {
+  if (e.art === 'abschnitt') return { x: e.x, y: e.y, b: Math.max(e.b, 240), h: ABSCHNITT_KOPF }
+  const [mx, my] = verbinderMitte(e)
+  const h = BESCHRIFTUNG_GROESSE * ZEILENHOEHE * 2 + 12
+  return { x: mx - 140, y: my - h / 2, b: 280, h }
 }
 
 export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext }: Props) {
@@ -375,7 +406,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
     aufsBlatt(() => {
       if (a?.art === 'zeichnen') zeichne(ctx, a.begradigt ?? a.strich, true)
-      if (a?.art === 'form') zeichne(ctx, a.form)
+      if (a?.art === 'form') zeichne(ctx, verbinderAusForm(a.form) ?? a.form)
+      if (a?.art === 'abschnitt') zeichne(ctx, neuerAbschnitt(rechteckAus(a.x1, a.y1, a.x2, a.y2), s.farbe))
+      if (a?.art === 'weiter' && a.weit) weiterVorschau(a).forEach((e) => zeichne(ctx, e, true))
+      if (a?.art === 'verbiegen') zeichne(ctx, a.neu, true)
       if (a?.art === 'radieren' && a.wisch) neueTeile(a.wisch).forEach((e) => zeichne(ctx, e))
     })
     // Laserpointer: leuchtender Schweif, der hinten verlischt, und ein Leuchtpunkt an der Spitze
@@ -425,7 +459,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             : a?.art === 'spalte' || a?.art === 'biegen'
               ? [a.neu]
               : null
-    if (bewegt) aufsBlatt(() => bewegt.forEach((e) => zeichne(ctx, e, true)))
+    if (bewegt) aufsBlatt(() => [...mitlaufende(s.elemente, bewegt), ...bewegt].forEach((e) => zeichne(ctx, e, true)))
     // Auswahlrahmen mit Griffen (die Griffe nur, solange nichts bewegt wird)
     const gewaehlt = bewegt ?? s.elemente.filter((e) => s.auswahl.includes(e.id) && e.id !== s.editor?.id)
     const inhalt = gesamtRahmen(gewaehlt)
@@ -440,7 +474,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         const g = GRIFF_GROESSE / k.zoom
         ctx.fillStyle = '#ffffff'
         const linie = linieAllein(gewaehlt)
-        for (const griff of linie ? [] : griffe(r, k.zoom, nurEcken(gewaehlt))) {
+        for (const griff of rahmenGriffe(gewaehlt, r, k.zoom)) {
           if (griff.name === 'drehen') {
             // Drehgriff: Kreis über dem Rahmen, mit einer Linie zur oberen Kante
             ctx.beginPath()
@@ -464,6 +498,36 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             ctx.fillStyle = lg.punkt === 'mitte' ? '#1d5fd1' : '#ffffff'
             ctx.fill()
             ctx.strokeStyle = lg.punkt === 'mitte' ? '#ffffff' : '#1d5fd1'
+            ctx.stroke()
+          }
+        }
+        // Ein gerader Verbinder allein: blauer Griff in der Mitte zum Biegen
+        const v = verbinderAllein(gewaehlt)
+        const bg = v ? biegeGriffVon(v) : null
+        if (bg) {
+          ctx.beginPath()
+          ctx.arc(bg[0], bg[1], g / 2, 0, Math.PI * 2)
+          ctx.fillStyle = '#1d5fd1'
+          ctx.fill()
+          ctx.strokeStyle = '#ffffff'
+          ctx.stroke()
+        }
+        // Ein Block allein: Plus-Griffe zum Weiterbauen
+        if (blockAllein(gewaehlt) && !s.editor) {
+          for (const p of plusGriffe(r, k.zoom)) {
+            const rr = 13 / k.zoom
+            ctx.beginPath()
+            ctx.arc(p.x, p.y, rr, 0, Math.PI * 2)
+            ctx.fillStyle = '#ffffff'
+            ctx.fill()
+            ctx.strokeStyle = '#1d5fd1'
+            ctx.lineWidth = 2 / k.zoom
+            ctx.stroke()
+            ctx.beginPath()
+            ctx.moveTo(p.x - rr * 0.5, p.y)
+            ctx.lineTo(p.x + rr * 0.5, p.y)
+            ctx.moveTo(p.x, p.y - rr * 0.5)
+            ctx.lineTo(p.x, p.y + rr * 0.5)
             ctx.stroke()
           }
         }
@@ -520,7 +584,30 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     if (!inhalt) return null
     const r = auswahlRahmen(inhalt, s.kamera.zoom)
     // Eine Linie allein: Griffe an den Enden und in der Mitte statt am Rahmen
-    return { gewaehlt, inhalt, rahmen: r, griffe: linieAllein(gewaehlt) ? [] : griffe(r, s.kamera.zoom, nurEcken(gewaehlt)) }
+    return { gewaehlt, inhalt, rahmen: r, griffe: rahmenGriffe(gewaehlt, r, s.kamera.zoom) }
+  }
+  /** Eine Linie oder ein Pfeil, dessen Anfang und Ende auf Elementen liegen, wird zum Verbinder – sonst null */
+  function verbinderAusForm(f: Form): Verbinder | null {
+    if (f.form !== 'linie' && f.form !== 'pfeil') return null
+    const el = stand.current.elemente
+    const fang = FANG_RADIUS / stand.current.kamera.zoom
+    const a = endeBei(el, f.x1, f.y1, fang)
+    const b = endeBei(el, f.x2, f.y2, fang)
+    return a && b && a.id !== b.id ? neuerVerbinder(a, b, stilAusForm(f)) : null
+  }
+  /** Weiterbauen aus einem Plus-Griff: das Ziel unter dem Zeiger – oder ein neuer gleicher Block dort */
+  function weiterZiel(a: Extract<Aktiv, { art: 'weiter' }>): { block: Form | Zettel | null; ziel: Element } {
+    const fang = FANG_RADIUS / stand.current.kamera.zoom
+    const da = a.weit ? endeBei(stand.current.elemente.filter((e) => e.id !== a.block.id), a.x, a.y, fang) : null
+    if (da) return { block: null, ziel: da }
+    const neu = gleicherBlock(a.block, a.richtung, a.weit ? [a.x, a.y] : undefined)
+    return { block: neu, ziel: neu }
+  }
+  const weiterStil = () => ({ farbe: stand.current.farbe, staerke: Math.min(6, Math.max(2, stand.current.staerke)) })
+  function weiterVorschau(a: Extract<Aktiv, { art: 'weiter' }>): Element[] {
+    const { block, ziel } = weiterZiel(a)
+    const v = neuerVerbinder(a.block, ziel, weiterStil())
+    return block ? [block, v] : [v]
   }
   useEffect(zeichneOben)
 
@@ -589,6 +676,19 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (text !== t.zellen[r][s]) beiErsetzen([t], [mitZelle(t, r, s, text)])
       return
     }
+    if (e.titel) {
+      const t = e.titel
+      const neu = text.trim() ? text : ''
+      if (t.art === 'abschnitt') {
+        if (neu !== t.titel) beiErsetzen([t], [{ ...t, titel: neu }])
+      } else if (neu !== (t.beschriftung ?? '')) {
+        const v: Verbinder = { ...t }
+        if (neu) v.beschriftung = neu
+        else delete v.beschriftung
+        beiErsetzen([t], [v])
+      }
+      return
+    }
     if (e.block) {
       const { vorher, neu } = e.block
       if (vorher.art === 'zettel') {
@@ -632,6 +732,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (e.art === 'form' && kannText(e) && (imInnern(e, tx, ty) || trifft(e, tx, ty, fang))) return e
     }
     return null
+  }
+  /** Beschriftung eines Verbinders oder Titel eines Abschnitts schreiben */
+  function bearbeiteTitel(t: Verbinder | Abschnitt) {
+    setVersteckt(new Set())
+    setTextAus(t.id)
+    const text = t.art === 'abschnitt' ? t.titel : (t.beschriftung ?? '')
+    setEditor({ id: t.id, x: 0, y: 0, groesse: t.art === 'abschnitt' ? ABSCHNITT_TITEL : BESCHRIFTUNG_GROESSE, farbe: DUNKEL, text, vorher: null, titel: t })
   }
   const bearbeiteBlock = (b: Form | Zettel) => (b.art === 'zettel' ? bearbeiteZettel(b) : bearbeiteForm(b))
   /** Eine Zelle der Tabelle beschreiben */
@@ -680,7 +787,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
 
   // Werkzeugwechsel beendet das Schreiben
   useEffect(() => {
-    if (werkzeug !== 'text' && werkzeug !== 'auswahl' && werkzeug !== 'tabelle' && werkzeug !== 'zettel') schliesseEditor()
+    if (werkzeug !== 'text' && werkzeug !== 'auswahl' && werkzeug !== 'tabelle' && werkzeug !== 'zettel' && werkzeug !== 'abschnitt') schliesseEditor()
     if (werkzeug !== 'tabelle') setWahl(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [werkzeug])
@@ -728,6 +835,16 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     if (neu) setVersteckt(new Set(a.ids))
   }
 
+  /** Was verschoben wird: die Auswahl und, was in ausgewählten Abschnitten liegt (Mitte darin) */
+  function mitInhalt(gewaehlt: Element[]): Element[] {
+    const abschnitte = gewaehlt.filter((e): e is Abschnitt => e.art === 'abschnitt')
+    if (!abschnitte.length) return gewaehlt
+    const schon = new Set(gewaehlt.map((e) => e.id))
+    return [...gewaehlt, ...abschnittInhalt(stand.current.elemente, abschnitte).filter((e) => !schon.has(e.id))]
+  }
+  /** Versteckt die bewegten Elemente und die Verbinder, die an ihnen hängen (sie werden oben mitgezeichnet) */
+  const versteckeMit = (bewegt: Element[]) => setVersteckt(new Set([...bewegt.map((el) => el.id), ...verbinderAn(stand.current.elemente, bewegt.map((el) => el.id))]))
+
   /** Aufsetzen mit dem Auswahl-Werkzeug: Griff, Auswahl verschieben, Element wählen oder Rahmen aufziehen */
   function waehleAus(e: ReactPointerEvent<HTMLDivElement>, tx: number, ty: number, fang: number) {
     const s = stand.current
@@ -741,6 +858,26 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const punkt = linie ? linienGriffBei(linie, tx, ty, zoom) : null
     if (linie && punkt) {
       aktiv.current = { art: 'biegen', zeiger: e.pointerId, f: linie, neu: linie, punkt }
+      return
+    }
+    // Ein gerader Verbinder allein: in der Mitte biegen
+    const verb = lage && !e.shiftKey ? verbinderAllein(lage.gewaehlt) : null
+    const bg = verb ? biegeGriffVon(verb) : null
+    if (verb && bg && Math.hypot(tx - bg[0], ty - bg[1]) <= GRIFF_TREFFER / 2 / zoom) {
+      // Doppeltipp auf den Griff: beschriften (der Griff sitzt genau dort, wo die Beschriftung steht)
+      if (vorher?.id === verb.id && Date.now() - vorher.zeit < DOPPELTIPP_MS) {
+        zeiger.current.delete(e.pointerId)
+        bearbeiteTitel(verb)
+        return
+      }
+      aktiv.current = { art: 'verbiegen', zeiger: e.pointerId, v: verb, neu: verb }
+      return
+    }
+    // Ein Block allein: aus einem Plus-Griff weiterbauen
+    const blk = lage && !e.shiftKey && !s.editor ? blockAllein(lage.gewaehlt) : null
+    const plus = blk && lage ? plusGriffBei(lage.rahmen, tx, ty, zoom) : null
+    if (blk && plus) {
+      aktiv.current = { art: 'weiter', zeiger: e.pointerId, block: blk, richtung: plus, sx: tx, sy: ty, x: tx, y: ty, weit: false }
       return
     }
     const griff = lage && !e.shiftKey ? griffBei(lage.griffe, tx, ty, zoom) : null
@@ -770,7 +907,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       } else aktiv.current = { art: 'rahmen', zeiger: e.pointerId, x1: tx, y1: ty, x2: tx, y2: ty, dazu: s.auswahl, lasso: s.auswahlArt === 'lasso' ? [[tx, ty]] : null }
       return
     }
-    const beschreibbar = treffer && (treffer.art === 'text' || treffer.art === 'tabelle' || treffer.art === 'zettel' || (treffer.art === 'form' && kannText(treffer)))
+    const beschreibbar = treffer && (treffer.art === 'text' || treffer.art === 'tabelle' || treffer.art === 'zettel' || treffer.art === 'verbinder' || treffer.art === 'abschnitt' || (treffer.art === 'form' && kannText(treffer)))
     if (treffer && beschreibbar && vorher?.id === treffer.id && Date.now() - vorher.zeit < DOPPELTIPP_MS) {
       zeiger.current.delete(e.pointerId)
       if (treffer.art === 'tabelle') {
@@ -779,6 +916,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       }
       beiAuswahl([treffer.id])
       if (treffer.art === 'text') bearbeite(treffer)
+      else if (treffer.art === 'verbinder' || treffer.art === 'abschnitt') bearbeiteTitel(treffer)
       else bearbeiteBlock(treffer as Form | Zettel)
       return
     }
@@ -786,11 +924,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const imRahmen = tx >= l && tx <= r && ty >= o && ty <= u
     if (imRahmen && lage) {
       // Innerhalb des Auswahlrahmens (auch zwischen den Buchstaben) verschiebt Ziehen die ganze Auswahl
-      aktiv.current = { art: 'ziehen', zeiger: e.pointerId, startX: tx, startY: ty, originale: lage.gewaehlt, dx: 0, dy: 0, tipp: treffer }
+      aktiv.current = { art: 'ziehen', zeiger: e.pointerId, startX: tx, startY: ty, originale: mitInhalt(lage.gewaehlt), dx: 0, dy: 0, tipp: treffer }
     } else if (treffer) {
       const ids = mitGruppen(s.elemente, [treffer.id]) // ein Gruppenmitglied wählt die ganze Gruppe
       beiAuswahl(ids)
-      aktiv.current = { art: 'ziehen', zeiger: e.pointerId, startX: tx, startY: ty, originale: s.elemente.filter((el) => ids.includes(el.id)), dx: 0, dy: 0, tipp: treffer }
+      aktiv.current = { art: 'ziehen', zeiger: e.pointerId, startX: tx, startY: ty, originale: mitInhalt(s.elemente.filter((el) => ids.includes(el.id))), dx: 0, dy: 0, tipp: treffer }
     } else {
       if (s.auswahl.length) beiAuswahl([])
       aktiv.current = { art: 'rahmen', zeiger: e.pointerId, x1: tx, y1: ty, x2: tx, y2: ty, dazu: [], lasso: s.auswahlArt === 'lasso' ? [[tx, ty]] : null }
@@ -973,6 +1111,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (da?.art === 'zettel') bearbeiteZettel(da)
       else bearbeiteZettel(aufsBlatt(neuerZettel(tx, ty, s.farbe), s.blatt), true) // nahe am Rand: ganz aufs Blatt
       return
+    } else if (w === 'abschnitt') {
+      aktiv.current = { art: 'abschnitt', zeiger: e.pointerId, x1: tx, y1: ty, x2: tx, y2: ty }
     } else if (w === 'laser') {
       const spur: Spur = { punkte: [[tx, ty, Date.now()]], ende: null }
       spuren.current.push(spur)
@@ -1081,18 +1221,36 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       const erstmals = a.dx === 0 && a.dy === 0
       a.dx = tx - a.startX
       a.dy = ty - a.startY
-      if (erstmals && (a.dx !== 0 || a.dy !== 0)) setVersteckt(new Set(a.originale.map((el) => el.id)))
+      if (erstmals && (a.dx !== 0 || a.dy !== 0)) versteckeMit(a.originale)
     } else if (a.art === 'drehen') {
-      if (a.x === a.startX && a.y === a.startY) setVersteckt(new Set(a.originale.map((el) => el.id)))
+      if (a.x === a.startX && a.y === a.startY) versteckeMit(a.originale)
       a.x = tx
       a.y = ty
       a.winkel = drehwinkel(a.cx, a.cy, a.startX, a.startY, tx, ty, a.basis, e.shiftKey)
     } else if (a.art === 'skalieren') {
-      if (!a.s) setVersteckt(new Set(a.originale.map((el) => el.id)))
+      if (!a.s) versteckeMit(a.originale)
       a.s = skalierung(a.griff, a.inhalt, tx - a.startX, ty - a.startY)
     } else if (a.art === 'biegen') {
       if (a.neu === a.f) setVersteckt(new Set([a.f.id]))
       a.neu = linieGezogen(a.f, a.punkt, tx, ty, k.zoom, e.shiftKey)
+    } else if (a.art === 'abschnitt') {
+      a.x2 = tx
+      a.y2 = ty
+    } else if (a.art === 'weiter') {
+      a.x = tx
+      a.y = ty
+      if (Math.hypot(tx - a.sx, ty - a.sy) * k.zoom >= 3 * TIPP_WEG) a.weit = true
+    } else if (a.art === 'verbiegen') {
+      const el = stand.current.elemente
+      const von = el.find((x) => x.id === a.v.von)
+      const nach = el.find((x) => x.id === a.v.nach)
+      if (von && nach) {
+        if (a.neu === a.v) setVersteckt(new Set([a.v.id]))
+        const biegung = biegungZu(von, nach, tx, ty, 6 / k.zoom)
+        const ohne: Verbinder = { ...a.v }
+        delete ohne.biegung
+        a.neu = mitWeg(biegung === undefined ? ohne : { ...ohne, biegung }, von, nach)
+      }
     } else if (a.art === 'spalte') {
       if (a.neu === a.t) setVersteckt(new Set([a.t.id]))
       a.neu = mitSpaltenbreite(a.t, a.spalte, a.breite + innen(a.t, tx, ty)[0] - a.startX)
@@ -1186,8 +1344,32 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       }
     }
     if (a.art === 'form' && !abgebrochen && Math.hypot(a.form.x2 - a.form.x1, a.form.y2 - a.form.y1) * k.zoom >= 4) {
-      fest(a.form)
-      beiHinzu(a.form)
+      const v = verbinderAusForm(a.form) // Anfang und Ende auf Elementen: ein Verbinder
+      fest(v ?? a.form)
+      beiHinzu(v ?? a.form)
+    }
+    if (a.art === 'abschnitt' && !abgebrochen) {
+      // Bloßes Antippen: ein Abschnitt in Standardgröße um die Stelle
+      const weit = Math.hypot(a.x2 - a.x1, a.y2 - a.y1) * k.zoom >= 3 * TIPP_WEG
+      const [b, h] = ABSCHNITT_MASS
+      const r = weit ? rechteckAus(a.x1, a.y1, a.x2, a.y2) : ([a.x1 - b / 2, a.y1 - h / 2, a.x1 + b / 2, a.y1 + h / 2] as Rechteck)
+      const neu = neuerAbschnitt(r, stand.current.farbe)
+      beiHinzu(neu)
+      bearbeiteTitel(neu) // gleich den Titel schreiben
+    }
+    if (a.art === 'weiter' && !abgebrochen) {
+      const { block, ziel } = weiterZiel(a)
+      const v = neuerVerbinder(a.block, ziel, weiterStil())
+      beiBefehl({ art: 'hinzufuegen', elemente: block ? [block, v] : [v] })
+      if (block) {
+        beiAuswahl([block.id])
+        bearbeiteBlock(block) // gleich beschreiben
+      }
+    }
+    if (a.art === 'verbiegen') {
+      if (!abgebrochen && a.neu !== a.v && JSON.stringify(a.neu) !== JSON.stringify(a.v)) beiErsetzen([a.v], [a.neu])
+      else if (!abgebrochen && a.neu === a.v) letzterTipp.current = { id: a.v.id, zeit: Date.now() } // bloß angetippt
+      setVersteckt(new Set())
     }
     if (a.art === 'radieren') {
       if (a.wisch) {
@@ -1297,6 +1479,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const zeilen = editor ? editor.text.split('\n') : []
   const zelle = editor?.zelle ? { ...editor.zelle, l: zellLage(editor.zelle.t, editor.zelle.r, editor.zelle.s), rand: zellRand(editor.zelle.t) } : null
   const block = editor?.block ? blockLage(editor.block.vorher) : null
+  const titel = editor?.titel ? { ...titelLage(editor.titel), abschnitt: editor.titel.art === 'abschnitt' } : null
   return (
     <div
       ref={rahmen}
@@ -1327,14 +1510,25 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       <canvas ref={oben} width={Math.round(b * dpr)} height={Math.round(h * dpr)} />
       {editor && (
         <textarea
-          className={zelle ? 'text-eingabe zell-eingabe' : block ? 'text-eingabe block-eingabe' : 'text-eingabe'}
-          aria-label={zelle ? `Zelle ${zelle.r + 1}/${zelle.s + 1} der Tabelle` : block ? (editor.block!.vorher.art === 'zettel' ? 'Text auf dem Zettel' : 'Text in der Form') : 'Text auf der Tafel'}
+          className={zelle ? 'text-eingabe zell-eingabe' : block ? 'text-eingabe block-eingabe' : titel ? (titel.abschnitt ? 'text-eingabe titel-eingabe' : 'text-eingabe block-eingabe beschriftung-eingabe') : 'text-eingabe'}
+          aria-label={zelle ? `Zelle ${zelle.r + 1}/${zelle.s + 1} der Tabelle` : block ? (editor.block!.vorher.art === 'zettel' ? 'Text auf dem Zettel' : 'Text in der Form') : titel ? (titel.abschnitt ? 'Titel des Abschnitts' : 'Beschriftung des Verbinders') : 'Text auf der Tafel'}
           autoFocus
-          maxLength={zelle ? MAX_ZELLTEXT : block ? MAX_BLOCKTEXT : MAX_TEXT}
+          maxLength={zelle ? MAX_ZELLTEXT : block ? MAX_BLOCKTEXT : titel ? MAX_BESCHRIFTUNG : MAX_TEXT}
           value={editor.text}
           cols={zelle || block ? undefined : Math.max(8, ...zeilen.map((z) => z.length + 2))}
           rows={Math.max(1, zeilen.length)}
-          style={block ? {
+          style={titel ? {
+            left: kamera.x + titel.x * kamera.zoom,
+            top: kamera.y + titel.y * kamera.zoom,
+            width: titel.b * kamera.zoom,
+            height: titel.h * kamera.zoom,
+            padding: `0 ${(titel.abschnitt ? 16 : 8) * kamera.zoom}px`,
+            fontSize: editor.groesse * kamera.zoom,
+            fontWeight: titel.abschnitt ? 600 : undefined,
+            lineHeight: titel.abschnitt ? `${ABSCHNITT_KOPF * kamera.zoom}px` : ZEILENHOEHE,
+            color: editor.farbe,
+            fontFamily: SCHRIFT,
+          } : block ? {
             left: kamera.x + block.x * kamera.zoom,
             top: kamera.y + block.y * kamera.zoom,
             width: block.b * kamera.zoom,
@@ -1370,6 +1564,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
           onKeyDown={(e) => {
             e.stopPropagation() // Buchstaben sollen kein Werkzeug umschalten
             if (e.key === 'Escape') schliesseEditor(false)
+            // Titel und Beschriftung: Eingabe schließt ab (Umschalt + Eingabe: neue Zeile in der Beschriftung)
+            if (titel && e.key === 'Enter' && (titel.abschnitt || !e.shiftKey)) {
+              e.preventDefault()
+              schliesseEditor()
+            }
             if (zelle && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
               e.preventDefault()
               zelleWeiter(e.key === 'Tab' && e.shiftKey ? -1 : 1)

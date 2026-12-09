@@ -1,6 +1,6 @@
 // Zeichnet Elemente der Tafel auf ein Canvas – für die Zeichenfläche und für den PDF-Export.
-import { blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
-import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
+import { ABSCHNITT_KOPF, BESCHRIFTUNG_GROESSE, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
+import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellRand } from '../kern/tabelle.ts'
 import { DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
 import { bildquelle } from './bildquellen.ts'
@@ -158,12 +158,79 @@ function zeichneZettel(ctx: Ctx, z: Zettel, ohneText: boolean) {
   })
 }
 
+/** Verbinder: Weg (gerade, gebogen oder eckig), Spitzen, Beschriftung mittig auf weißer Unterlage */
+function zeichneVerbinder(ctx: Ctx, v: Verbinder, ohneText: boolean) {
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.strokeStyle = v.farbe
+  ctx.lineWidth = v.staerke
+  const p = verbinderPfad(v)
+  ctx.beginPath()
+  ctx.moveTo(p[0][0], p[0][1])
+  for (const [x, y] of p.slice(1)) ctx.lineTo(x, y)
+  ctx.setLineDash(strichmuster(v))
+  ctx.stroke()
+  ctx.setLineDash([])
+  const spitzen = verbinderSpitzen(v)
+  if (spitzen.length) {
+    ctx.beginPath()
+    for (const [s, a, b] of spitzen) {
+      ctx.moveTo(a[0], a[1])
+      ctx.lineTo(s[0], s[1])
+      ctx.lineTo(b[0], b[1])
+    }
+    ctx.stroke()
+  }
+  const r = beschriftungsRahmen(v)
+  if (!r || ohneText || !v.beschriftung) return
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.roundRect(r[0], r[1], r[2] - r[0], r[3] - r[1], 8)
+  ctx.fill()
+  ctx.fillStyle = DUNKEL
+  mittigeZeilen(ctx, v.beschriftung.split('\n'), (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, BESCHRIFTUNG_GROESSE)
+}
+
+/** Abschnitt: heller Ton mit Rand in der Farbe, Titel oben links */
+function zeichneAbschnitt(ctx: Ctx, a: Abschnitt, ohneText: boolean) {
+  const r = Math.min(18, a.b / 4, a.h / 4)
+  ctx.save()
+  ctx.globalAlpha = 0.55
+  ctx.fillStyle = hellerTon(a.farbe)
+  ctx.beginPath()
+  ctx.roundRect(a.x, a.y, a.b, a.h, r)
+  ctx.fill()
+  ctx.restore()
+  ctx.strokeStyle = a.farbe
+  ctx.lineWidth = 2
+  ctx.setLineDash([])
+  ctx.beginPath()
+  ctx.roundRect(a.x, a.y, a.b, a.h, r)
+  ctx.stroke()
+  if (ohneText || !a.titel) return
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(a.x, a.y, a.b, Math.min(ABSCHNITT_KOPF, a.h))
+  ctx.clip()
+  ctx.fillStyle = DUNKEL
+  ctx.font = `600 ${ABSCHNITT_TITEL}px ${SCHRIFT}`
+  ctx.textBaseline = 'middle'
+  ctx.textAlign = 'left'
+  ctx.fillText(a.titel.split('\n')[0], a.x + 16, a.y + ABSCHNITT_KOPF / 2 + 1)
+  ctx.restore()
+}
+
+/** Schriftgröße des Titels eines Abschnitts */
+export const ABSCHNITT_TITEL = 24
+
 /**
  * frisch = true: der Strich entsteht oder wird bewegt – seinen Pfad nicht merken.
  * ohneText = true: Text von Form oder Zettel weglassen (er wird gerade im Eingabefeld geschrieben).
  */
 export function zeichne(ctx: Ctx, e: Element, frisch = false, ohneText = false) {
   if (e.art === 'zettel') return zeichneZettel(ctx, e, ohneText)
+  if (e.art === 'verbinder') return zeichneVerbinder(ctx, e, ohneText)
+  if (e.art === 'abschnitt') return zeichneAbschnitt(ctx, e, ohneText)
   if (e.art === 'bild') return gedrehtBei(ctx, e.x, e.y, drehungVon(e), () => zeichneBild(ctx, e.dateiId, 0, 0, e.b, e.h))
   if (e.art === 'tabelle') return zeichneTabelle(ctx, e)
   if (e.art === 'text') {

@@ -1,6 +1,6 @@
 // Geometrie der Tafel: Kamera (Verschieben, Zoomen), Treffer des Radierers, Umriss eines Strichs als Pfad.
 import { getStroke } from 'perfect-freehand'
-import { DREHBARE_FORMEN, hintergrundMass, istBlockform, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text, type Zettel, type Formart } from './modell.ts'
+import { DREHBARE_FORMEN, hintergrundMass, istBlockform, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text, type Zettel, type Formart, type Verbinder, type Abschnitt } from './modell.ts'
 import { tabellenMass } from './tabelle.ts'
 
 /** Bildschirmpunkt (Pixel in der Zeichenfläche) → Tafel-Koordinaten */
@@ -125,7 +125,7 @@ export function drehePunkt(x: number, y: number, cx: number, cy: number, grad: n
 
 /** Eigene Drehung eines Elements in Grad (Striche, Linien und Pfeile haben keine – sie werden über ihre Punkte gedreht) */
 export function drehungVon(e: Element): number {
-  if (e.art === 'strich') return 0
+  if (e.art === 'strich' || e.art === 'verbinder' || e.art === 'abschnitt') return 0
   if (e.art === 'form' && !DREHBARE_FORMEN.includes(e.form)) return 0
   return e.drehung ?? 0
 }
@@ -133,9 +133,9 @@ export function drehungVon(e: Element): number {
 /** Mitte des ungedrehten Rahmens einer Form – um sie wirkt ihre Drehung */
 const formMitte = (f: Form): [number, number] => [(f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2]
 
-/** Text, Bild, Tabelle und Zettel: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke */
-type Kasten = Text | Bild | Tabelle | Zettel
-const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel'
+/** Text, Bild, Tabelle, Zettel und Abschnitt: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke (Abschnitte nie) */
+type Kasten = Text | Bild | Tabelle | Zettel | Abschnitt
+const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel' || e.art === 'abschnitt'
 
 /** Ungedrehter Rahmen von Text, Bild, Tabelle und Zettel; ihre Drehung wirkt um die linke obere Ecke */
 function grundRahmen(e: Kasten): Rechteck {
@@ -260,6 +260,13 @@ function huelle(punkte: [number, number][], rand = 0): Rechteck {
  */
 export function gedreht<T extends Element>(e: T, cx: number, cy: number, grad: number): T {
   if (e.art === 'strich') return { ...e, punkte: e.punkte.map(([x, y, d]) => [...drehePunkt(x, y, cx, cy, grad), d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([x, y, d]): Punkt => [...drehePunkt(x, y, cx, cy, grad), d])) } : {}) }
+  if (e.art === 'verbinder') return { ...e, punkte: e.punkte.map(([x, y]) => drehePunkt(x, y, cx, cy, grad)) }
+  if (e.art === 'abschnitt') {
+    // Abschnitte drehen sich nicht – ihre Mitte wandert mit
+    const [mx, my] = [e.x + e.b / 2, e.y + e.h / 2]
+    const [nx, ny] = drehePunkt(mx, my, cx, cy, grad)
+    return { ...e, x: e.x + nx - mx, y: e.y + ny - my }
+  }
   if (e.art === 'form' && !DREHBARE_FORMEN.includes(e.form)) {
     const [x1, y1] = drehePunkt(e.x1, e.y1, cx, cy, grad)
     const [x2, y2] = drehePunkt(e.x2, e.y2, cx, cy, grad)
@@ -281,6 +288,7 @@ export function gedreht<T extends Element>(e: T, cx: number, cy: number, grad: n
 
 /** Umschließendes Rechteck [links, oben, rechts, unten] eines Elements, so wie es zu sehen ist, einschließlich Strichbreite */
 export function rahmen(e: Element): [number, number, number, number] {
+  if (e.art === 'verbinder') return verbinderRahmen(e)
   if (istKasten(e)) return drehungVon(e) ? huelle(sichtbareEcken(e)) : grundRahmen(e)
   if (e.art === 'form') {
     const r = e.staerke / 2
@@ -373,6 +381,8 @@ function imDreieck(x: number, y: number, p: [number, number][]): boolean {
 export function trifft(e: Element, x: number, y: number, r: number): boolean {
   if (e.art === 'strich') return trifftStrich(e, x, y, r)
   if (e.art === 'form') return trifftForm(e, x, y, r)
+  if (e.art === 'verbinder') return trifftVerbinder(e, x, y, r)
+  if (e.art === 'abschnitt') return trifftAbschnitt(e, x, y, r)
   const [px, py] = drehePunkt(x, y, e.x, e.y, -drehungVon(e))
   const [l, o, re, u] = grundRahmen(e)
   return px >= l - r && px <= re + r && py >= o - r && py <= u + r
@@ -456,6 +466,7 @@ export function stichpunkte(e: Element): [number, number][] {
     return [...ecken, [(ecken[0][0] + ecken[2][0]) / 2, (ecken[0][1] + ecken[2][1]) / 2]]
   }
   if (e.art === 'form') return formStrecken(e).flatMap(([ax, ay, bx, by]): [number, number][] => [[ax, ay], [(ax + bx) / 2, (ay + by) / 2], [bx, by]])
+  if (e.art === 'verbinder') return verbinderPfad(e)
   return e.punkte.map((p): [number, number] => [p[0], p[1]])
 }
 
@@ -466,6 +477,13 @@ export function stichpunkte(e: Element): [number, number][] {
 export function beruehrtRechteck(e: Element, r: Rechteck): boolean {
   const [l, o, re, u] = rahmen(e)
   if (re < r[0] || l > r[2] || u < r[1] || o > r[3]) return false
+  // Ein Abschnitt zählt nur, wenn er ganz im Rahmen liegt – sonst wählte jeder Rahmen um seinen Inhalt ihn mit
+  if (e.art === 'abschnitt') return l >= r[0] && o >= r[1] && re <= r[2] && u <= r[3]
+  if (e.art === 'verbinder') {
+    const g = erweitert(r, e.staerke / 2)
+    const p = verbinderPfad(e)
+    return p.slice(1).some((q, i) => streckeBeruehrt(p[i][0], p[i][1], q[0], q[1], g))
+  }
   if (istKasten(e)) {
     const w = drehungVon(e)
     if (!w) return true
@@ -502,11 +520,13 @@ export function skaliert<T extends Element>(e: T, ax: number, ay: number, sx: nu
   if (e.art === 'text') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, groesse: klemme(e.groesse * sx, 6, 400) }
   if (e.art === 'bild') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx }
   if (e.art === 'zettel') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx, groesse: klemme(e.groesse * sx, 6, 400) }
+  if (e.art === 'abschnitt') return { ...e, x: x(e.x), y: y(e.y), b: Math.max(1, e.b * sx), h: Math.max(1, e.h * sy) }
   if (e.art === 'tabelle') {
     const f = klemme(e.groesse * sx, 6, 400) / e.groesse // Schrift und Spalten wachsen gleich
     return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, groesse: e.groesse * f, spalten: e.spalten.map((b) => b * f) }
   }
   const staerke = mitStaerke ? klemme(e.staerke * sx, 0.5, 200) : e.staerke
+  if (e.art === 'verbinder') return { ...e, staerke, punkte: e.punkte.map(([px, py]) => [x(px), y(py)]) }
   if (e.art === 'strich') return { ...e, staerke, punkte: e.punkte.map(([px, py, d]) => [x(px), y(py), d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([px, py, d]): Punkt => [x(px), y(py), d])) } : {}) }
   // Text in einer Form wächst nur beim gleichmäßigen Vergrößern mit (sonst bleibt die Schrift, die Form bricht neu um)
   const text = mitStaerke && e.textGroesse ? { textGroesse: klemme(e.textGroesse * sx, 6, 400) } : {}
@@ -517,6 +537,7 @@ export function skaliert<T extends Element>(e: T, ax: number, ay: number, sx: nu
 export function verschoben<T extends Element>(e: T, dx: number, dy: number): T {
   if (e.art === 'strich') return { ...e, punkte: e.punkte.map(([x, y, d]) => [x + dx, y + dy, d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([x, y, d]): Punkt => [x + dx, y + dy, d])) } : {}) }
   if (istKasten(e)) return { ...e, x: e.x + dx, y: e.y + dy }
+  if (e.art === 'verbinder') return { ...e, punkte: e.punkte.map(([x, y]) => [x + dx, y + dy]) }
   return { ...e, x1: e.x1 + dx, y1: e.y1 + dy, x2: e.x2 + dx, y2: e.y2 + dy, ...(e.bogen ? { bogen: [e.bogen[0] + dx, e.bogen[1] + dy] } : {}) }
 }
 
@@ -589,11 +610,122 @@ export const richtungsWinkel = (x1: number, y1: number, x2: number, y2: number):
 }
 
 /** Strichmuster für gestrichelte und gepunktete Formen (für setLineDash, mit runden Enden gezeichnet) – leer: durchgezogen */
-export function strichmuster(f: Form): number[] {
+export function strichmuster(f: { staerke: number; linie?: Form['linie'] }): number[] {
   const s = f.staerke
   if (f.linie === 'gestrichelt') return [Math.max(6, s * 3), Math.max(6, s * 2) + s]
   if (f.linie === 'gepunktet') return [0.001, Math.max(5, s * 1.2) + s]
   return []
+}
+
+// ---------- Verbinder und Abschnitte (Whiteboard, seit Version 14) ----------
+
+/** Der sichtbare Weg eines Verbinders als Punktfolge: eckig die Knicke, gebogen als Kurve durch die Mitte, sonst gerade */
+export function verbinderPfad(v: Verbinder): [number, number][] {
+  if (v.eckig || v.punkte.length !== 3) return v.punkte
+  const [a, m, b] = v.punkte
+  const k: [number, number] = [2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2]
+  const n = 24
+  return Array.from({ length: n + 1 }, (_, i): [number, number] => {
+    const t = i / n
+    const [p, q, r] = [(1 - t) * (1 - t), 2 * t * (1 - t), t * t]
+    return [p * a[0] + q * k[0] + r * b[0], p * a[1] + q * k[1] + r * b[1]]
+  })
+}
+
+/** Länge der Pfeilspitze eines Verbinders */
+const spitzenLaenge = (v: Verbinder) => 10 + v.staerke * 3
+
+/** Pfeilspitzen eines Verbinders: je Spitze die Spitze selbst und ihre zwei hinteren Ecken */
+export function verbinderSpitzen(v: Verbinder): [number, number][][] {
+  const p = verbinderPfad(v)
+  const spitze = (s: [number, number], vor: [number, number]): [number, number][] => {
+    const w = Math.atan2(s[1] - vor[1], s[0] - vor[0])
+    const l = Math.min(spitzenLaenge(v), Math.hypot(s[0] - vor[0], s[1] - vor[1]) * 0.9 + 4)
+    const ecke = (d: number): [number, number] => [s[0] - l * Math.cos(w + d), s[1] - l * Math.sin(w + d)]
+    return [s, ecke(0.45), ecke(-0.45)]
+  }
+  const n = p.length
+  const ende = spitze(p[n - 1], p[n - 2])
+  const anfang = spitze(p[0], p[1])
+  if (v.spitzen === 'keine') return []
+  return v.spitzen === 'beide' ? [anfang, ende] : [ende]
+}
+
+/** Mitte des Weges (nach Länge): dort stehen Beschriftung und Biegegriff */
+export function verbinderMitte(v: Verbinder): [number, number] {
+  const p = verbinderPfad(v)
+  const laengen = p.slice(1).map((q, i) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]))
+  let rest = laengen.reduce((a, b) => a + b, 0) / 2
+  for (let i = 0; i < laengen.length; i++) {
+    if (rest <= laengen[i] && laengen[i] > 0) {
+      const t = rest / laengen[i]
+      return [p[i][0] + (p[i + 1][0] - p[i][0]) * t, p[i][1] + (p[i + 1][1] - p[i][1]) * t]
+    }
+    rest -= laengen[i]
+  }
+  return p[0]
+}
+
+/** Schriftgröße der Beschriftung eines Verbinders */
+export const BESCHRIFTUNG_GROESSE = 22
+
+/** Ungefähre Fläche der Beschriftung (für Treffer und Rahmen) */
+export function beschriftungsRahmen(v: Verbinder): Rechteck | null {
+  if (!v.beschriftung) return null
+  const [mx, my] = verbinderMitte(v)
+  const zeilen = v.beschriftung.split('\n')
+  const b = Math.max(...zeilen.map((z) => z.length)) * BESCHRIFTUNG_GROESSE * 0.55 + 16
+  const h = zeilen.length * BESCHRIFTUNG_GROESSE * ZEILENHOEHE + 8
+  return [mx - b / 2, my - h / 2, mx + b / 2, my + h / 2]
+}
+
+function verbinderRahmen(v: Verbinder): Rechteck {
+  const punkte = [...verbinderPfad(v), ...verbinderSpitzen(v).flat()]
+  const [l, o, r, u] = huelle(punkte, v.staerke / 2)
+  const b = beschriftungsRahmen(v)
+  return b ? [Math.min(l, b[0]), Math.min(o, b[1]), Math.max(r, b[2]), Math.max(u, b[3])] : [l, o, r, u]
+}
+
+function trifftVerbinder(v: Verbinder, x: number, y: number, r: number): boolean {
+  const grenze = r + v.staerke / 2
+  const p = verbinderPfad(v)
+  if (p.slice(1).some((q, i) => abstandZurStrecke(x, y, p[i][0], p[i][1], q[0], q[1]) <= grenze)) return true
+  const b = beschriftungsRahmen(v)
+  return !!b && imRechteck(x, y, b)
+}
+
+/**
+ * Umriss eines Elements als Vieleck, so wie es zu sehen ist (Ellipse mit 32 Ecken) – für die Enden der Verbinder.
+ * Striche, Linien, Pfeile und Verbinder haben keinen: null.
+ */
+export function umriss(e: Element): [number, number][] | null {
+  if (istKasten(e)) return sichtbareEcken(e)
+  if (e.art !== 'form' || e.form === 'linie' || e.form === 'pfeil') return null
+  if (e.form === 'rechteck') return rechteckEcken(e)
+  if (e.form === 'dreieck') return dreieckPunkte(e)
+  if (istBlockform(e.form)) return blockUmriss(e)
+  const [l, o, r, u] = rechteckAus(e.x1, e.y1, e.x2, e.y2)
+  const [mx, my, a, b] = [(l + r) / 2, (o + u) / 2, (r - l) / 2, (u - o) / 2]
+  const n = 32
+  return Array.from({ length: n }, (_, i) => drehePunkt(mx + a * Math.cos((i / n) * 2 * Math.PI), my + b * Math.sin((i / n) * 2 * Math.PI), mx, my, drehungVon(e)))
+}
+
+/** Liegt (x, y) im Umriss des Elements? */
+export const imUmriss = (e: Element, x: number, y: number): boolean => {
+  const p = umriss(e)
+  return !!p && imVieleckPunkte(x, y, p)
+}
+
+/** Höhe der Titelleiste eines Abschnitts */
+export const ABSCHNITT_KOPF = 44
+
+/** Ein Abschnitt wird nur an Rand und Titelleiste getroffen – in seinem Inneren liegt, was zu ihm gehört */
+function trifftAbschnitt(a: Abschnitt, x: number, y: number, r: number): boolean {
+  const g = r + 3
+  const aussen = x >= a.x - g && x <= a.x + a.b + g && y >= a.y - g && y <= a.y + a.h + g
+  if (!aussen) return false
+  if (y <= a.y + Math.min(ABSCHNITT_KOPF, a.h)) return true
+  return x <= a.x + g || x >= a.x + a.b - g || y >= a.y + a.h - g
 }
 
 // ---------- Seitenmaß für den PDF-Export ----------

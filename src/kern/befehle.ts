@@ -1,6 +1,7 @@
 // Rückgängig und Wiederholen: Jede Änderung an der Tafel ist ein Befehl, der sich umkehren lässt.
 // Reine Funktionen – die Liste der Elemente wird nie verändert, sondern neu gebildet.
 import type { Element, Hintergrund, Muster } from './modell.ts'
+import { nachziehen, verbinderAn } from './verbinder.ts'
 
 export type Befehl =
   /** stelle: an dieser Stelle der Liste einfügen (fehlt: ganz oben) – gefüllte Flächen liegen unter den Linien */
@@ -39,9 +40,13 @@ export const leererVerlauf = (): Verlauf => ({ zurueck: [], vor: [] })
 /** Höchstens so viele Schritte merken (ältere fallen weg). */
 export const MAX_SCHRITTE = 200
 
-/** Baut den Befehl „diese Elemente entfernen“ mit ihren aktuellen Stellen. Unbekannte Kennungen werden übergangen. */
+/**
+ * Baut den Befehl „diese Elemente entfernen“ mit ihren aktuellen Stellen. Unbekannte Kennungen werden übergangen.
+ * Verbinder, die an einem der Elemente hängen, gehen im selben Schritt mit (ein Rückgängig holt beides zurück).
+ */
 export function entfernenBefehl(elemente: Element[], ids: Iterable<string>): Befehl | null {
   const menge = new Set(ids)
+  for (const id of verbinderAn(elemente, menge)) menge.add(id)
   const eintraege = elemente.flatMap((element, stelle) => (menge.has(element.id) ? [{ stelle, element }] : []))
   return eintraege.length ? { art: 'entfernen', eintraege } : null
 }
@@ -54,7 +59,9 @@ export function ordnenBefehl(elemente: Element[], ids: Iterable<string>, richtun
   const menge = new Set(ids)
   const gewaehlt = elemente.filter((e) => menge.has(e.id))
   const rest = elemente.filter((e) => !menge.has(e.id))
-  const neu = richtung === 'vorne' ? [...rest, ...gewaehlt] : [...gewaehlt, ...rest]
+  const sortiert = richtung === 'vorne' ? [...rest, ...gewaehlt] : [...gewaehlt, ...rest]
+  // Abschnitte bleiben hinten
+  const neu = [...sortiert.filter((e) => e.art === 'abschnitt'), ...sortiert.filter((e) => e.art !== 'abschnitt')]
   if (!gewaehlt.length || neu.every((e, i) => e === elemente[i])) return null
   return { art: 'ordnen', vorher: elemente.map((e) => e.id), nachher: neu.map((e) => e.id) }
 }
@@ -71,7 +78,13 @@ function ordne(elemente: Element[], reihenfolge: string[]): Element[] {
   return [...bekannt, ...elemente.filter((e) => !stelle.has(e.id))]
 }
 
-export function anwenden(elemente: Element[], b: Befehl): Element[] {
+/**
+ * Befehl anwenden. Danach laufen Verbinder ihren Enden nach und Abschnitte liegen hinten (kern/verbinder.ts) – so
+ * stimmt der Verlauf auch nach Rückgängig und Wiederholen, ohne dass jeder Befehl ihn mitführen muss.
+ */
+export const anwenden = (elemente: Element[], b: Befehl): Element[] => nachziehen(anwendenRoh(elemente, b))
+
+function anwendenRoh(elemente: Element[], b: Befehl): Element[] {
   if (b.art === 'hinzufuegen') {
     if (b.stelle === undefined) return [...elemente, ...b.elemente]
     const stelle = Math.min(Math.max(0, b.stelle), elemente.length)
@@ -102,7 +115,9 @@ function einsetzen(elemente: Element[], eintraege: { stelle: number; element: El
   return neu
 }
 
-export function zuruecknehmen(elemente: Element[], b: Befehl): Element[] {
+export const zuruecknehmen = (elemente: Element[], b: Befehl): Element[] => nachziehen(zuruecknehmenRoh(elemente, b))
+
+function zuruecknehmenRoh(elemente: Element[], b: Befehl): Element[] {
   if (b.art === 'hinzufuegen') {
     const weg = new Set(b.elemente.map((e) => e.id))
     return elemente.filter((e) => !weg.has(e.id))

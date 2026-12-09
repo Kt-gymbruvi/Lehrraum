@@ -4,6 +4,14 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Whiteboard-Bausteine W2: Verbinder und Abschnitte (Datenmodell Version 14)
+- **Verlauf wird gespeichert, aber immer nachgezogen:** Jeder Verbinder trägt seine Punkte, damit Zeichnen, Treffer, Export und Prüfung ohne seine Enden auskommen. Nach jedem Befehl (auch Rückgängig/Wiederholen) berechnet `nachziehen` den Verlauf aus der Lage der Enden neu – so muss kein Befehl die Verbinder mitführen. Verworfen: Verlauf nur beim Zeichnen berechnen (dann bräuchten Treffer, Rahmen und PDF-Export jeweils die ganze Seite).
+- **Verbinder ohne Ende verschwinden** beim Nachziehen und Laden; alle üblichen Löschwege nehmen die Verbinder deshalb gleich mit in den Befehl, damit Rückgängig beides zurückholt.
+- **Biegung als Abstand quer zur Richtung** (nicht als fester Punkt): Beim Verschieben der Enden behält die Kurve ihre Form.
+- **Abschnitte liegen immer hinten** (sichergestellt beim Nachziehen) und werden **nur an Rand und Titelleiste** getroffen, im Auswahlrahmen nur ganz umschlossen: Sonst wäre ihr Inhalt kaum noch anzutippen oder mit dem Rahmen zu wählen. Zugehörigkeit nur aus der Lage (Mitte darin), nicht gespeichert.
+- **Plus-Griffe nur an Whiteboard-Blöcken** (Zettel, Blockformen, Formen mit Text oder Füllung): Ein leeres Rechteck im Matheunterricht soll keine Griffe bekommen, die beim Antippen daneben einen Block anlegen. Der obere Plus-Griff liegt über dem Drehgriff.
+- **Doppeltippen auf den Biegegriff beschriftet:** Der Griff sitzt genau dort, wo die Beschriftung steht.
+
 ## 2026-12-09 – Whiteboard-Bausteine W1: Blöcke und Klebezettel (Datenmodell Version 13)
 - **Keine zweite Farbpalette:** Fläche von Blöcken und Zettel nehmen den hellen Ton der gewählten Farbe (feste Töne je Farbe der Palette, Orange → Zettelgelb, fremde Farben mit Weiß gemischt). So färbt die Farbwahl an der Auswahl auch Zettel richtig um, und es gibt nichts Neues zu lernen. Verworfen: eigene Pastellpalette für Zettel.
 - **Text als Eigenschaft der Form** (`text`, `textGroesse`) statt Gruppe aus Form und Text: Er wandert, dreht und wächst mit, und Verbinder (W2) hängen an genau einem Element.

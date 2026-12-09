@@ -13,7 +13,7 @@ export const FAMILIEN: readonly Familie[] = [
   { id: 'radierer', glieder: ['radierer'] },
   { id: 'text', glieder: ['text', 'tabelle'] },
   { id: 'formen', glieder: ['rechteck', 'ellipse', 'linie', 'pfeil', ...BLOCKFORMEN] },
-  { id: 'zettel', glieder: ['zettel'] },
+  { id: 'zettel', glieder: ['zettel', 'abschnitt'] },
   { id: 'fuellen', glieder: ['fuellen'] },
   { id: 'laser', glieder: ['laser'] },
 ]
@@ -62,6 +62,7 @@ export function kapselInhalt(w: Werkzeug, gewaehlt: number): { farben: boolean; 
       return { farben: false, staerke: false }
     case 'fuellen':
     case 'zettel':
+    case 'abschnitt':
       return { farben: true, staerke: false }
     case 'laser':
       return { farben: false, staerke: false, hinweis: 'Zeigen – die Spur verschwindet von selbst' }

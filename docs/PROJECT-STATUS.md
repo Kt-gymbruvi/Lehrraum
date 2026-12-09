@@ -1,12 +1,23 @@
 # Projektstand – Lehrraum
 
 Stand: 18.11.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 14.11.2026 mit Seitenformat und Hintergründen, Etappen 1–4) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 39 Testdateien, 502 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 40 Testdateien, 517 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Whiteboard-Bausteine, Etappe W2: Verbinder und Abschnitte (Datenmodell Version 14) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+- **Datenmodell Version 14:** neue Elementarten `verbinder` (`von`, `nach`, gespeicherter Verlauf `punkte`, Spitzen, Linienart, eckig, Biegung, Beschriftung) und `abschnitt` (Rahmen mit Titel). Version 13 wird unverändert übernommen; Verbinder ohne vorhandene Enden fallen beim Laden weg, Abschnitte liegen immer hinten. Auf jedem Gerät einmal neu laden, bevor dort weitergearbeitet wird.
+- **Verbinder ziehen:** Linie oder Pfeil, deren Anfang **und** Ende auf einem Block, Zettel, Text, Bild oder einer Tabelle liegen, werden zum Verbinder (schon beim Ziehen als Verbinder zu sehen). Er endet am Umriss (auch bei Ellipse, Raute, Wolke) und läuft beim Verschieben, Drehen und Strecken mit – auch in der Vorschau. Nach jedem Befehl, Rückgängig und Wiederholen zieht `nachziehen` (`kern/verbinder.ts`) die Verläufe nach (eingehängt in `anwenden`/`zuruecknehmen` in `kern/befehle.ts`).
+- **An der Auswahl eines Verbinders:** Linienart, Spitzen (Ende → beide → keine), Richtung umkehren, eckig/gerade führen; gerade Verbinder in der Mitte biegen. **Beschriftung:** doppelt antippen (auch auf dem Biegegriff), Eingabe schließt ab; mittig auf weißer Unterlage.
+- **Löschen** eines Elements nimmt seine Verbinder im selben Schritt mit (`entfernenBefehl`), Rückgängig holt beides. Kopieren/Duplizieren: Verbinder hängen an den Kopien, ohne beide Enden fallen sie weg.
+- **Plus-Griffe** an einem ausgewählten Zettel oder Whiteboard-Block (Blockform, Form mit Text oder Füllung – nicht an leeren Umrissen): Antippen legt rechts/links/oben/unten einen gleichen Block an (Lücke 160), verbindet ihn und öffnet ihn zum Schreiben; Ziehen legt ihn dort ab oder verbindet mit einem Element unter dem Finger. Der obere Plus-Griff sitzt über dem Drehgriff.
+- **Abschnitte** (Familie „Zettel“, Variante „Abschnitt“, Taste B): Rahmen aufziehen (Antippen: 640 × 420), Titel gleich schreiben; doppelt antippen ändert den Titel. Getroffen werden nur Rand und Titelleiste; ein Auswahlrahmen wählt ihn nur, wenn er ganz darin liegt. Verschieben nimmt mit, was mit seiner Mitte darin liegt; Größe ändern verschiebt nichts; drehen nicht.
+- Auch auf der Bühne (Familie „Zettel“ mit beiden Varianten, Linie/Pfeil zu Verbindern).
+- Tests: neuer `verbinder.test.tsx` (15 Tests: Modell, Verlauf, Nachziehen mit Rückgängig, Löschen, Kopie, Treffer, Abschnitt, Plus-Griffe, Bedienung). 40 Dateien, 517 Tests grün; Build grün. Im Browser (Chromium, 1440 × 900 und 1024 × 768) Abschnitt, zwei Zettel, Pfeil zum Verbinder, Beschriftung, Verschieben des Abschnitts, Plus-Griff und „Eckig führen“ durchgespielt, keine Fehler. **Ziehen von Verbindern und Plus-Griffen mit Finger und Stift am iPad/SMART Board ungeprüft.**
+- Nächster Schritt: Etappe W3 (Zellfarben, Suchen, Sperren, Ausrichten).
 
 ## Whiteboard-Bausteine, Etappe W1: Blöcke und Klebezettel (Datenmodell Version 13) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
 - Spezifikation `docs/SPEC-whiteboard.md` (freigegeben 09.12.2026). **Datenmodell Version 13:** auf jedem Gerät einmal neu laden, bevor dort weitergearbeitet wird.
@@ -17,7 +28,6 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 - **Bühne:** jetzt auch Auswahl, Text und Zettel (Entscheidung der Lehrkraft: gerade dort viel Platz).
 - Nebenbei behoben: Kopieren einer gebogenen Linie verschob den Biegepunkt nicht mit (`kopie` in `kern/seiten.ts`).
 - Tests: neuer `whiteboard.test.tsx` (16 Tests: Modell, Geometrie, Umbruch, Wachsen, Zettel, Bedienung); Versions- und Bühnen-Tests angepasst. 39 Dateien, 502 Tests grün; Build grün. Im Browser (Chromium, 1440 × 900 und 1024 × 700) alle Formen mit Text, zwei Zettel und die Bühne angesehen, keine Fehler. **Schreiben in Formen und Zetteln mit Bildschirmtastatur, Stift und Finger am iPad/SMART Board ungeprüft.**
-- Nächster Schritt: Etappe W2 (Verbinder, Abschnitte).
 
 ## Einfügen an der Stelle: langes Drücken und Rechtsklick – 03.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
 - **iPad:** Ein Finger, der 0,5 s stillliegt (bevor er eine Linie gezogen hat), öffnet ein Menü an dieser Stelle. Mit dem Stift bleibt Halten das Begradigen. **PC:** Rechtsklick mit der Maus (nicht mit dem Stift: Windows meldet langes Halten des Stifts auch als Rechtsklick). Im Textfeld bleibt das Menü des Browsers.
