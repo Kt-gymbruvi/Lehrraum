@@ -1,7 +1,8 @@
 // Zeichnet Elemente der Tafel auf ein Canvas – für die Zeichenfläche und für den PDF-Export.
-import { breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
-import { hintergrundMass, MARKER_DECKKRAFT, type Element, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
+import { blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
+import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellRand } from '../kern/tabelle.ts'
+import { DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
 import { bildquelle } from './bildquellen.ts'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
@@ -102,8 +103,67 @@ function zeichneTabelle(ctx: Ctx, t: Tabelle) {
   })
 }
 
-/** frisch = true: der Strich entsteht oder wird bewegt – seinen Pfad nicht merken */
-export function zeichne(ctx: Ctx, e: Element, frisch = false) {
+/** Misst Text mit der Schrift der Tafel auf diesem Canvas */
+const messungAuf =
+  (ctx: Ctx): Messung =>
+  (text, groesse) => {
+    ctx.font = `${groesse}px ${SCHRIFT}`
+    const b = ctx.measureText(text)?.width
+    return typeof b === 'number' && Number.isFinite(b) ? b : geschaetzt(text, groesse) // ohne Messung (Tests): schätzen
+  }
+
+/** Zeilen mittig um (x, y) setzen */
+function mittigeZeilen(ctx: Ctx, zeilen: string[], x: number, y: number, groesse: number) {
+  ctx.font = `${groesse}px ${SCHRIFT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  const oben = y - (zeilen.length * ZEILENHOEHE * groesse) / 2
+  zeilen.forEach((z, i) => ctx.fillText(z, x, oben + (i * ZEILENHOEHE + (ZEILENHOEHE - 1) / 2) * groesse))
+  ctx.textAlign = 'start'
+}
+
+/** Text in einer Form: mittig im Textfeld, mit der Form gedreht */
+function zeichneFormText(ctx: Ctx, f: Form) {
+  if (!f.text) return
+  const feld = textfeld(f)
+  const { groesse, zeilen } = formSatz(f, messungAuf(ctx))
+  gedrehtBei(ctx, (f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2, drehungVon(f), () => {
+    ctx.fillStyle = textFarbe(f)
+    mittigeZeilen(ctx, zeilen, feld.x - (f.x1 + f.x2) / 2, feld.y - (f.y1 + f.y2) / 2, groesse)
+  })
+}
+
+/** Klebezettel: heller Ton mit leichtem Schatten, dunkle Schrift mittig (wird kleiner, wenn sie nicht passt) */
+function zeichneZettel(ctx: Ctx, z: Zettel, ohneText: boolean) {
+  gedrehtBei(ctx, z.x, z.y, drehungVon(z), () => {
+    const r = Math.min(z.b, z.h) * 0.03
+    ctx.fillStyle = 'rgba(20, 30, 50, 0.10)'
+    ctx.beginPath()
+    ctx.roundRect(r * 0.6, r * 1.6, z.b, z.h, r)
+    ctx.fill()
+    ctx.fillStyle = hellerTon(z.farbe)
+    ctx.beginPath()
+    ctx.roundRect(0, 0, z.b, z.h, r)
+    ctx.fill()
+    if (ohneText || !z.text) return
+    const feld = zettelFeld(z)
+    const { groesse, zeilen } = zettelSatz(z, messungAuf(ctx))
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(feld.x, feld.y, feld.b, feld.h)
+    ctx.clip()
+    ctx.fillStyle = DUNKEL
+    mittigeZeilen(ctx, zeilen, feld.x + feld.b / 2, feld.y + feld.h / 2, groesse)
+    ctx.restore()
+  })
+}
+
+/**
+ * frisch = true: der Strich entsteht oder wird bewegt – seinen Pfad nicht merken.
+ * ohneText = true: Text von Form oder Zettel weglassen (er wird gerade im Eingabefeld geschrieben).
+ */
+export function zeichne(ctx: Ctx, e: Element, frisch = false, ohneText = false) {
+  if (e.art === 'zettel') return zeichneZettel(ctx, e, ohneText)
   if (e.art === 'bild') return gedrehtBei(ctx, e.x, e.y, drehungVon(e), () => zeichneBild(ctx, e.dateiId, 0, 0, e.b, e.h))
   if (e.art === 'tabelle') return zeichneTabelle(ctx, e)
   if (e.art === 'text') {
@@ -123,6 +183,7 @@ export function zeichne(ctx: Ctx, e: Element, frisch = false) {
     ctx.beginPath()
     if (e.form === 'rechteck') vieleck(ctx, rechteckEcken(e))
     else if (e.form === 'dreieck') vieleck(ctx, dreieckPunkte(e))
+    else if (istBlockform(e.form)) vieleck(ctx, blockUmriss(e))
     else if (e.form === 'ellipse') ctx.ellipse((e.x1 + e.x2) / 2, (e.y1 + e.y2) / 2, Math.abs(e.x2 - e.x1) / 2, Math.abs(e.y2 - e.y1) / 2, (drehungVon(e) * Math.PI) / 180, 0, Math.PI * 2)
     else {
       ctx.moveTo(e.x1, e.y1)
@@ -131,13 +192,21 @@ export function zeichne(ctx: Ctx, e: Element, frisch = false) {
         ctx.quadraticCurveTo(cx, cy, e.x2, e.y2)
       } else ctx.lineTo(e.x2, e.y2)
     }
-    if (e.gefuellt) {
-      ctx.fillStyle = e.farbe
+    if (e.gefuellt || e.hell) {
+      ctx.fillStyle = e.gefuellt ? e.farbe : hellerTon(e.farbe)
       ctx.fill()
     }
     ctx.setLineDash(strichmuster(e))
     ctx.stroke()
+    const zusatz = blockZusatzlinie(e)
+    if (zusatz.length) {
+      ctx.beginPath()
+      ctx.moveTo(zusatz[0][0], zusatz[0][1])
+      for (const [x, y] of zusatz.slice(1)) ctx.lineTo(x, y)
+      ctx.stroke()
+    }
     ctx.setLineDash([])
+    if (!ohneText) zeichneFormText(ctx, e)
     // Pfeilspitzen immer durchgezogen
     if (e.form === 'pfeil') {
       ctx.beginPath()

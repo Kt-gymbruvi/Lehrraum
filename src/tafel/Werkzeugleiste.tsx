@@ -3,7 +3,9 @@
 //   Auswahl: Rechteck oder Lasso; ist etwas ausgewählt, auch Farbe und Stärke (färbt um, ändert die Stärke).
 //   Hand: nur ein Hinweis.          Stift, Textmarker: Farbe und Stärke.
 //   Radierer: Element oder Schwamm, drei Größen.   Text, Tabelle: Farbe und Schriftgröße.
-//   Formen: Füllung (Rechteck, Ellipse), Pfeilspitzen (Pfeil), Linienart, Farbe und Stärke.
+//   Formen: Fläche (geschlossene Formen: keine, hell, kräftig), Pfeilspitzen (Pfeil), Linienart, Farbe und Stärke;
+//   Rechteck, Ellipse, Linie und Pfeil direkt, die Blockformen (Raute, Sechseck …) hinter „Weitere Formen“.
+//   Zettel: Farbe (gezeichnet wird ihr heller Ton).
 //   Füllen: Farbe.                   Laserpointer: nur ein Hinweis.
 // Dazu immer die Varianten der Familie (z. B. Stift | Textmarker). Einfügen und Seite leeren sind keine Einstellungen
 // eines Werkzeugs: sie stehen in der Seitenleiste unten (auf der Schülerseite am Ende der Kapsel).
@@ -13,14 +15,14 @@ import { createPortal } from 'react-dom'
 import type { AuswahlArt } from '../kern/auswahl.ts'
 import type { Formwahl } from '../kern/einstellungen.ts'
 import { INSTRUMENT_NAMEN, INSTRUMENTARTEN, type InstrumentArt } from '../kern/instrumente.ts'
-import { LINIENARTEN, type Linienart } from '../kern/modell.ts'
+import { BLOCKFORMEN, FUELLBARE_FORMEN, istBlockform, LINIENARTEN, type Formart, type Linienart } from '../kern/modell.ts'
 import { begrenzeStaerke, inLeiste, PALETTE, STAERKE_MAX, STAERKE_MIN, staerkeInLeiste } from '../kern/farben.ts'
 import { FARBEN, STAERKEN } from '../kern/modell.ts'
 import { RADIERER_ARTEN, RADIERER_GROESSEN, RADIERER_RADIUS, type Radierer } from '../kern/radieren.ts'
 import { Geometriewahl } from './Geometriewahl.tsx'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol, type SymbolName } from '../ui/Symbol.tsx'
-import { BUEHNEN_FAMILIEN, FAMILIEN, familieVon, kapselInhalt, merke, vertreter, type FamilienId, type Zuletzt } from '../kern/werkzeugfamilien.ts'
+import { BUEHNEN_FAMILIEN, FAMILIEN, familieVon, FORMEN_DIREKT, kapselInhalt, merke, vertreter, type FamilienId, type Zuletzt } from '../kern/werkzeugfamilien.ts'
 import type { Werkzeug } from './Zeichenflaeche.tsx'
 
 type Props = {
@@ -78,9 +80,22 @@ export const WERKZEUGE: { wert: Werkzeug; name: string; symbol: SymbolName; tast
   { wert: 'pfeil', name: 'Pfeil', symbol: 'pfeil', taste: 'P' },
   { wert: 'rechteck', name: 'Rechteck', symbol: 'rechteck', taste: 'Q' },
   { wert: 'ellipse', name: 'Ellipse', symbol: 'ellipse', taste: 'O' },
+  { wert: 'raute', name: 'Raute', symbol: 'raute', taste: '' },
+  { wert: 'sechseck', name: 'Sechseck', symbol: 'sechseck', taste: '' },
+  { wert: 'pille', name: 'Abgerundet', symbol: 'pille', taste: '' },
+  { wert: 'parallelogramm', name: 'Parallelogramm', symbol: 'parallelogramm', taste: '' },
+  { wert: 'zylinder', name: 'Zylinder', symbol: 'zylinder', taste: '' },
+  { wert: 'wolke', name: 'Wolke', symbol: 'wolke', taste: '' },
+  { wert: 'dokument', name: 'Dokument', symbol: 'dokument', taste: '' },
+  { wert: 'zettel', name: 'Zettel', symbol: 'zettel', taste: 'N' },
   { wert: 'fuellen', name: 'Füllen', symbol: 'farbeimer', taste: 'F' },
   { wert: 'laser', name: 'Laserpointer', symbol: 'laser', taste: 'Z' },
 ]
+
+/** Name mit Tastenkürzel in Klammern (wenn es eins gibt) */
+const mitTaste = (name: string, taste: string) => (taste ? `${name} (${taste})` : name)
+/** Geschlossene Formen haben eine Fläche (keine, hell, kräftig) und tragen Text */
+const istGeschlossen = (w: Werkzeug) => FUELLBARE_FORMEN.includes(w as Formart)
 
 const AUSWAHL_WAHL: { wert: AuswahlArt; name: string; symbol: SymbolName; titel: string }[] = [
   { wert: 'rechteck', name: 'Rechteck-Auswahl', symbol: 'auswahl', titel: 'Rechteck aufziehen: alles, was es berührt, wird ausgewählt' },
@@ -93,7 +108,7 @@ const LINIEN_SYMBOL: Record<Linienart, SymbolName> = { voll: 'linie', gestrichel
 /** Kurz, was gerade für neue Formen gilt (für den Titel des Knopfes) */
 function formBeschreibung(w: Werkzeug, f: Formwahl): string {
   const teile = [
-    ...((w === 'rechteck' || w === 'ellipse') && f.gefuellt ? ['ausgefüllt'] : []),
+    ...(istGeschlossen(w) && f.gefuellt ? ['ausgefüllt'] : istGeschlossen(w) && f.hell ? ['hell gefüllt'] : []),
     ...(f.linienart !== 'voll' ? [LINIEN_NAME[f.linienart].toLowerCase()] : []),
     ...(w === 'pfeil' && f.beidseitig ? ['in beide Richtungen'] : []),
   ]
@@ -118,19 +133,85 @@ function SegmentKnopf(p: { an: boolean; name: string; titel?: string; text?: str
 }
 const Trenner = () => <span className="trenner" aria-hidden="true" />
 
-/** Formen: Füllung (Rechteck, Ellipse), Spitzen (Pfeil), Linienart (alle) */
-function FormWahl({ art, wahl, beiWahl, ohneLinienart }: { art: 'rechteck' | 'ellipse' | 'linie' | 'pfeil'; wahl: Formwahl; beiWahl: (w: Formwahl) => void; ohneLinienart?: boolean }) {
+const FLAECHEN = [
+  { wert: 'keine', name: 'Nur Umriss', titel: 'Nur der Umriss' },
+  { wert: 'hell', name: 'Hell gefüllt', titel: 'Innen hell in einem Ton der Farbe – Text darin bleibt gut lesbar' },
+  { wert: 'kraeftig', name: 'Ausgefüllt', titel: 'Innen kräftig mit der Farbe ausgefüllt' },
+] as const
+const flaecheVon = (w: Formwahl) => (w.gefuellt ? 'kraeftig' : w.hell ? 'hell' : 'keine')
+
+/** Schmaler Bildschirm (wie in der CSS: unter 80rem): Fläche und Linienart je als ein Knopf, der weiterschaltet */
+function useSchmal(): boolean {
+  const abfrage = typeof window !== 'undefined' && typeof window.matchMedia === 'function' ? window.matchMedia('(max-width: 80rem)') : null
+  const [schmal, setSchmal] = useState(() => !!abfrage?.matches)
+  useEffect(() => {
+    if (!abfrage) return
+    const neu = () => setSchmal(abfrage.matches)
+    abfrage.addEventListener?.('change', neu)
+    return () => abfrage.removeEventListener?.('change', neu)
+  }, [abfrage])
+  return schmal
+}
+
+/** Formen: Fläche (geschlossene Formen), Spitzen (Pfeil), Linienart (alle) */
+function FormWahl({ art, wahl, beiWahl, ohneLinienart }: { art: Formart; wahl: Formwahl; beiWahl: (w: Formwahl) => void; ohneLinienart?: boolean }) {
+  const symbol: SymbolName = art === 'dreieck' ? 'rechteck' : art === 'linie' || art === 'pfeil' ? 'rechteck' : art
+  const schmal = useSchmal()
+  if (schmal) {
+    // Platz sparen (iPad quer): je ein Knopf, der zur nächsten Wahl weiterschaltet
+    const i = FLAECHEN.findIndex((f) => f.wert === flaecheVon(wahl))
+    const fl = FLAECHEN[i]
+    const naechste = FLAECHEN[(i + 1) % FLAECHEN.length]
+    const li = LINIENARTEN.indexOf(wahl.linienart)
+    return (
+      <>
+        {FUELLBARE_FORMEN.includes(art) && (
+          <>
+            <Segment
+              name="Fläche"
+              kinder={
+                <SegmentKnopf an={fl.wert !== 'keine'} name={'Fläche: ' + fl.name} titel={`${fl.name} – antippen: ${naechste.name.toLowerCase()}`} beiKlick={() => beiWahl({ ...wahl, gefuellt: naechste.wert === 'kraeftig', hell: naechste.wert === 'hell' })}>
+                  {fl.wert === 'hell' ? <Symbol name="flaecheHell" /> : <Symbol name={symbol} voll={fl.wert === 'kraeftig'} />}
+                </SegmentKnopf>
+              }
+            />
+            <Trenner />
+          </>
+        )}
+        {art === 'pfeil' && (
+          <>
+            <Segment name="Pfeilspitzen" kinder={
+              <SegmentKnopf an={wahl.beidseitig} name={wahl.beidseitig ? 'Beide Richtungen' : 'Eine Richtung'} titel={wahl.beidseitig ? 'Spitzen an beiden Enden – antippen: nur am Ende' : 'Spitze am Ende – antippen: an beiden Enden'} beiKlick={() => beiWahl({ ...wahl, beidseitig: !wahl.beidseitig })}>
+                <Symbol name={wahl.beidseitig ? 'pfeilBeide' : 'pfeil'} />
+              </SegmentKnopf>
+            } />
+            <Trenner />
+          </>
+        )}
+        {!ohneLinienart && (
+          <>
+            <Segment name="Linienart" kinder={
+              <SegmentKnopf an={wahl.linienart !== 'voll'} name={'Linienart: ' + LINIEN_NAME[wahl.linienart]} titel={`${LINIEN_NAME[wahl.linienart]} – antippen: ${LINIEN_NAME[LINIENARTEN[(li + 1) % LINIENARTEN.length]].toLowerCase()}`} beiKlick={() => beiWahl({ ...wahl, linienart: LINIENARTEN[(li + 1) % LINIENARTEN.length] })}>
+                <Symbol name={LINIEN_SYMBOL[wahl.linienart]} />
+              </SegmentKnopf>
+            } />
+            <Trenner />
+          </>
+        )}
+      </>
+    )
+  }
   return (
     <>
-      {(art === 'rechteck' || art === 'ellipse') && (
+      {FUELLBARE_FORMEN.includes(art) && (
         <>
           <Segment
-            name="Füllung"
-            kinder={
-              <SegmentKnopf an={wahl.gefuellt} name="Ausgefüllt" titel={wahl.gefuellt ? 'Ausgefüllt – antippen: nur der Umriss' : 'Nur der Umriss – antippen: innen mit der Farbe ausgefüllt'} beiKlick={() => beiWahl({ ...wahl, gefuellt: !wahl.gefuellt })}>
-                <Symbol name={art} voll={wahl.gefuellt} />
+            name="Fläche"
+            kinder={FLAECHEN.map((f) => (
+              <SegmentKnopf key={f.wert} an={flaecheVon(wahl) === f.wert} name={f.name} titel={f.titel} beiKlick={() => beiWahl({ ...wahl, gefuellt: f.wert === 'kraeftig', hell: f.wert === 'hell' })}>
+                {f.wert === 'hell' ? <Symbol name="flaecheHell" /> : <Symbol name={symbol} voll={f.wert === 'kraeftig'} />}
               </SegmentKnopf>
-            }
+            ))}
           />
           <Trenner />
         </>
@@ -260,7 +341,7 @@ export function Werkzeugleiste(p: Props) {
     const w = WERKZEUGE.find((x) => x.wert === wert)!
     const symbol = w.wert === 'auswahl' && p.auswahlArt === 'lasso' ? 'lasso' : w.wert === 'radierer' && p.radierer.art === 'schwamm' ? 'schwamm' : w.symbol
     const f = p.formwahl
-    const istFlaeche = w.wert === 'rechteck' || w.wert === 'ellipse'
+    const istFlaeche = istGeschlossen(w.wert)
     const zeichen: SymbolName = w.wert === 'linie' && f.linienart !== 'voll' ? LINIEN_SYMBOL[f.linienart] : w.wert === 'pfeil' && f.beidseitig ? 'pfeilBeide' : symbol
     const titel =
       w.wert === 'auswahl'
@@ -268,7 +349,9 @@ export function Werkzeugleiste(p: Props) {
         : w.wert === 'radierer'
           ? `${w.name}: ${artName} (${w.taste})`
           : istFlaeche || w.wert === 'linie' || w.wert === 'pfeil'
-            ? `${w.name}${formBeschreibung(w.wert, f)} (${w.taste})`
+            ? mitTaste(`${w.name}${formBeschreibung(w.wert, f)}`, w.taste)
+            : w.wert === 'zettel'
+              ? `${w.name} (${w.taste}) – antippen: neuer Klebezettel, gleich beschreiben`
             : w.wert === 'laser'
               ? `${w.name} (${w.taste}) – zeigen, die Spur verschwindet von selbst`
               : w.wert === 'fuellen'
@@ -318,6 +401,7 @@ export function Werkzeugleiste(p: Props) {
       <div className="gruppe" role="group" aria-label="Gestalten">
         {familienKnopf('text')}
         {familienKnopf('formen')}
+        {familienKnopf('zettel')}
         {familienKnopf('fuellen')}
         {p.beiBild && (
           <button type="button" className="leisten-knopf" aria-label="Bild einfügen" title="Bild einfügen (auch per Einfügen aus der Zwischenablage oder Hineinziehen)" onClick={p.beiBild}>
@@ -350,12 +434,18 @@ function useZuletzt(werkzeug: Werkzeug): Zuletzt {
  */
 export function Kontextkapsel(p: Props & { ohneBearbeiten?: boolean }) {
   const mehrKnopf = useRef<HTMLButtonElement>(null)
-  const { feld, setFeld, feldRef } = useFeld<'mehr'>()
-  useSchliessenDraussen(!!feld, () => [feldRef.current, mehrKnopf.current], () => setFeld(null))
+  const formenKnopf = useRef<HTMLButtonElement>(null)
+  const { feld, setFeld, feldRef } = useFeld<'mehr' | 'formen'>()
+  useSchliessenDraussen(!!feld, () => [feldRef.current, mehrKnopf.current, formenKnopf.current], () => setFeld(null))
   const umschalten = () => {
-    if (feld) return setFeld(null)
+    if (feld?.art === 'mehr') return setFeld(null)
     const r = mehrKnopf.current?.getBoundingClientRect()
     setFeld({ art: 'mehr', links: Math.max(8, Math.min(r?.left ?? 8, window.innerWidth - 340)), oben: (r?.bottom ?? 64) + 8 })
+  }
+  const oeffneFormen = () => {
+    if (feld?.art === 'formen') return setFeld(null)
+    const r = formenKnopf.current?.getBoundingClientRect()
+    setFeld({ art: 'formen', links: Math.max(8, Math.min(r?.left ?? 8, window.innerWidth - 260)), oben: (r?.bottom ?? 64) + 8 })
   }
   const familie = familieVon(p.werkzeug)
   const inhalt = kapselInhalt(p.werkzeug, p.gewaehlt)
@@ -363,7 +453,8 @@ export function Kontextkapsel(p: Props & { ohneBearbeiten?: boolean }) {
   const schrift = w === 'text' || w === 'tabelle'
   // Farbe oder Stärke außerhalb der Kapsel: der Knopf „Mehr“ zeigt sie als Punkt
   const besonders = !inLeiste(p.farbe) || (inhalt.staerke && !staerkeInLeiste(p.staerke))
-  const mehrOffen = feld && inhalt.farben && !p.buehne ? feld : null
+  const mehrOffen = feld?.art === 'mehr' && inhalt.farben && !p.buehne ? feld : null
+  const formenOffen = feld?.art === 'formen' && familie.id === 'formen' ? feld : null
   // Bühne: nichts für den Laserpointer und keine Auswahl – die Kapsel bliebe leer
   if (p.buehne && (w === 'laser' || !BUEHNEN_FAMILIEN.includes(familie.id))) return null
 
@@ -385,15 +476,30 @@ export function Kontextkapsel(p: Props & { ohneBearbeiten?: boolean }) {
       {!p.geometrie && familie.glieder.length > 1 && (
         <>
           <div className="varianten" role="radiogroup" aria-label="Art des Werkzeugs">
-            {familie.glieder.map((g) => {
+            {(familie.id === 'formen' ? FORMEN_DIREKT : familie.glieder).map((g) => {
               const x = WERKZEUGE.find((y) => y.wert === g)!
               return (
-                <button key={g} type="button" role="radio" className="variante" aria-checked={w === g} aria-label={x.name} title={`${x.name} (${x.taste})`} onClick={() => p.beiWerkzeug(g)}>
+                <button key={g} type="button" role="radio" className="variante" aria-checked={w === g} aria-label={x.name} title={mitTaste(x.name, x.taste)} onClick={() => p.beiWerkzeug(g)}>
                   <Symbol name={x.symbol} />
                   {familie.glieder.length <= 2 && <span>{x.name}</span>}
                 </button>
               )
             })}
+            {familie.id === 'formen' && (
+              <button
+                ref={formenKnopf}
+                type="button"
+                role="radio"
+                className="variante"
+                aria-checked={istBlockform(w as Formart)}
+                aria-expanded={feld?.art === 'formen'}
+                aria-label="Weitere Formen"
+                title={istBlockform(w as Formart) ? `Weitere Formen – gewählt: ${WERKZEUGE.find((y) => y.wert === w)?.name}` : 'Weitere Formen: Raute, Sechseck, Wolke …'}
+                onClick={() => oeffneFormen()}
+              >
+                <Symbol name={istBlockform(w as Formart) ? (w as SymbolName) : 'formenMehr'} />
+              </button>
+            )}
           </div>
           <Trenner />
         </>
@@ -436,7 +542,7 @@ export function Kontextkapsel(p: Props & { ohneBearbeiten?: boolean }) {
           <Trenner />
         </>
       )}
-      {!p.geometrie && (w === 'rechteck' || w === 'ellipse' || w === 'linie' || w === 'pfeil') && <FormWahl art={w} wahl={p.formwahl} beiWahl={p.beiFormwahl} ohneLinienart={p.buehne} />}
+      {!p.geometrie && familie.id === 'formen' && <FormWahl art={w as Formart} wahl={p.formwahl} beiWahl={p.beiFormwahl} ohneLinienart={p.buehne} />}
       {inhalt.farben && (
         <>
           <div className="kapsel-gruppe" role="group" aria-label="Farbe">
@@ -482,6 +588,35 @@ export function Kontextkapsel(p: Props & { ohneBearbeiten?: boolean }) {
         </>
       )}
       {!p.ohneBearbeiten && <Bearbeiten {...p} knopf="leisten-knopf" />}
+      {formenOffen &&
+        createPortal(
+          <div ref={feldRef} className="aufklappfeld von-oben" role="dialog" aria-label="Weitere Formen" style={{ left: formenOffen.links, top: formenOffen.oben }}>
+            <p className="feld-titel">Weitere Formen</p>
+            <div className="formen-raster" role="radiogroup" aria-label="Weitere Formen">
+              {BLOCKFORMEN.map((g) => {
+                const x = WERKZEUGE.find((y) => y.wert === g)!
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    role="radio"
+                    className="leisten-knopf"
+                    aria-checked={w === g}
+                    aria-label={x.name}
+                    title={x.name}
+                    onClick={() => {
+                      p.beiWerkzeug(g)
+                      setFeld(null)
+                    }}
+                  >
+                    <Symbol name={x.symbol} />
+                  </button>
+                )
+              })}
+            </div>
+          </div>,
+          document.body,
+        )}
       {mehrOffen &&
         createPortal(
           <div ref={feldRef} className="aufklappfeld von-oben" role="dialog" aria-label={inhalt.staerke ? 'Mehr Farben und Stärken' : 'Mehr Farben'} style={{ left: mehrOffen.links, top: mehrOffen.oben }}>

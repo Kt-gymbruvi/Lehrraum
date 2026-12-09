@@ -1,12 +1,23 @@
 # Projektstand – Lehrraum
 
 Stand: 18.11.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 14.11.2026 mit Seitenformat und Hintergründen, Etappen 1–4) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 38 Testdateien, 486 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 39 Testdateien, 502 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Whiteboard-Bausteine, Etappe W1: Blöcke und Klebezettel (Datenmodell Version 13) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+- Spezifikation `docs/SPEC-whiteboard.md` (freigegeben 09.12.2026). **Datenmodell Version 13:** auf jedem Gerät einmal neu laden, bevor dort weitergearbeitet wird.
+- **Weitere Formen** in der Familie „Formen“: Raute, Sechseck, Abgerundet (Pille), Parallelogramm, Zylinder, Wolke, Dokument – in der Kapsel hinter „Weitere Formen“ (Rechteck, Ellipse, Linie, Pfeil bleiben direkt). Wie Rechteck: drehen, Linienart, Fläche. Umriss in `blockUmrissIn` (`kern/geometrie.ts`).
+- **Fläche: keine | hell | kräftig** statt „Ausgefüllt“ für alle geschlossenen Formen. Hell = heller Ton der Farbe (`hellerTon` in `kern/bloecke.ts`; Orange wird Zettelgelb). An der Auswahl schaltet ein Knopf weiter (Hell füllen → Ausfüllen → Nur Umriss). Unter 80rem Breite sind Fläche und Linienart je ein weiterschaltender Knopf (Kapsel bei 1024 px: 798 px, passt).
+- **Text in Formen:** Text-Werkzeug in eine geschlossene Form tippen oder mit der Auswahl doppelt antippen. Mittig, umgebrochen; lange Wörter machen die Schrift kleiner (höchstens auf die Hälfte), statt mitten im Wort zu trennen. Passt der Text nicht, wächst die Form nach unten (gedreht nicht). Formen mit Text oder Füllung trifft man auch innen.
+- **Klebezettel** (Element `zettel`, Familie „Zettel“ in der linken Leiste, Taste N): Antippen legt einen Zettel an (nahe am Rand ganz aufs Blatt) und öffnet ihn zum Schreiben; ohne Text kommt keiner auf die Tafel. Farbe aus der Palette, gezeichnet im hellen Ton, dunkle Schrift, die bei viel Text kleiner wird. Antippen eines Zettels mit dem Werkzeug schreibt weiter. Neue Zettel werden nicht ausgewählt (die nächste Farbwahl gilt dem nächsten Zettel).
+- **Bühne:** jetzt auch Auswahl, Text und Zettel (Entscheidung der Lehrkraft: gerade dort viel Platz).
+- Nebenbei behoben: Kopieren einer gebogenen Linie verschob den Biegepunkt nicht mit (`kopie` in `kern/seiten.ts`).
+- Tests: neuer `whiteboard.test.tsx` (16 Tests: Modell, Geometrie, Umbruch, Wachsen, Zettel, Bedienung); Versions- und Bühnen-Tests angepasst. 39 Dateien, 502 Tests grün; Build grün. Im Browser (Chromium, 1440 × 900 und 1024 × 700) alle Formen mit Text, zwei Zettel und die Bühne angesehen, keine Fehler. **Schreiben in Formen und Zetteln mit Bildschirmtastatur, Stift und Finger am iPad/SMART Board ungeprüft.**
+- Nächster Schritt: Etappe W2 (Verbinder, Abschnitte).
 
 ## Einfügen an der Stelle: langes Drücken und Rechtsklick – 03.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
 - **iPad:** Ein Finger, der 0,5 s stillliegt (bevor er eine Linie gezogen hat), öffnet ein Menü an dieser Stelle. Mit dem Stift bleibt Halten das Begradigen. **PC:** Rechtsklick mit der Maus (nicht mit dem Stift: Windows meldet langes Halten des Stifts auch als Rechtsklick). Im Textfeld bleibt das Menü des Browsers.

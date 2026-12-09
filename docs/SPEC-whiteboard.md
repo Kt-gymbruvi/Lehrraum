@@ -1,6 +1,6 @@
 # SPEC – Whiteboard-Bausteine in der Tafel (Entwurf)
 
-Stand: 09.12.2026 · **freigegeben** (Lehrkraft, 09.12.2026) · Etappe W1 in Arbeit
+Stand: 09.12.2026 · **freigegeben** (Lehrkraft, 09.12.2026) · Etappe W1 gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (09.12.2026)
 - Auf den Tafeln einen „Whiteboard-Bereich“ mit den Funktionen der Whiteboard-Artefakte von Claude.
@@ -27,10 +27,11 @@ Entscheidungen der Lehrkraft (09.12.2026):
 ## Etappe W1 – Blöcke und Klebezettel (Datenmodell Version 13)
 - **Neue Formarten** in der Familie „Formen“: Raute, Sechseck, Pille (abgerundet), Parallelogramm, Zylinder (Speicher/Organ), Wolke, Dokument. Alle wie Rechteck: aufziehen, drehen, füllen, Linienart.
 - **Text in geschlossenen Formen** (Rechteck, Ellipse, Dreieck und alle neuen): Doppeltippen auf die Form oder Tippen mit dem Textwerkzeug schreibt in sie hinein; Text mittig, bricht an der Breite der Form um, Schriftgröße wie beim Textwerkzeug. Wächst der Text über die Form, wächst die Form nach unten mit.
-- **Helle Füllung** zusätzlich zu „ausgefüllt“ (deckend in Randfarbe): `fuellung` ist ein heller Ton (Gelb, Orange, Rosa, Grün, Blau, Violett, Grau), damit dunkle Schrift darauf lesbar bleibt. Beim Antippen in der Kapsel: „Fläche: keine | hell | kräftig“.
+- **Helle Füllung** zusätzlich zu „ausgefüllt“ (deckend in Randfarbe): `hell` ist ein heller Ton der Farbe (Gelb, Orange, Rosa, Grün, Blau, Violett, Grau), damit dunkle Schrift darauf lesbar bleibt. Beim Antippen in der Kapsel: „Fläche: keine | hell | kräftig“.
 - **Klebezettel** als eigene Elementart `zettel`: quadratisch (Start 180 × 180), heller Ton, Text darin, leichter Schatten; Text passt sich durch kleinere Schrift an, bevor er abgeschnitten wird. Werkzeug: neue Familie **„Zettel“** in der linken Leiste (Varianten Zettel | Abschnitt ab W2). Antippen legt einen Zettel an und öffnet sofort das Eingabefeld; Farbe in der Kapsel.
 - Zettel und Blöcke lassen sich wie alles andere auswählen, verschieben, kopieren, löschen, rückgängig machen; Stift schreibt auf ihnen (Strich bleibt eigenes Element).
-- Datenmodell: `Form` erhält `text?`, `textGroesse?`, `fuellung?`; neue `Formart`-Werte; neue Elementart `Zettel { x, y, b, h, text, groesse, farbe }`. Version 12 wird ohne Änderung übernommen.
+- Datenmodell: `Form` erhält `text?`, `textGroesse?`, `hell?`; neue `Formart`-Werte; neue Elementart `Zettel { x, y, b, h, text, groesse, farbe, drehung? }`. Version 12 wird ohne Änderung übernommen.
+- Umgesetzt (09.12.2026): Die Blockformen stehen hinter „Weitere Formen“ in der Kapsel; lange Wörter verkleinern die Schrift statt zu trennen; ein neuer Zettel ohne Text wird verworfen; neue Zettel werden nicht ausgewählt.
 - PDF-Export zeichnet beides mit (über `zeichnen.ts`).
 
 ## Etappe W2 – Verbinder und Abschnitte (Datenmodell Version 14)

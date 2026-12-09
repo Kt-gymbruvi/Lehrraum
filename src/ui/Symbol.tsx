@@ -34,6 +34,19 @@ const ZEICHNUNGEN = {
   // Pfeil umkehren: zwei gegenläufige Pfeile
   umkehren: 'M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4',
   rechteck: 'M4 6h16v12H4z',
+  // Whiteboard-Blöcke
+  raute: 'M12 3l9 9-9 9-9-9z',
+  sechseck: 'M7.5 5h9l4.5 7-4.5 7h-9L3 12z',
+  pille: 'M8 7h8a5 5 0 0 1 0 10H8A5 5 0 0 1 8 7z',
+  parallelogramm: 'M7.5 6H21l-4.5 12H3z',
+  zylinder: 'M4 6.5c0-1.7 3.6-2.5 8-2.5s8 .8 8 2.5-3.6 2.5-8 2.5-8-.8-8-2.5zM4 6.5v11c0 1.7 3.6 2.5 8 2.5s8-.8 8-2.5v-11',
+  wolke: 'M7 18a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17 8.3 4.9 4.9 0 0 1 17.5 18z',
+  dokument: 'M4 4h16v13c-2.7-2-5.3 2-8 0s-5.3-2-8 0z',
+  // Weitere Formen: vier kleine Blöcke
+  formenMehr: 'M4 4h7v7H4zM17.5 4l3.5 3.5-3.5 3.5-3.5-3.5zM7.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 14h7v6h-7z',
+  // Klebezettel mit umgeknickter Ecke
+  zettel: 'M4 4h16v11l-5 5H4zM20 15h-5v5M8 9h8M8 12.5h5',
+  flaecheHell: 'M4 6h16v12H4zM4 14l8-8M8 18l10-10M14 18l6-6',
   ellipse: 'M12 5c5 0 9 3 9 7s-4 7-9 7-9-3-9-7 4-7 9-7z',
   // Ausfüllen: Fläche mit Schraffur
   fuellen: 'M4 4h16v16H4zM4 12l8-8M4 20L20 4M12 20l8-8',

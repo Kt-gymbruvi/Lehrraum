@@ -1,6 +1,6 @@
 // Geometrie der Tafel: Kamera (Verschieben, Zoomen), Treffer des Radierers, Umriss eines Strichs als Pfad.
 import { getStroke } from 'perfect-freehand'
-import { DREHBARE_FORMEN, hintergrundMass, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text } from './modell.ts'
+import { DREHBARE_FORMEN, hintergrundMass, istBlockform, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text, type Zettel, type Formart } from './modell.ts'
 import { tabellenMass } from './tabelle.ts'
 
 /** Bildschirmpunkt (Pixel in der Zeichenfläche) → Tafel-Koordinaten */
@@ -133,11 +133,11 @@ export function drehungVon(e: Element): number {
 /** Mitte des ungedrehten Rahmens einer Form – um sie wirkt ihre Drehung */
 const formMitte = (f: Form): [number, number] => [(f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2]
 
-/** Text, Bild und Tabelle: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke */
-type Kasten = Text | Bild | Tabelle
-const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle'
+/** Text, Bild, Tabelle und Zettel: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke */
+type Kasten = Text | Bild | Tabelle | Zettel
+const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel'
 
-/** Ungedrehter Rahmen von Text, Bild und Tabelle; ihre Drehung wirkt um die linke obere Ecke */
+/** Ungedrehter Rahmen von Text, Bild, Tabelle und Zettel; ihre Drehung wirkt um die linke obere Ecke */
 function grundRahmen(e: Kasten): Rechteck {
   const [b, h] = e.art === 'text' ? textMass(e) : e.art === 'tabelle' ? tabellenMass(e) : [e.b, e.h]
   return [e.x, e.y, e.x + b, e.y + h]
@@ -165,6 +165,87 @@ export function dreieckPunkte(f: Form): [number, number][] {
   const punkte: [number, number][] = [[l, u], [r, u], [l + (r - l) * t, o]]
   return punkte.map(([x, y]) => drehePunkt(x, y, mx, my, drehungVon(f)))
 }
+
+/**
+ * Umriss einer Blockform (Raute, Sechseck, Pille …) im ungedrehten Rahmen [l, o, r, u] als Vieleck; Rundungen
+ * werden durch genügend Punkte angenähert. Der Umriss füllt den Rahmen aus.
+ */
+export function blockUmrissIn(form: Formart, l: number, o: number, r: number, u: number): [number, number][] {
+  const [w, h] = [r - l, u - o]
+  const [mx, my] = [(l + r) / 2, (o + u) / 2]
+  const bogen = (cx: number, cy: number, rx: number, ry: number, von: number, bis: number, n: number): [number, number][] =>
+    Array.from({ length: n + 1 }, (_, i) => {
+      const t = von + ((bis - von) * i) / n
+      return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)] as [number, number]
+    })
+  switch (form) {
+    case 'raute':
+      return [[mx, o], [r, my], [mx, u], [l, my]]
+    case 'sechseck': {
+      const k = Math.min(w * 0.25, h * 0.5)
+      return [[l + k, o], [r - k, o], [r, my], [r - k, u], [l + k, u], [l, my]]
+    }
+    case 'parallelogramm': {
+      const k = Math.min(w * 0.2, h * 0.6)
+      return [[l + k, o], [r, o], [r - k, u], [l, u]]
+    }
+    case 'pille': {
+      const q = Math.min(w, h) / 2
+      const P = Math.PI
+      return [...bogen(r - q, o + q, q, q, -P / 2, 0, 8), ...bogen(r - q, u - q, q, q, 0, P / 2, 8), ...bogen(l + q, u - q, q, q, P / 2, P, 8), ...bogen(l + q, o + q, q, q, P, (3 * P) / 2, 8)]
+    }
+    case 'zylinder': {
+      const ry = Math.min(h * 0.15, w * 0.25)
+      return [...bogen(mx, o + ry, w / 2, ry, Math.PI, 2 * Math.PI, 16), ...bogen(mx, u - ry, w / 2, ry, 0, Math.PI, 16)]
+    }
+    case 'dokument': {
+      const welle = h * 0.08
+      const n = 16
+      const unten = Array.from({ length: n + 1 }, (_, i): [number, number] => [r - (w * i) / n, u - welle - welle * Math.sin((2 * Math.PI * i) / n)])
+      return [[l, o], [r, o], ...unten]
+    }
+    case 'wolke': {
+      // Ausgebeulte Ellipse: fünf Bögen je Halbseite, so gestaucht, dass die Beulen bis an den Rahmen reichen
+      const n = 80
+      const roh = Array.from({ length: n }, (_, i): [number, number] => {
+        const t = (2 * Math.PI * i) / n
+        const f = 0.88 + 0.12 * Math.abs(Math.sin(5 * t + Math.PI / 2))
+        return [f * Math.cos(t), f * Math.sin(t)]
+      })
+      // auf den Rahmen strecken, damit die Wolke ihn genau ausfüllt
+      const [ax, ay] = [Math.max(...roh.map((p) => Math.abs(p[0]))), Math.max(...roh.map((p) => Math.abs(p[1])))]
+      return roh.map(([x, y]): [number, number] => [mx + ((w / 2) * x) / ax, my + ((h / 2) * y) / ay])
+    }
+    default:
+      return [[l, o], [r, o], [r, u], [l, u]]
+  }
+}
+
+/** Umriss einer Blockform, so wie sie zu sehen ist (gedreht um ihre Mitte) */
+export function blockUmriss(f: Form): [number, number][] {
+  const [l, o, r, u] = rechteckAus(f.x1, f.y1, f.x2, f.y2)
+  const [mx, my] = formMitte(f)
+  return blockUmrissIn(f.form, l, o, r, u).map(([x, y]) => drehePunkt(x, y, mx, my, drehungVon(f)))
+}
+
+/** Zusätzliche Linie im Inneren einer Form (der vordere Rand des Deckels beim Zylinder), so wie sie zu sehen ist – sonst leer */
+export function blockZusatzlinie(f: Form): [number, number][] {
+  if (f.form !== 'zylinder') return []
+  const [l, o, r, u] = rechteckAus(f.x1, f.y1, f.x2, f.y2)
+  const [w, h] = [r - l, u - o]
+  const ry = Math.min(h * 0.15, w * 0.25)
+  const [mx, my] = formMitte(f)
+  return Array.from({ length: 17 }, (_, i): [number, number] => {
+    const t = (Math.PI * i) / 16
+    return drehePunkt(mx + (w / 2) * Math.cos(t), o + ry + ry * Math.sin(t), mx, my, drehungVon(f))
+  })
+}
+
+/** Zählt bei einer Form das Innere als getroffen? (ausgefüllt, hell gefüllt oder mit Text – ein Block) */
+export const innenVoll = (f: Form): boolean => !!(f.gefuellt || f.hell || f.text)
+
+/** Liegt (x, y) im Vieleck p? */
+const imVieleckPunkte = (x: number, y: number, p: [number, number][]): boolean => imRing(p, x, y)
 
 /** Umschließendes Rechteck von Punkten, um rand erweitert */
 function huelle(punkte: [number, number][], rand = 0): Rechteck {
@@ -205,6 +286,7 @@ export function rahmen(e: Element): [number, number, number, number] {
     const r = e.staerke / 2
     const w = drehungVon(e)
     if (e.form === 'dreieck') return huelle(dreieckPunkte(e), r)
+    if (istBlockform(e.form)) return huelle(blockUmriss(e), r)
     // Pfeil: die Spitzen ragen seitlich über die Linie hinaus
     if (e.form === 'pfeil' || e.bogen) return huelle(formStrecken(e).flatMap(([ax, ay, bx, by]): [number, number][] => [[ax, ay], [bx, by]]), r)
     if (w && e.form === 'rechteck') return huelle(rechteckEcken(e), r)
@@ -247,28 +329,34 @@ function trifftForm(f: Form, qx: number, qy: number, r: number): boolean {
   const [x, y] = drehePunkt(qx, qy, fx, fy, -drehungVon(f))
   if (f.form === 'dreieck') {
     const p = dreieckPunkte({ ...f, drehung: 0 })
-    if (f.gefuellt && imDreieck(x, y, p)) return true
+    if (innenVoll(f) && imDreieck(x, y, p)) return true
     return [0, 1, 2].some((i) => abstandZurStrecke(x, y, p[i][0], p[i][1], p[(i + 1) % 3][0], p[(i + 1) % 3][1]) <= grenze)
+  }
+  if (istBlockform(f.form)) {
+    const p = blockUmriss({ ...f, drehung: 0 })
+    if (innenVoll(f) && imVieleckPunkte(x, y, p)) return true
+    return p.some((a, i) => abstandZurStrecke(x, y, a[0], a[1], p[(i + 1) % p.length][0], p[(i + 1) % p.length][1]) <= grenze)
   }
   const [l, o, re, u] = [Math.min(f.x1, f.x2), Math.min(f.y1, f.y2), Math.max(f.x1, f.x2), Math.max(f.y1, f.y2)]
   if (f.form === 'rechteck') {
     // nur der Rand zählt – das Innere bleibt frei, damit man hineinschreiben und dort radieren kann
     const aussen = x >= l - grenze && x <= re + grenze && y >= o - grenze && y <= u + grenze
     const innen = x > l + grenze && x < re - grenze && y > o + grenze && y < u - grenze
-    return aussen && (!innen || !!f.gefuellt) // ausgefüllt: auch das Innere
+    return aussen && (!innen || innenVoll(f)) // ausgefüllt oder mit Text: auch das Innere
   }
   // Ellipse: Abstand vom Rand näherungsweise über den normierten Radius
   const [mx, my, a, b] = [(l + re) / 2, (o + u) / 2, Math.max(1e-6, (re - l) / 2), Math.max(1e-6, (u - o) / 2)]
   const n = Math.hypot((x - mx) / a, (y - my) / b)
-  return (!!f.gefuellt && n <= 1) || Math.abs(n - 1) * Math.min(a, b) <= grenze
+  return (innenVoll(f) && n <= 1) || Math.abs(n - 1) * Math.min(a, b) <= grenze
 }
 
 /** Liegt (x, y) im Inneren (oder auf dem Rand) einer Fläche – Rechteck, Ellipse, Dreieck –, egal ob sie ausgefüllt ist? Für das Füllwerkzeug. */
 export function imInnern(f: Form, qx: number, qy: number): boolean {
-  if (f.form !== 'rechteck' && f.form !== 'ellipse' && f.form !== 'dreieck') return false
+  if (f.form === 'linie' || f.form === 'pfeil') return false
   const [fx, fy] = formMitte(f)
   const [x, y] = drehePunkt(qx, qy, fx, fy, -drehungVon(f))
   if (f.form === 'dreieck') return imDreieck(x, y, dreieckPunkte({ ...f, drehung: 0 }))
+  if (istBlockform(f.form)) return imVieleckPunkte(x, y, blockUmriss({ ...f, drehung: 0 }))
   const [l, o, re, u] = [Math.min(f.x1, f.x2), Math.min(f.y1, f.y2), Math.max(f.x1, f.x2), Math.max(f.y1, f.y2)]
   if (f.form === 'rechteck') return x >= l && x <= re && y >= o && y <= u
   const [mx, my, a, b] = [(l + re) / 2, (o + u) / 2, Math.max(1e-6, (re - l) / 2), Math.max(1e-6, (u - o) / 2)]
@@ -347,6 +435,10 @@ function formStrecken(f: Form): [number, number, number, number][] {
   const ring = (p: [number, number][]) => p.map((a, i) => [...a, ...p[(i + 1) % p.length]] as [number, number, number, number])
   if (f.form === 'rechteck') return ring(rechteckEcken(f))
   if (f.form === 'dreieck') return ring(dreieckPunkte(f))
+  if (istBlockform(f.form)) {
+    const z = blockZusatzlinie(f)
+    return [...ring(blockUmriss(f)), ...z.slice(1).map((q, i) => [z[i][0], z[i][1], q[0], q[1]] as [number, number, number, number])]
+  }
   const [l, o, r, u] = rechteckAus(f.x1, f.y1, f.x2, f.y2)
   const [mx, my, a, b] = [(l + r) / 2, (o + u) / 2, (r - l) / 2, (u - o) / 2]
   const n = 32
@@ -387,7 +479,7 @@ export function beruehrtRechteck(e: Element, r: Rechteck): boolean {
   if (e.art === 'form') {
     const g = erweitert(r, e.staerke / 2)
     // Ausgefüllt: auch ein Rahmen ganz im Inneren berührt die Form
-    if (e.gefuellt && trifftForm(e, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0)) return true
+    if (innenVoll(e) && trifftForm(e, (r[0] + r[2]) / 2, (r[1] + r[3]) / 2, 0)) return true
     return formStrecken(e).some(([ax, ay, bx, by]) => streckeBeruehrt(ax, ay, bx, by, g))
   }
   const g = erweitert(r, breite(e) / 2)
@@ -409,13 +501,16 @@ export function skaliert<T extends Element>(e: T, ax: number, ay: number, sx: nu
   const y = (v: number) => ay + (v - ay) * sy
   if (e.art === 'text') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, groesse: klemme(e.groesse * sx, 6, 400) }
   if (e.art === 'bild') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx }
+  if (e.art === 'zettel') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx, groesse: klemme(e.groesse * sx, 6, 400) }
   if (e.art === 'tabelle') {
     const f = klemme(e.groesse * sx, 6, 400) / e.groesse // Schrift und Spalten wachsen gleich
     return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, groesse: e.groesse * f, spalten: e.spalten.map((b) => b * f) }
   }
   const staerke = mitStaerke ? klemme(e.staerke * sx, 0.5, 200) : e.staerke
   if (e.art === 'strich') return { ...e, staerke, punkte: e.punkte.map(([px, py, d]) => [x(px), y(py), d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([px, py, d]): Punkt => [x(px), y(py), d])) } : {}) }
-  return { ...e, staerke, x1: x(e.x1), y1: y(e.y1), x2: x(e.x2), y2: y(e.y2), ...(e.bogen ? { bogen: [x(e.bogen[0]), y(e.bogen[1])] } : {}) }
+  // Text in einer Form wächst nur beim gleichmäßigen Vergrößern mit (sonst bleibt die Schrift, die Form bricht neu um)
+  const text = mitStaerke && e.textGroesse ? { textGroesse: klemme(e.textGroesse * sx, 6, 400) } : {}
+  return { ...e, staerke, ...text, x1: x(e.x1), y1: y(e.y1), x2: x(e.x2), y2: y(e.y2), ...(e.bogen ? { bogen: [x(e.bogen[0]), y(e.bogen[1])] } : {}) }
 }
 
 /** Dasselbe Element (gleiche Kennung), um dx/dy verschoben */

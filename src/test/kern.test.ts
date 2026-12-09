@@ -31,7 +31,7 @@ describe('Modell', () => {
     expect(pruefeTafel(null)).toBeNull()
     expect(pruefeTafel('tafel')).toBeNull()
     expect(pruefeTafel({ ...neuesTafelbild(), schema: 'etwas/anderes' })).toBeNull()
-    expect(pruefeTafel({ ...neuesTafelbild(), version: 13 })).toBeNull()
+    expect(pruefeTafel({ ...neuesTafelbild(), version: 14 })).toBeNull()
     expect(pruefeTafel({ ...neuesTafelbild(), id: '' })).toBeNull()
   })
 

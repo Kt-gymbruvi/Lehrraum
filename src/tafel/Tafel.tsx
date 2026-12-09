@@ -116,7 +116,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const [staerke, setStaerke] = useState<number>(STANDARD_EINSTELLUNGEN.staerke)
   const [radierer, setRadierer] = useState<Radierer>(STANDARD_EINSTELLUNGEN.radierer)
   const [auswahlArt, setAuswahlArt] = useState<AuswahlArt>(STANDARD_EINSTELLUNGEN.auswahl)
-  const [formwahl, setFormwahl] = useState<Formwahl>({ gefuellt: STANDARD_EINSTELLUNGEN.gefuellt, linienart: STANDARD_EINSTELLUNGEN.linienart, beidseitig: STANDARD_EINSTELLUNGEN.beidseitig })
+  const [formwahl, setFormwahl] = useState<Formwahl>({ gefuellt: STANDARD_EINSTELLUNGEN.gefuellt, hell: STANDARD_EINSTELLUNGEN.hell, linienart: STANDARD_EINSTELLUNGEN.linienart, beidseitig: STANDARD_EINSTELLUNGEN.beidseitig })
   const [eigeneFarben, setEigeneFarben] = useState<string[]>([])
   const [auswahlRoh, setAuswahl] = useState<string[]>([])
   const [speicher, setSpeicher] = useState<Speicherstand>('laedt')
@@ -230,7 +230,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         setStaerke(e.staerke)
         setRadierer(e.radierer)
         setAuswahlArt(e.auswahl)
-        setFormwahl({ gefuellt: e.gefuellt, linienart: e.linienart, beidseitig: e.beidseitig })
+        setFormwahl({ gefuellt: e.gefuellt, hell: e.hell, linienart: e.linienart, beidseitig: e.beidseitig })
         einstellungenDa.current = true
         const t = gefunden ?? neuesTafelbild()
         if (!gefunden) void merkeFreieTafel(t.id).catch(() => undefined) // neue freie Tafel: gleich festhalten, welche es ist
@@ -622,7 +622,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Stärke wählen: gilt für Neues – und ändert Strichbreite bzw. Schriftgröße der Auswahl */
   const waehleStaerke = (s: number) => {
     setStaerke(s)
-    const neu = gewaehlte.map((e): Element => (e.art === 'bild' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
+    const neu = gewaehlte.map((e): Element => (e.art === 'bild' || e.art === 'zettel' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
     const geaendert = gewaehlte.filter((e, i) => JSON.stringify(e) !== JSON.stringify(neu[i]))
     if (geaendert.length) beiErsetzen(geaendert, neu.filter((_, i) => geaendert.includes(gewaehlte[i])))
   }
@@ -982,13 +982,14 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     kamera.x + inhalt[2] * kamera.zoom + AUSWAHL_RAND,
     kamera.y + inhalt[3] * kamera.zoom + AUSWAHL_RAND,
   ]
-  // Ausgewählte Rechtecke, Ellipsen, Dreiecke: ausfüllen oder nur den Umriss lassen (alle zusammen)
+  // Ausgewählte geschlossene Formen: Fläche der Reihe nach umschalten – nur Umriss → hell → ausgefüllt → nur Umriss (alle zusammen)
   const fuellbare = gewaehlte.filter(istFuellbar)
   const alleGefuellt = fuellbare.length > 0 && fuellbare.every((f) => f.gefuellt)
+  const alleHell = fuellbare.length > 0 && fuellbare.every((f) => f.hell)
   const fuelle = () => {
     const neu = fuellbare.map((f) => {
-      const { gefuellt: _weg, ...rest } = f
-      return alleGefuellt ? rest : { ...rest, gefuellt: true as const }
+      const { gefuellt: _g, hell: _h, ...rest } = f
+      return alleGefuellt ? rest : alleHell ? { ...rest, gefuellt: true as const } : { ...rest, hell: true as const }
     })
     beiErsetzen(fuellbare, neu)
   }
@@ -1063,7 +1064,9 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       ? [
           alleGefuellt
             ? { name: 'Nur Umriss', symbol: 'rechteck' as const, titel: 'Füllung entfernen – nur der Umriss bleibt', tun: fuelle }
-            : { name: 'Ausfüllen', symbol: 'fuellen' as const, titel: 'Innen mit der Farbe ausfüllen', tun: fuelle },
+            : alleHell
+              ? { name: 'Ausfüllen', symbol: 'fuellen' as const, titel: 'Innen kräftig mit der Farbe ausfüllen', tun: fuelle }
+              : { name: 'Hell füllen', symbol: 'flaecheHell' as const, titel: 'Innen hell in einem Ton der Farbe füllen – Text bleibt lesbar', tun: fuelle },
         ]
       : []),
     ...(formen.length

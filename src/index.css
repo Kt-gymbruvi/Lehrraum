@@ -778,6 +778,15 @@ input {
   font-weight: 600;
   color: var(--text-2);
 }
+.aufklappfeld .formen-raster {
+  display: grid;
+  grid-template-columns: repeat(4, 3.5rem);
+  gap: 0.25rem;
+}
+.aufklappfeld .formen-raster .leisten-knopf[aria-checked='true'] {
+  background: var(--gewaehlt);
+  color: var(--gewaehlt-text);
+}
 .aufklappfeld .palette {
   display: grid;
   grid-template-columns: repeat(6, 2.75rem);
@@ -1497,6 +1506,15 @@ input {
   touch-action: auto;
   user-select: text;
   -webkit-user-select: text;
+}
+/* Text in einer Form oder auf einem Zettel: mittig, umbrochen (Größe und Grund setzt die Zeichenfläche) */
+.block-eingabe {
+  box-sizing: border-box;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  overflow: auto;
+  border-radius: 4px;
 }
 .zell-eingabe {
   box-sizing: border-box;

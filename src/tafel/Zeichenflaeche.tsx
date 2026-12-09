@@ -48,7 +48,9 @@ import { formAllein, fuelleFlaeche } from '../kern/fuellen.ts'
 import { anKante, fangeKante, type Instrument, type Kante } from '../kern/instrumente.ts'
 import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
-import { FUELLBARE_FORMEN, MAX_TEXT, type Formart, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
+import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
+import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
+import { imInnern } from '../kern/geometrie.ts'
 import { innen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
 import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
@@ -110,10 +112,10 @@ const FANG_RADIUS = 8
 const DOPPELTIPP_MS = 450
 /** Kürzere Wege (Bildschirm-Pixel) gelten als Antippen, nicht als Ziehen */
 const TIPP_WEG = 4
-const OHNE_FORMWAHL: Formwahl = { gefuellt: false, linienart: 'voll', beidseitig: false }
+const OHNE_FORMWAHL: Formwahl = { gefuellt: false, hell: false, linienart: 'voll', beidseitig: false }
 /** Was eine neue Form von der Wahl in der Leiste bekommt */
 const formZusatz = (w: Formart, f: Formwahl): Partial<Form> => ({
-  ...(f.gefuellt && FUELLBARE_FORMEN.includes(w) ? { gefuellt: true as const } : {}),
+  ...(f.gefuellt && FUELLBARE_FORMEN.includes(w) ? { gefuellt: true as const } : f.hell && FUELLBARE_FORMEN.includes(w) ? { hell: true as const } : {}),
   ...(f.linienart !== 'voll' ? { linie: f.linienart } : {}),
   ...(f.beidseitig && w === 'pfeil' ? { beidseitig: true as const } : {}),
 })
@@ -186,7 +188,8 @@ type Aktiv =
 type Anlage = { i: Instrument; k: Kante; abstand: number }
 
 /** zelle: es wird eine Zelle einer Tabelle beschrieben (x, y: ihre linke obere Ecke, gedreht wie die Tabelle) */
-type Editor = { id: string | null; x: number; y: number; groesse: number; farbe: string; text: string; vorher: Text | null; zelle?: { t: Tabelle; r: number; s: number } }
+/** block: es wird der Text einer Form oder eines Zettels geschrieben (vorher: wie das Element vorher war; beim neuen Zettel ist er noch nicht auf der Tafel) */
+type Editor = { id: string | null; x: number; y: number; groesse: number; farbe: string; text: string; vorher: Text | null; zelle?: { t: Tabelle; r: number; s: number }; block?: { vorher: Form | Zettel; neu: boolean } }
 
 /** Wurde in dieser Sitzung schon ein Stift benutzt? Dann verschieben Finger nur noch (gilt über Seitenwechsel hinweg). */
 let stiftGesehen = false
@@ -208,12 +211,28 @@ export const setzeHaltezeit = (ms: number) => {
 const keineGrenze = (k: Kamera) => k
 const KEINE: Instrument[] = []
 
+/**
+ * Wo das Eingabefeld für den Text einer Form oder eines Zettels liegt (Tafel-Koordinaten, ungedreht): beim Zettel
+ * der ganze Zettel in seinem hellen Ton (gedreht um die linke obere Ecke), bei der Form ihr Textfeld, durchsichtig
+ * (gedreht um ihre Mitte).
+ */
+function blockLage(e: Form | Zettel): { x: number; y: number; b: number; h: number; rand: number; grund: string; drehung: number; ox: number; oy: number } {
+  if (e.art === 'zettel') {
+    const f = zettelFeld(e)
+    return { x: e.x, y: e.y, b: e.b, h: e.h, rand: f.x, grund: hellerTon(e.farbe), drehung: drehungVon(e), ox: 0, oy: 0 }
+  }
+  const t = textfeld(e)
+  return { x: t.x - t.b / 2, y: t.y - t.h / 2, b: t.b, h: t.h, rand: 0, grund: 'transparent', drehung: drehungVon(e), ox: (e.x1 + e.x2) / 2 - (t.x - t.b / 2), oy: (e.y1 + e.y2) / 2 - (t.y - t.h / 2) }
+}
+
 export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
   const [groesse, setGroesse] = useState({ b: 0, h: 0, dpr: 1 })
   const [versteckt, setVersteckt] = useState<Set<string>>(new Set())
+  /** Kennung der Form, deren Text gerade im Eingabefeld geschrieben wird (die Form selbst bleibt sichtbar) */
+  const [textAus, setTextAus] = useState<string | null>(null)
   const [editor, setEditor] = useState<Editor | null>(null)
   /** Feld „Tabelle einfügen“: wo angetippt wurde (Tafel) und wo das Feld steht (Bildschirm) */
   const [wahl, setWahl] = useState<{ tx: number; ty: number; x: number; y: number } | null>(null)
@@ -301,7 +320,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const schonFest = useRef(new WeakSet<Element>())
   useEffect(() => {
     const beginn = messBeginn()
-    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster]
+    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus]
     const alt = gezeigt.current
     gezeigt.current = { elemente, rest }
     const nurDazu = alt !== null && alt.rest.every((x, i) => x === rest[i]) && alt.elemente.length <= elemente.length && alt.elemente.every((e, i) => e === elemente[i])
@@ -333,12 +352,12 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         zeichneMuster(ctx, muster, [-kamera.x / z, -kamera.y / z, (groesse.b - kamera.x) / z, (groesse.h - kamera.y) / z], blatt, z)
       }
       if (hintergrund) zeichneHintergrund(ctx, hintergrund)
-      for (const e of elemente) if (!versteckt.has(e.id)) zeichne(ctx, e)
+      for (const e of elemente) if (!versteckt.has(e.id)) zeichne(ctx, e, false, e.id === textAus)
       ctx.restore()
     }
     untenGezeichnet(beginn)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster])
+  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus])
 
   function zeichneOben() {
     const beginn = messBeginn()
@@ -562,11 +581,24 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     if (!e) return
     setEditor(null)
     setVersteckt(new Set())
+    setTextAus(null)
     if (!uebernehmen) return
     const text = e.text.replace(/\s+$/, '')
     if (e.zelle) {
       const { t, r, s } = e.zelle
       if (text !== t.zellen[r][s]) beiErsetzen([t], [mitZelle(t, r, s, text)])
+      return
+    }
+    if (e.block) {
+      const { vorher, neu } = e.block
+      if (vorher.art === 'zettel') {
+        if (neu) {
+          if (!text.trim()) return // ein neuer Zettel ohne Text kommt nicht auf die Tafel
+          beiHinzu({ ...vorher, text }) // nicht auswählen: die nächste Farbwahl gilt dem nächsten Zettel
+        } else if (text !== vorher.text) beiErsetzen([vorher], [{ ...vorher, text }])
+        return
+      }
+      if (text !== (vorher.text ?? '')) beiErsetzen([vorher], [mitFormText(vorher, text, e.groesse)])
       return
     }
     if (e.vorher) {
@@ -579,6 +611,29 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
   }
   const bearbeite = (t: Text) => oeffneEditor({ id: t.id, x: t.x, y: t.y, groesse: t.groesse, farbe: t.farbe, text: t.text, vorher: t })
+  /** Text einer Form schreiben: die Form bleibt sichtbar, nur ihr Text wird im Eingabefeld geschrieben */
+  function bearbeiteForm(f: Form) {
+    setVersteckt(new Set())
+    setTextAus(f.id)
+    setEditor({ id: f.id, x: 0, y: 0, groesse: f.textGroesse ?? schriftgroesse(stand.current.staerke), farbe: textFarbe(f), text: f.text ?? '', vorher: null, block: { vorher: f, neu: false } })
+  }
+  /** Zettel beschreiben (neu: er kommt erst mit Text auf die Tafel); das Eingabefeld sieht aus wie der Zettel */
+  function bearbeiteZettel(z: Zettel, neu = false) {
+    setVersteckt(neu ? new Set() : new Set([z.id]))
+    setTextAus(null)
+    setEditor({ id: z.id, x: z.x, y: z.y, groesse: z.groesse, farbe: DUNKEL, text: z.text, vorher: null, block: { vorher: z, neu } })
+  }
+  /** Die oberste Form mit Text oder der oberste Zettel an der Stelle – zum Beschreiben */
+  function blockBei(tx: number, ty: number, fang: number): Form | Zettel | null {
+    const el = stand.current.elemente
+    for (let i = el.length - 1; i >= 0; i--) {
+      const e = el[i]
+      if (e.art === 'zettel' && trifft(e, tx, ty, fang)) return e
+      if (e.art === 'form' && kannText(e) && (imInnern(e, tx, ty) || trifft(e, tx, ty, fang))) return e
+    }
+    return null
+  }
+  const bearbeiteBlock = (b: Form | Zettel) => (b.art === 'zettel' ? bearbeiteZettel(b) : bearbeiteForm(b))
   /** Eine Zelle der Tabelle beschreiben */
   function bearbeiteZelle(t: Tabelle, r: number, s: number) {
     const l = zellLage(t, r, s)
@@ -625,7 +680,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
 
   // Werkzeugwechsel beendet das Schreiben
   useEffect(() => {
-    if (werkzeug !== 'text' && werkzeug !== 'auswahl' && werkzeug !== 'tabelle') schliesseEditor()
+    if (werkzeug !== 'text' && werkzeug !== 'auswahl' && werkzeug !== 'tabelle' && werkzeug !== 'zettel') schliesseEditor()
     if (werkzeug !== 'tabelle') setWahl(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [werkzeug])
@@ -715,14 +770,16 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       } else aktiv.current = { art: 'rahmen', zeiger: e.pointerId, x1: tx, y1: ty, x2: tx, y2: ty, dazu: s.auswahl, lasso: s.auswahlArt === 'lasso' ? [[tx, ty]] : null }
       return
     }
-    if ((treffer?.art === 'text' || treffer?.art === 'tabelle') && vorher?.id === treffer.id && Date.now() - vorher.zeit < DOPPELTIPP_MS) {
+    const beschreibbar = treffer && (treffer.art === 'text' || treffer.art === 'tabelle' || treffer.art === 'zettel' || (treffer.art === 'form' && kannText(treffer)))
+    if (treffer && beschreibbar && vorher?.id === treffer.id && Date.now() - vorher.zeit < DOPPELTIPP_MS) {
       zeiger.current.delete(e.pointerId)
       if (treffer.art === 'tabelle') {
         zelleAntippen(tx, ty, fang)
         return
       }
       beiAuswahl([treffer.id])
-      bearbeite(treffer)
+      if (treffer.art === 'text') bearbeite(treffer)
+      else bearbeiteBlock(treffer as Form | Zettel)
       return
     }
     const [l, o, r, u] = lage?.rahmen ?? [0, 0, -1, -1]
@@ -905,8 +962,16 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       zeiger.current.delete(e.pointerId)
       if (zelleAntippen(tx, ty, fang)) return
       const treffer = oberstesBei(s.elemente.filter((el) => el.art === 'text'), tx, ty, fang)
+      const block = treffer ? null : blockBei(tx, ty, fang)
       if (treffer?.art === 'text') bearbeite(treffer)
+      else if (block) bearbeiteBlock(block)
       else oeffneEditor({ id: null, x: tx, y: ty - schriftgroesse(s.staerke) * 0.6, groesse: schriftgroesse(s.staerke), farbe: s.farbe, text: '', vorher: null })
+      return
+    } else if (w === 'zettel') {
+      zeiger.current.delete(e.pointerId)
+      const da = oberstesBei(s.elemente.filter((el) => el.art === 'zettel'), tx, ty, fang)
+      if (da?.art === 'zettel') bearbeiteZettel(da)
+      else bearbeiteZettel(aufsBlatt(neuerZettel(tx, ty, s.farbe), s.blatt), true) // nahe am Rand: ganz aufs Blatt
       return
     } else if (w === 'laser') {
       const spur: Spur = { punkte: [[tx, ty, Date.now()]], ende: null }
@@ -1231,6 +1296,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const { b, h, dpr } = groesse
   const zeilen = editor ? editor.text.split('\n') : []
   const zelle = editor?.zelle ? { ...editor.zelle, l: zellLage(editor.zelle.t, editor.zelle.r, editor.zelle.s), rand: zellRand(editor.zelle.t) } : null
+  const block = editor?.block ? blockLage(editor.block.vorher) : null
   return (
     <div
       ref={rahmen}
@@ -1261,14 +1327,28 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       <canvas ref={oben} width={Math.round(b * dpr)} height={Math.round(h * dpr)} />
       {editor && (
         <textarea
-          className={zelle ? 'text-eingabe zell-eingabe' : 'text-eingabe'}
-          aria-label={zelle ? `Zelle ${zelle.r + 1}/${zelle.s + 1} der Tabelle` : 'Text auf der Tafel'}
+          className={zelle ? 'text-eingabe zell-eingabe' : block ? 'text-eingabe block-eingabe' : 'text-eingabe'}
+          aria-label={zelle ? `Zelle ${zelle.r + 1}/${zelle.s + 1} der Tabelle` : block ? (editor.block!.vorher.art === 'zettel' ? 'Text auf dem Zettel' : 'Text in der Form') : 'Text auf der Tafel'}
           autoFocus
-          maxLength={zelle ? MAX_ZELLTEXT : MAX_TEXT}
+          maxLength={zelle ? MAX_ZELLTEXT : block ? MAX_BLOCKTEXT : MAX_TEXT}
           value={editor.text}
-          cols={zelle ? undefined : Math.max(8, ...zeilen.map((z) => z.length + 2))}
+          cols={zelle || block ? undefined : Math.max(8, ...zeilen.map((z) => z.length + 2))}
           rows={Math.max(1, zeilen.length)}
-          style={{
+          style={block ? {
+            left: kamera.x + block.x * kamera.zoom,
+            top: kamera.y + block.y * kamera.zoom,
+            width: block.b * kamera.zoom,
+            height: block.h * kamera.zoom,
+            padding: block.rand * kamera.zoom,
+            // wie auf der Tafel: lange Wörter machen die Schrift kleiner, statt mitten im Wort umzubrechen
+            fontSize: wortPasst(editor.text, block.b - 2 * block.rand, editor.groesse) * kamera.zoom,
+            lineHeight: ZEILENHOEHE,
+            color: editor.farbe,
+            fontFamily: SCHRIFT,
+            background: block.grund,
+            transform: block.drehung ? `rotate(${block.drehung}deg)` : undefined,
+            transformOrigin: `${block.ox * kamera.zoom}px ${block.oy * kamera.zoom}px`,
+          } : {
             left: kamera.x + editor.x * kamera.zoom,
             top: kamera.y + editor.y * kamera.zoom,
             fontSize: editor.groesse * kamera.zoom,

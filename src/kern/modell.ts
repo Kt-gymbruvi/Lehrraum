@@ -10,11 +10,13 @@
 // ausgefüllte Rechtecke, Ellipsen und Dreiecke, sonst gleich wie Version 8 – ältere Formen sind nicht ausgefüllt;
 // Version 10 bringt gestrichelte und gepunktete Formen und Pfeile mit zwei Spitzen, sonst gleich wie Version 9;
 // Version 11 bringt gebogene Linien und Pfeile, sonst gleich wie Version 10;
-// Version 12 bringt gefüllte Flächen (ein Strich mit „flaeche“: Vieleck mit Löchern), sonst gleich wie Version 11).
+// Version 12 bringt gefüllte Flächen (ein Strich mit „flaeche“: Vieleck mit Löchern), sonst gleich wie Version 11;
+// Version 13 bringt Whiteboard-Blöcke (weitere Formarten, Text in geschlossenen Formen, helle Füllung) und
+// Klebezettel, sonst gleich wie Version 12).
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 12
+export const TAFEL_VERSION = 13
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -58,12 +60,16 @@ export type Text = Gemeinsam & {
   drehung?: number
 }
 
-export const FORMEN = ['rechteck', 'ellipse', 'linie', 'pfeil', 'dreieck'] as const
+/** Weitere Formen für Whiteboard-Blöcke (seit Version 13) – geschlossen, drehbar, füllbar, mit Text */
+export const BLOCKFORMEN = ['raute', 'sechseck', 'pille', 'parallelogramm', 'zylinder', 'wolke', 'dokument'] as const
+export type Blockform = (typeof BLOCKFORMEN)[number]
+export const FORMEN = ['rechteck', 'ellipse', 'linie', 'pfeil', 'dreieck', ...BLOCKFORMEN] as const
 export type Formart = (typeof FORMEN)[number]
+export const istBlockform = (f: Formart): f is Blockform => (BLOCKFORMEN as readonly Formart[]).includes(f)
 /** Formen mit eigener Drehung; Linie und Pfeil werden gedreht, indem sich ihre Endpunkte bewegen */
-export const DREHBARE_FORMEN: readonly Formart[] = ['rechteck', 'ellipse', 'dreieck']
-/** Geschlossene Formen, die sich ausfüllen lassen */
-export const FUELLBARE_FORMEN: readonly Formart[] = ['rechteck', 'ellipse', 'dreieck']
+export const DREHBARE_FORMEN: readonly Formart[] = ['rechteck', 'ellipse', 'dreieck', ...BLOCKFORMEN]
+/** Geschlossene Formen: lassen sich ausfüllen und tragen Text */
+export const FUELLBARE_FORMEN: readonly Formart[] = ['rechteck', 'ellipse', 'dreieck', ...BLOCKFORMEN]
 /** Art der Linie einer Form; durchgezogen ist der Normalfall und wird nicht gespeichert */
 export const LINIENARTEN = ['voll', 'gestrichelt', 'gepunktet'] as const
 export type Linienart = (typeof LINIENARTEN)[number]
@@ -96,6 +102,29 @@ export type Form = Gemeinsam & {
   beidseitig?: true
   /** Nur Linie und Pfeil: gebogen – der Punkt der Kurve in ihrer Mitte (fehlt: gerade) */
   bogen?: [number, number]
+  /** Nur geschlossene Formen: innen hell in einem Ton der Farbe (seit Version 13; nie zusammen mit gefuellt) */
+  hell?: true
+  /** Nur geschlossene Formen: Text in der Form, mittig umbrochen (seit Version 13) */
+  text?: string
+  /** Schriftgröße des Textes in der Form (nur mit text) */
+  textGroesse?: number
+}
+
+/** Klebezettel (seit Version 13): heller Ton der Farbe, Text darin – wird kleiner geschrieben, bevor er abgeschnitten wird */
+export type Zettel = Gemeinsam & {
+  art: 'zettel'
+  /** linke obere Ecke (ungedreht), Breite, Höhe */
+  x: number
+  y: number
+  b: number
+  h: number
+  text: string
+  /** gewünschte Schriftgröße in Tafel-Einheiten (passt der Text nicht, wird er kleiner gezeichnet) */
+  groesse: number
+  /** Farbe aus der Palette – gezeichnet wird ihr heller Ton */
+  farbe: string
+  /** Drehung in Grad im Uhrzeigersinn um die linke obere Ecke (fehlt: 0) */
+  drehung?: number
 }
 
 export type Bild = Gemeinsam & {
@@ -137,7 +166,7 @@ export type Tabelle = Gemeinsam & {
   drehung?: number
 }
 
-export type Element = Strich | Text | Form | Bild | Tabelle
+export type Element = Strich | Text | Form | Bild | Tabelle | Zettel
 
 /**
  * Hintergrund einer Seite (ein eigenes Bild): liegt bei (0, 0), lässt sich nicht auswählen oder radieren.
@@ -228,6 +257,8 @@ export const ZOOM_MIN = 0.2
 export const ZOOM_MAX = 5
 export const MAX_SEITEN = 60
 export const MAX_TEXT = 2000
+/** Text in einer Form oder auf einem Zettel */
+export const MAX_BLOCKTEXT = 1000
 
 /** Zufällige Kennung; crypto.randomUUID fehlt auf http-Seiten (Test im WLAN), deshalb getRandomValues. */
 export function neueId(): string {
@@ -387,7 +418,19 @@ function pruefeElement(x: unknown): Element | null {
     if (x.linie === 'gestrichelt' || x.linie === 'gepunktet') f.linie = x.linie
     if (x.beidseitig === true && form === 'pfeil') f.beidseitig = true
     if ((form === 'linie' || form === 'pfeil') && Array.isArray(x.bogen) && istZahl(x.bogen[0]) && istZahl(x.bogen[1])) f.bogen = [x.bogen[0], x.bogen[1]]
+    if (FUELLBARE_FORMEN.includes(form)) {
+      if (x.hell === true && !f.gefuellt) f.hell = true
+      if (typeof x.text === 'string' && x.text.trim()) {
+        f.text = x.text.slice(0, MAX_BLOCKTEXT)
+        f.textGroesse = istZahl(x.textGroesse) && x.textGroesse >= 6 && x.textGroesse <= 400 ? x.textGroesse : 24
+      }
+    }
     return f
+  }
+  if (x.art === 'zettel') {
+    if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || typeof x.text !== 'string') return null
+    const groesse = istZahl(x.groesse) && x.groesse >= 6 && x.groesse <= 400 ? x.groesse : 24
+    return { art: 'zettel', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, text: x.text.slice(0, MAX_BLOCKTEXT), groesse, farbe: x.farbe, ...zusatz(x, true) }
   }
   return null
 }
@@ -397,7 +440,7 @@ export const pruefeElemente = (x: unknown): Element[] => (Array.isArray(x) ? x :
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 12.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 13.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -406,7 +449,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

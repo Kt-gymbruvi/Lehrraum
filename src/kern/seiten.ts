@@ -25,8 +25,8 @@ export function seiteDazu(b: Buch, vorlage?: { muster?: Muster }): Buch {
 export function kopie(e: Element, dx = 0, dy = 0): Element {
   const id = neueId()
   if (e.art === 'strich') return { ...e, id, punkte: e.punkte.map(([x, y, d]) => [x + dx, y + dy, d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([x, y, d]): Punkt => [x + dx, y + dy, d])) } : {}) }
-  if (e.art === 'text' || e.art === 'bild' || e.art === 'tabelle') return { ...e, id, x: e.x + dx, y: e.y + dy }
-  return { ...e, id, x1: e.x1 + dx, y1: e.y1 + dy, x2: e.x2 + dx, y2: e.y2 + dy }
+  if (e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel') return { ...e, id, x: e.x + dx, y: e.y + dy }
+  return { ...verschoben(e, dx, dy), id } // Form: mit dem Biegepunkt gebogener Linien
 }
 
 /**

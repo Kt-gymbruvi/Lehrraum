@@ -19,7 +19,8 @@ export function fuelleBei(elemente: Element[], x: number, y: number, farbe: stri
       const { gefuellt: _weg, ...ohne } = e
       return { vorher: e, nachher: ohne }
     }
-    return { vorher: e, nachher: { ...e, farbe, gefuellt: true } }
+    const { hell: _hell, ...ohne } = e // kräftig ersetzt hell
+    return { vorher: e, nachher: { ...ohne, farbe, gefuellt: true } }
   }
   return null
 }

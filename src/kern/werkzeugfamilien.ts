@@ -2,8 +2,9 @@
 // in dieser Familie zuletzt benutzt wurde. Die anderen Werkzeuge der Familie stehen als Varianten in der Kapsel
 // über der Tafel (z. B. Stift | Textmarker). Bild und Geometrie sind keine Werkzeuge und stehen außerhalb.
 import type { Werkzeug } from './einstellungen.ts'
+import { BLOCKFORMEN } from './modell.ts'
 
-export type FamilienId = 'auswahl' | 'stift' | 'radierer' | 'text' | 'formen' | 'fuellen' | 'laser'
+export type FamilienId = 'auswahl' | 'stift' | 'radierer' | 'text' | 'formen' | 'zettel' | 'fuellen' | 'laser'
 export type Familie = { id: FamilienId; glieder: readonly Werkzeug[] }
 
 export const FAMILIEN: readonly Familie[] = [
@@ -11,7 +12,8 @@ export const FAMILIEN: readonly Familie[] = [
   { id: 'stift', glieder: ['stift', 'marker'] },
   { id: 'radierer', glieder: ['radierer'] },
   { id: 'text', glieder: ['text', 'tabelle'] },
-  { id: 'formen', glieder: ['rechteck', 'ellipse', 'linie', 'pfeil'] },
+  { id: 'formen', glieder: ['rechteck', 'ellipse', 'linie', 'pfeil', ...BLOCKFORMEN] },
+  { id: 'zettel', glieder: ['zettel'] },
   { id: 'fuellen', glieder: ['fuellen'] },
   { id: 'laser', glieder: ['laser'] },
 ]
@@ -37,9 +39,13 @@ export function merke(zuletzt: Zuletzt, w: Werkzeug): Zuletzt {
 
 /**
  * Auf der Bühne (Präsentieren) zeigt die linke Leiste nur diese Familien. Dazu gibt es eine schlanke Kapsel mit dem
- * Wesentlichen: Variante, Farbe, Stärke, Füllung/Pfeilspitzen der Formen, Art und Größe des Radierers (kein „Mehr“, keine Linienart).
+ * Wesentlichen: Variante, Farbe, Stärke, Fläche/Pfeilspitzen der Formen, Art und Größe des Radierers (kein „Mehr“, keine Linienart).
+ * Seit den Whiteboard-Bausteinen (W1) auch Auswahl, Text, Formen mit Blöcken und Zettel – auf der Bühne ist am meisten Platz.
  */
-export const BUEHNEN_FAMILIEN: readonly FamilienId[] = ['stift', 'formen', 'radierer', 'laser']
+export const BUEHNEN_FAMILIEN: readonly FamilienId[] = ['auswahl', 'stift', 'text', 'formen', 'zettel', 'radierer', 'laser']
+
+/** Varianten der Formen, die direkt in der Kapsel stehen; die Blockformen liegen hinter „Weitere Formen“ */
+export const FORMEN_DIREKT: readonly Werkzeug[] = ['rechteck', 'ellipse', 'linie', 'pfeil']
 
 /**
  * Was die Kapsel über der Tafel für ein Werkzeug zeigt – außer den Varianten der Familie, den eigenen Einstellungen
@@ -55,6 +61,7 @@ export function kapselInhalt(w: Werkzeug, gewaehlt: number): { farben: boolean; 
     case 'radierer':
       return { farben: false, staerke: false }
     case 'fuellen':
+    case 'zettel':
       return { farben: true, staerke: false }
     case 'laser':
       return { farben: false, staerke: false, hinweis: 'Zeigen – die Spur verschwindet von selbst' }

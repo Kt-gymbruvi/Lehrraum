@@ -4,6 +4,15 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Whiteboard-Bausteine W1: Blöcke und Klebezettel (Datenmodell Version 13)
+- **Keine zweite Farbpalette:** Fläche von Blöcken und Zettel nehmen den hellen Ton der gewählten Farbe (feste Töne je Farbe der Palette, Orange → Zettelgelb, fremde Farben mit Weiß gemischt). So färbt die Farbwahl an der Auswahl auch Zettel richtig um, und es gibt nichts Neues zu lernen. Verworfen: eigene Pastellpalette für Zettel.
+- **Text als Eigenschaft der Form** (`text`, `textGroesse`) statt Gruppe aus Form und Text: Er wandert, dreht und wächst mit, und Verbinder (W2) hängen an genau einem Element.
+- **Umbruch im Kern mit Messfunktion:** Die Zeichenfläche misst mit dem Canvas, ohne Browser wird geschätzt. Wachsen der Form rechnet mit der Schätzung – kleine Abweichungen sind möglich, die Form ist dann etwas zu groß oder zu klein.
+- **Lange Wörter verkleinern die Schrift** (höchstens auf die Hälfte), bevor mitten im Wort getrennt wird: Fachwörter wie „Kohlenstoffdioxid“ sollen ganz bleiben.
+- **Gedrehte Formen wachsen nicht:** Sonst wanderten sie beim Schreiben, weil die Drehung um die Mitte wirkt.
+- **Blockformen hinter „Weitere Formen“**, Fläche und Linienart unter 80rem als weiterschaltende Knöpfe: Die Kapsel muss bei 1024 px (iPad quer) ohne Rollen passen.
+- **Neuer Zettel ohne Text wird verworfen** (ein versehentliches Antippen hinterlässt nichts) und **nicht ausgewählt** (sonst färbte die nächste Farbwahl ihn um).
+
 ## 2026-11-18 – Stift schnell wieder aufgesetzt (iPad)
 - **Berührungen auf den Ebenen der Tafel selbst abfangen** (`touchstart`/`touchmove` mit `preventDefault`, nicht passiv): Am iPad hielt Safari schnelles Absetzen und Wiederaufsetzen des Apple Pencil trotz `touch-action: none` manchmal für einen Doppeltipp und brach den zweiten Strich ab (`pointercancel`). Nur auf den `canvas`-Ebenen, damit Eingabefeld und Feld „Tabelle einfügen“ normal bedienbar bleiben.
 - **Abgebrochener Stiftstrich bleibt stehen:** Der Browser bricht einen Stiftstrich nie auf Wunsch der Lehrkraft ab; was bis dahin geschrieben war, gilt (auch beim Radieren, Ziehen usw.). Bei Fingern heißt ein Abbruch meist „Geste“ – dort wird wie bisher verworfen.

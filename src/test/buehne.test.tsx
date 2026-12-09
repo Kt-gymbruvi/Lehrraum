@@ -20,8 +20,8 @@ const knopf = (name: string) => screen.getByRole('button', { name })
 const fehlt = (name: string) => expect(screen.queryByRole('button', { name })).toBeNull()
 
 describe('Bühne – Logik', () => {
-  it('zeigt nur Familien, die es gibt: Stift, Formen, Radierer, Laser', () => {
-    expect(BUEHNEN_FAMILIEN).toEqual(['stift', 'formen', 'radierer', 'laser'])
+  it('zeigt nur Familien, die es gibt: Auswahl, Stift, Text, Formen, Zettel, Radierer, Laser', () => {
+    expect(BUEHNEN_FAMILIEN).toEqual(['auswahl', 'stift', 'text', 'formen', 'zettel', 'radierer', 'laser'])
     for (const id of BUEHNEN_FAMILIEN) expect(FAMILIEN.some((f) => f.id === id)).toBe(true)
   })
 })
@@ -34,8 +34,8 @@ describe('Bühne – Bedienung', () => {
     await nutzer.click(knopf('Präsentieren'))
     expect(document.querySelector('.tafel')).toHaveClass('buehne')
     expect(screen.getByText('Seite 1 von 1')).toBeInTheDocument()
-    for (const name of ['Stift', 'Rechteck', 'Radierer', 'Laserpointer']) expect(knopf(name)).toBeInTheDocument()
-    for (const name of ['Auswahl', 'Text', 'Mehr Farben und Stärken', 'Seitenübersicht', 'Präsentieren']) fehlt(name)
+    for (const name of ['Auswahl', 'Stift', 'Text', 'Rechteck', 'Zettel', 'Radierer', 'Laserpointer']) expect(knopf(name)).toBeInTheDocument()
+    for (const name of ['Mehr Farben und Stärken', 'Seitenübersicht', 'Präsentieren', 'Füllen']) fehlt(name)
     expect(knopf('Rückgängig')).toBeDisabled() // nichts zurückzunehmen
     expect(screen.queryByRole('complementary', { name: 'Unterrichtswerkzeuge' })).toBeNull()
 
