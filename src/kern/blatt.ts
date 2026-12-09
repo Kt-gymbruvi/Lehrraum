@@ -2,6 +2,7 @@
 // Inhalt außerhalb des Blatts finden und aufs Blatt holen. Reine Funktionen, ohne React und ohne Browser.
 import { entfernenBefehl, type Befehl } from './befehle.ts'
 import { gesamtRahmen, skaliert, verschoben } from './geometrie.ts'
+import { gummiband, ZOOM_DEHNUNG } from './schwung.ts'
 import { hintergrundMass, ZOOM_MAX, type Bild, type Format, type Hintergrund, type Kamera, type Seite } from './modell.ts'
 
 /** Maße der Blätter in Tafel-Einheiten (bei Zoom 1 = Pixel); A4 bei 96 Punkten je Zoll */
@@ -73,6 +74,26 @@ export function begrenzt(k: Kamera, blatt: Blatt | null, flaecheB: number, flaec
   }
   const neu = { zoom, x: achse(x, blatt[0] * zoom, flaecheB), y: achse(y, blatt[1] * zoom, flaecheH) }
   return neu.x === k.x && neu.y === k.y && neu.zoom === k.zoom ? k : neu
+}
+
+/**
+ * Wie `begrenzt`, aber weich: Was über die Grenze hinausgeht, zeigt die Ansicht nur gedämpft (Gummiband) – beim
+ * Verschieben über den Blattrand und beim Zoomen über „ganzes Blatt“ oder den größten Zoom hinaus. `roh` ist die
+ * Ansicht, wie sie ohne Grenze wäre. Beim Loslassen fährt die Zeichenfläche zu `begrenzt` zurück.
+ */
+export function weichBegrenzt(roh: Kamera, blatt: Blatt | null, flaecheB: number, flaecheH: number): Kamera {
+  if (!blatt || flaecheB <= 2 * BLATT_RAND || flaecheH <= 2 * BLATT_RAND) return roh
+  const min = passZoom(blatt, flaecheB, flaecheH)
+  const hart = Math.min(Math.max(min, ZOOM_MAX), Math.max(min, roh.zoom))
+  const zoom = hart * Math.exp(gummiband(Math.log(roh.zoom / hart), 1, ZOOM_DEHNUNG))
+  let { x, y } = roh
+  if (zoom !== roh.zoom) {
+    x = flaecheB / 2 - ((flaecheB / 2 - roh.x) / roh.zoom) * zoom
+    y = flaecheH / 2 - ((flaecheH / 2 - roh.y) / roh.zoom) * zoom
+  }
+  const hx = achse(x, blatt[0] * zoom, flaecheB)
+  const hy = achse(y, blatt[1] * zoom, flaecheH)
+  return { zoom, x: hx + gummiband(x - hx, flaecheB), y: hy + gummiband(y - hy, flaecheH) }
 }
 
 /** Liegt der Punkt (Tafel-Koordinaten) auf dem Blatt? */

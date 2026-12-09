@@ -34,7 +34,7 @@
   .werkzeugleiste.rechts .leisten-knopf.mit-text {
     flex-basis: 3.4rem;
     width: 4.4rem;
-    font-size: 0.62rem;
+    font-size: 0.6875rem; /* nicht unter 11 px */
   }
 }
 @media (max-height: 50rem) {

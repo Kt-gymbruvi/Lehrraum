@@ -11,7 +11,9 @@
 /*
  * Gestaltung der Tafel (Etappe „Aussehen“): ruhig und hell wie ein Werkzeug von Apple.
  * Die Zeichenfläche ist ein weißes Blatt mit runden Ecken; alle Leisten schweben als halbdurchsichtige,
- * unscharf hinterlegte Flächen („Glas“) darum herum. Dunkelblau ist die Farbe des Gewählten, Türkis der Fokus.
+ * unscharf hinterlegte Flächen („Glas“) darum herum. Dunkelgrün ist die Farbe des Gewählten, Orange der Fokus
+ * (im dunklen Modus Orange das Gewählte). Die Namen --color-navy und --color-tuerkis stammen aus der Zeit der
+ * blauen Gestaltung; umbenennen erst gemeinsam mit gemeinsam/tokens.css der Startseite.
  */
 :root {
   color-scheme: light;
@@ -718,7 +720,7 @@ input {
   color: var(--text);
   border-radius: var(--rund);
   box-shadow: var(--schatten-hoch);
-  animation: erscheinen 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
+  animation: erscheinen 180ms cubic-bezier(0.2, 0.8, 0.2, 1); /* ohne Überschwingen: Menüs federn nicht nach */
   transform-origin: left top;
 }
 @keyframes erscheinen {
@@ -914,7 +916,7 @@ input {
   width: 5.25rem;
   height: 4rem;
   font: inherit;
-  font-size: 0.7rem;
+  font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0;
 }
@@ -1633,7 +1635,7 @@ input {
   border-radius: 999px;
   background: rgb(12 61 49 / 0.72);
   color: #ffffff;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1rem;
   font-variant-numeric: tabular-nums;
@@ -1757,14 +1759,14 @@ input {
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #46557a;
+  color: var(--text-2);
 }
 .pruefansicht p {
   margin: 0;
 }
 .pruefansicht .klein {
-  font-size: 0.72rem;
-  color: #46557a;
+  font-size: 0.75rem;
+  color: var(--text-2);
 }
 .pruefansicht .browser {
   margin-top: 0.35rem;
@@ -1780,7 +1782,7 @@ input {
   margin: 0;
 }
 .pruefansicht dt {
-  color: #46557a;
+  color: var(--text-2);
 }
 .pruefansicht dd {
   margin: 0;
@@ -1818,7 +1820,7 @@ input {
 .pruefansicht .verlauf th {
   text-align: left;
   font-weight: 400;
-  color: #46557a;
+  color: var(--text-2);
   padding: 0 0.4rem 0.1rem 0;
 }
 .pruefansicht .verlauf td {
@@ -1970,7 +1972,7 @@ input {
   background: transparent;
   color: var(--text);
   font: inherit;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -2369,4 +2371,41 @@ input {
 }
 @media (prefers-reduced-motion: reduce) {
   .such-ring { animation: none; }
+}
+
+/* ---------- Einstellungen des Systems: weniger Transparenz, mehr Kontrast ---------- */
+/* Weniger Transparenz: Glas wird zur vollen Fläche, keine Unschärfe (auch nicht über ::before). */
+@media (prefers-reduced-transparency: reduce) {
+  :root,
+  :root[data-design='dunkel'],
+  :root:not([data-design='hell']),
+  .tafel.buehne {
+    --glas: var(--leiste);
+  }
+  *,
+  *::before {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+/* Mehr Kontrast: volle Flächen, deutliche Haarlinien, dunklerer bzw. hellerer Nebentext. */
+@media (prefers-contrast: more) {
+  :root {
+    --glas: var(--leiste);
+    --linie: rgb(15 92 71 / 0.5);
+    --text-2: #34463f;
+  }
+  :root[data-design='dunkel'],
+  .tafel.buehne {
+    --glas: var(--leiste);
+    --linie: rgb(255 255 255 / 0.5);
+    --text-2: #e3f0ea;
+  }
+}
+@media (prefers-contrast: more) and (prefers-color-scheme: dark) {
+  :root:not([data-design='hell']) {
+    --glas: var(--leiste);
+    --linie: rgb(255 255 255 / 0.5);
+    --text-2: #e3f0ea;
+  }
 }

@@ -4,6 +4,17 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Bewegung der Ansicht und Barrierefreiheit nach Apples Richtlinien
+- **Grundlage:** Prüfung mit den Skills „apple-design“ (Human Interface Guidelines) und „apple-motion“ (Designing Fluid Interfaces). Für eine Web-App gelten nur Prinzipien und Grundlagen, nicht Apples Plattformregeln. Umfang von der Lehrkraft gewählt: Barrierefreiheit und Schliff, Schwung und weicher Rand, Fahren statt Springen.
+- **Schwung nur beim Schwenken** (Hand-Werkzeug, Leertaste, Finger), nie beim Zeichnen; erst ab 0,25 px/ms (Handballen und langsames Absetzen werfen nichts), höchstens 4 px/ms. Abbremsen 0,995 je ms – zwischen Apples 0,998 (Rollen) und 0,99 (knapp), weil die Tafel nicht weit treiben soll. Jeder Tipp, das Mausrad oder eine neue Fahrt fängt die Ansicht auf.
+- **Gummiband statt hartem Stopp** (`weichBegrenzt`), auch beim Zoomen über „ganzes Blatt“ hinaus. Die Zeichenfläche führt dafür die Ansicht „roh“ (ohne Grenze) mit und zeigt sie gedehnt; Tafel übernimmt Kameras der Zeichenfläche unverändert (`beiKamera = setKameraRoh`), die Zeichenfläche begrenzt selbst.
+- **Feder kritisch gedämpft (kein Nachschwingen), Antwort 350 ms**, genau gelöst statt schrittweise – unabhängig von der Bildrate. Gefahren wird in Mitte und Logarithmus des Zooms, damit beim Zoomen nichts seitlich schlingert.
+- **Gefahren wird bei „Ganzes Blatt zeigen“ und beim Suchsprung auf derselben Seite**; nach einem Seitenwechsel und bei den Zoom-Knöpfen bleibt der Sprung (neue Seite = neue Ansicht; schnelles Mehrfachdrücken bliebe sonst hinter dem Ziel zurück).
+- **Unterbrechen jenseits des Rands** setzt die Ansicht sofort auf die Grenze, statt aus der gedehnten Lage weiterzuführen (selten, wenige Pixel, deutlich einfacher).
+- **„Bewegung reduzieren“:** kein Schwung, keine Fahrt, kein Zurückfedern – die Ansicht springt. Das Nachgeben am Rand während des Ziehens bleibt (folgt dem Finger).
+- **Weniger Transparenz / mehr Kontrast:** Glas wird zur vollen Fläche, keine Unschärfe; bei mehr Kontrast zusätzlich deutlichere Haarlinien und dunklerer bzw. hellerer Nebentext. **Schrift an der Tafel nicht unter 0,75 rem**, in der engen rechten Leiste nicht unter 11 px. Aufklappfelder erscheinen ohne Überschwingen (Apple: Nachschwingen nur nach einer Wurfbewegung).
+- **Verworfen:** Vibration und Töne (im Browser des iPads nicht verlässlich, im Unterricht störend), mehr Glas-Effekte (die Tafel lebt von ihrer Ruhe).
+
 ## 2026-12-09 – Knopf „T“ an der Auswahl
 - **Text schreiben ohne Doppeltippen** (Wunsch der Lehrkraft): Bei genau einem ausgewählten Element mit Text steht ein „T“ vorn in der Leiste an der Auswahl. Er gilt für alle Elemente mit Text (Abschnitt, Zettel, Form mit Text, Verbinder, Textfeld), nicht nur für Abschnitte (Entscheidung der Lehrkraft), damit es überall gleich geht. Tabellen bleiben beim Antippen der Zelle, weil der Knopf nicht wüsste, welche Zelle gemeint ist.
 

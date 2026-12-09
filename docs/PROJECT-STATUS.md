@@ -1,12 +1,21 @@
 # Projektstand – Lehrraum
 
 Stand: 09.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W5 und den Nachbesserungen, Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 43 Testdateien, 554 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 44 Testdateien, 565 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Bewegung der Ansicht und Barrierefreiheit (Prüfung nach Apples Richtlinien) – auf Zweig `ccr-cfd811a2-e4q1e3`, **nicht veröffentlicht**
+- **Schwung:** Nach dem Schwenken (Hand-Werkzeug, Leertaste, Finger) läuft die Ansicht mit der Geschwindigkeit des Fingers aus; jeder Tipp fängt sie auf. Nicht beim Zeichnen.
+- **Gummiband:** Am Blattrand und an den Grenzen des Zooms gibt die Ansicht gedämpft nach und federt beim Loslassen ohne Nachschwingen zurück (`weichBegrenzt` in `kern/blatt.ts`).
+- **Fahren statt Springen:** „Ganzes Blatt zeigen“ und der Suchsprung auf derselben Seite fahren die Ansicht sanft hin (Feder 350 ms). Logik in `kern/schwung.ts`, Takt in `Zeichenflaeche.tsx` (Prop `fahrtZiel`, `dehne`).
+- **„Bewegung reduzieren“:** kein Schwung, keine Fahrt – die Ansicht springt. **Weniger Transparenz / mehr Kontrast:** volle Leisten ohne Unschärfe, deutlichere Linien, kräftigerer Nebentext.
+- **Schliff:** Schrift nicht unter 0,75 rem (Seitennummer, Knopfbeschriftungen, Muster), rechte Leiste nicht unter 11 px; Aufklappfelder ohne Überschwingen; alte blaugraue Farbreste (`#46557a`) durch `--text-2` ersetzt; Kommentar der Farben angeglichen (Dunkelgrün/Orange).
+- Tests: neuer `schwung.test.ts` (11 Tests: Geschwindigkeit, Auslaufen unabhängig von der Bildrate, Gummiband, Feder ohne Überschwingen, Fahrt mit ruhiger Mitte). 44 Dateien, 565 Tests grün; Build grün. **Im Browser (Chromium, 1280 × 800, Maus mit Leertaste)** geprüft: Gummiband dehnt und kehrt genau zurück, Schwung läuft nach und kommt zur Ruhe, „Ganzes Blatt zeigen“ fährt und endet eingepasst, mit „Bewegung reduzieren“ sofort, mit „mehr Kontrast“ volle Leiste; keine Fehler in der Konsole. **Nicht geprüft:** Finger und Stift am iPad/SMART Board (wie sich Schwung und Gummiband anfühlen, ob der Handballen etwas wirft), „weniger Transparenz“ (lässt sich in Chromium nicht nachstellen), Leistung auf langsamen Geräten (`#/pruefen`).
+- Nächster Schritt: am iPad und SMART Board ausprobieren, dann veröffentlichen (Zustimmung der Lehrkraft).
 
 ## Knopf „T“ an der Auswahl – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
 - Ist genau ein Element mit Text ausgewählt (Abschnitt, Zettel, Form mit Text, Verbinder, Textfeld), steht vorn in der Leiste an der Auswahl ein **„T“**: „Titel bearbeiten“, „Beschriftung bearbeiten“ bzw. „Text bearbeiten“. Er öffnet dasselbe Eingabefeld wie ein Doppeltipp – Wunsch der Lehrkraft, weil Doppeltippen mit Finger und Stift am Board unzuverlässig ist. Nicht bei Gesperrtem, nicht bei mehreren Elementen.

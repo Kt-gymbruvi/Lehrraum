@@ -14,7 +14,7 @@ import { schriftStufe, schriftVon } from '../kern/schrift.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
-import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, type Blatt } from '../kern/blatt.ts'
+import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, weichBegrenzt, type Blatt } from '../kern/blatt.ts'
 import { geaendert, vorlageAus, type Klasse } from '../kern/klassen.ts'
 import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
@@ -171,6 +171,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const blatt = useMemo<Blatt | null>(() => (blattB !== undefined && blattH !== undefined ? [blattB, blattH] : null), [blattB, blattH])
   const begrenze = useCallback((k: Kamera) => begrenzt(k, blatt, mass.b, mass.h), [blatt, mass])
   const setKamera = useCallback((k: Kamera | ((alt: Kamera) => Kamera)) => setKameraRoh((alt) => begrenze(typeof k === 'function' ? k(alt) : k)), [begrenze])
+  /** Beim Schieben über den Rand gibt die Ansicht gedämpft nach (Gummiband); die Zeichenfläche federt danach zurück */
+  const dehne = useCallback((k: Kamera) => weichBegrenzt(k, blatt, mass.b, mass.h), [blatt, mass])
+  /** Sanfte Fahrt der Ansicht zu einem Ziel (die Zeichenfläche fährt; mit „Bewegung reduzieren“ springt sie) */
+  const [fahrtZiel, setFahrtZiel] = useState<{ kamera: Kamera; n: number } | null>(null)
+  const fahreZu = useCallback((k: Kamera) => setFahrtZiel((f) => ({ kamera: begrenze(k), n: (f?.n ?? 0) + 1 })), [begrenze])
   const passeEin = useCallback(() => {
     if (blatt && mass.b > 0 && mass.h > 0) setKameraRoh(eingepasst(blatt, mass.b, mass.h))
   }, [blatt, mass])
@@ -186,19 +191,28 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     else setAuswahl([])
     setSuchZiel((alt) => ({ id: f.id, n: (alt?.n ?? 0) + 1 }))
   }
-  // Nach dem Seitenwechsel (und dem Einpassen dort): liegt der Fund nicht ganz im Bild, die Ansicht zu ihm führen
+  // Nach dem Seitenwechsel (und dem Einpassen dort): liegt der Fund nicht ganz im Bild, die Ansicht zu ihm führen –
+  // auf derselben Seite als sanfte Fahrt, nach einem Seitenwechsel gleich (dort ist die Ansicht ohnehin neu)
+  const sprungSeite = useRef(seite.id)
   useEffect(() => {
+    const gewechselt = sprungSeite.current !== seite.id
+    sprungSeite.current = seite.id
     if (!suchZiel || mass.b <= 0) return
     const e = seite.elemente.find((x) => x.id === suchZiel.id)
     if (!e) return
     const [l, o, r, u] = rahmen(e)
-    setKamera((k) => {
+    const hin = (k: Kamera): Kamera => {
       const [vl, vo] = zuTafel(k, 0, 0)
       const [vr, vu] = zuTafel(k, mass.b, mass.h)
       if (l >= vl && r <= vr && o >= vo && u <= vu) return k
       const zoom = Math.min(k.zoom, (0.8 * mass.b) / Math.max(1, r - l), (0.8 * mass.h) / Math.max(1, u - o))
       return { zoom, x: mass.b / 2 - ((l + r) / 2) * zoom, y: mass.h / 2 - ((o + u) / 2) * zoom }
-    })
+    }
+    if (gewechselt) setKamera(hin)
+    else {
+      const ziel = hin(kamera)
+      if (ziel !== kamera) fahreZu(ziel)
+    }
     const t = setTimeout(() => setSuchZiel((z) => (z === suchZiel ? null : z)), 1800)
     return () => clearTimeout(t)
   }, [suchZiel, seite.id]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -1345,7 +1359,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
 
   const zoomen = (faktor: number) => setKamera((k) => zoomeUm(k, (mass.b || window.innerWidth) / 2, (mass.h || window.innerHeight) / 2, faktor))
-  const ansichtZurueck = () => (blatt ? passeEin() : setKamera({ x: 0, y: 0, zoom: 1 }))
+  const ansichtZurueck = () => (blatt ? mass.b > 0 && mass.h > 0 && fahreZu(eingepasst(blatt, mass.b, mass.h)) : fahreZu({ x: 0, y: 0, zoom: 1 }))
 
   if (fehlt) {
     return (
@@ -1533,9 +1547,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               beiErsetzen={beiErsetzen}
               beiHinweis={(text) => setMeldung({ text, fehler: true })}
               beiAuswahl={setAuswahl}
-              beiKamera={setKamera}
+              beiKamera={setKameraRoh}
               blatt={blatt}
               begrenze={begrenze}
+              dehne={dehne}
+              fahrtZiel={fahrtZiel}
               instrumente={instrumente}
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
               bearbeiten={bearbeiten ?? undefined}

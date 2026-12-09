@@ -57,6 +57,7 @@ import { innen, zelleFuellen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTab
 import { Tabellenwahl } from './Tabellenwahl.tsx'
 import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
 import { aufsBlattGeholt, DRUCK_MS, DRUCK_TOLERANZ } from '../kern/einfuegen.ts'
+import { fahrtSchritt, fahrtVon, geschwindigkeit, gleicheKamera, merkeProbe, RUHE, schwungSchritt, type Fahrt, type Probe } from '../kern/schwung.ts'
 import { beginneWischzug, neueTeile, RADIERER_RADIUS, RADIERER_STANDARD, wischBefehl, wischeWeiter, type Radierer, type Wischzug } from '../kern/radieren.ts'
 import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
@@ -98,6 +99,10 @@ type Props = {
   blatt?: Blatt | null
   /** Begrenzt eine Ansicht beim Verschieben und Zoomen (auf das Blatt); fehlt: keine Grenze */
   begrenze?: (k: Kamera) => Kamera
+  /** Wie `begrenze`, aber weich (Gummiband am Rand), solange der Finger schiebt; fehlt: wie `begrenze` */
+  dehne?: (k: Kamera) => Kamera
+  /** Die Ansicht sanft zu dieser Kamera fahren (n zählt jede neue Fahrt); ohne Animation springt sie hin */
+  fahrtZiel?: { kamera: Kamera; n: number } | null
   /** Lineal, Geodreieck, Winkelmesser: ein Strich, der dicht an einer Kante beginnt, wird angelegt */
   instrumente?: Instrument[]
   /**
@@ -198,10 +203,11 @@ type Aktiv =
   /** Auswahlrahmen aufziehen (Tafel-Koordinaten); dazu: was schon vorher ausgewählt war und bleibt (Umschalt) */
   /** Rechteck aufziehen – oder mit dem Lasso frei umfahren (dann sammelt `lasso` die Punkte) */
   | { art: 'rahmen'; zeiger: number; x1: number; y1: number; x2: number; y2: number; dazu: string[]; lasso: [number, number][] | null }
-  | { art: 'schwenken'; zeiger: number; x: number; y: number }
+  /** roh: Ansicht ohne Grenze (gezeigt wird sie gedehnt); proben: letzte Orte für den Schwung beim Loslassen */
+  | { art: 'schwenken'; zeiger: number; x: number; y: number; roh: Kamera; proben: Probe[] }
   /** Eine Linie oder einen Pfeil am Griff in der Mitte biegen – oder ein Ende verschieben */
   | { art: 'biegen'; zeiger: number; f: Form; neu: Form; punkt: Linienpunkt }
-  | { art: 'geste'; mitteX: number; mitteY: number; abstand: number }
+  | { art: 'geste'; mitteX: number; mitteY: number; abstand: number; roh: Kamera; proben: Probe[] }
   /** Abschnitt aufziehen (Tafel-Koordinaten) */
   | { art: 'abschnitt'; zeiger: number; x1: number; y1: number; x2: number; y2: number }
   /** Aus einem Plus-Griff weiterbauen: Zeiger bei x/y (Tafel); weit: schon gezogen (sonst Antippen) */
@@ -236,6 +242,11 @@ export const setzeHaltezeit = (ms: number) => {
 }
 
 const keineGrenze = (k: Kamera) => k
+/** Uhr für Geschwindigkeiten (ms) – derselbe Takt wie die Bildwechsel */
+const jetzt = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
+/** Darf sich die Ansicht von selbst bewegen? Nicht bei „Bewegung reduzieren“ und nicht ohne Bildwechsel-Takt (Tests). */
+const sanft = () =>
+  typeof requestAnimationFrame === 'function' && typeof window !== 'undefined' && typeof window.matchMedia === 'function' && !window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const KEINE: Instrument[] = []
 
 /**
@@ -261,7 +272,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext, bearbeiten }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, bearbeiten }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -299,8 +310,9 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   /** Eine verschobene Ansicht, die erst mit dem nächsten Bildwechsel weitergemeldet wird */
   const kameraOffen = useRef<Kamera | null>(null)
   // Aktuelle Werte für die Eingabe-Funktionen (die sich sonst bei jedem Zeichnen neu anmelden müssten)
-  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente, kontext })
-  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, instrumente, kontext }
+  const dehnen = dehne ?? begrenze
+  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext })
+  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext }
   /** Wo Maus oder schwebender Stift gerade ist (Bildschirm) – dort zeigt ein Kreis die Größe des Radierers (beim Laserpointer: ein roter Punkt) */
   const schwebe = useRef<{ x: number; y: number } | null>(null)
   /** Spuren des Laserpointers: nur hier auf der oberen Ebene, nie gespeichert, nicht im Verlauf */
@@ -653,9 +665,106 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     if (geplant.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(geplant.current)
     erledige.current()
   }
+
+  // ---------- Ansicht in Bewegung: Schwung, Zurückfedern an den Rand, Fahrt zu einem Ziel ----------
+  // Ein eigener Takt je Bildwechsel; jeder Schritt meldet die Ansicht gleich weiter (wie beim Schwenken).
+  // Jeder Tipp, das Mausrad oder eine neue Fahrt hält ihn an. Mit „Bewegung reduzieren“ springt die Ansicht.
+  const lauf = useRef<{ art: 'schwung'; roh: Kamera; vx: number; vy: number } | { art: 'feder'; fahrt: Fahrt } | null>(null)
+  const laufBild = useRef(0)
+  const laufZeit = useRef(0)
+  /** Kameras, die von hier aus gemeldet wurden – jede andere neue Kamera (z. B. Zoom-Knopf) beendet den Lauf */
+  const gesendet = useRef(new WeakSet<Kamera>())
+  const masse = useRef(groesse)
+  masse.current = groesse
+  const melde = (k: Kamera) => {
+    gesendet.current.add(k)
+    stand.current.kamera = k
+    kameraOffen.current = k
+    sofort()
+  }
+  const schritt = useRef((_t: number) => {})
+  schritt.current = (t: number) => {
+    laufBild.current = 0
+    const l = lauf.current
+    if (!l) return
+    const dt = laufZeit.current ? Math.min(64, Math.max(1, t - laufZeit.current)) : 16
+    laufZeit.current = t
+    const { b, h } = masse.current
+    const s = stand.current
+    let neu: Kamera
+    if (l.art === 'schwung') {
+      const hart = s.begrenze(l.roh)
+      const r = schwungSchritt(l.vx, l.vy, dt, Math.abs(l.roh.x - hart.x) > 0.5, Math.abs(l.roh.y - hart.y) > 0.5)
+      l.roh = verschiebe(l.roh, r.dx, r.dy)
+      l.vx = r.vx
+      l.vy = r.vy
+      neu = s.dehnen(l.roh)
+      if (Math.hypot(r.vx, r.vy) < RUHE) {
+        const ziel = s.begrenze(neu)
+        lauf.current = gleicheKamera(ziel, neu) ? null : { art: 'feder', fahrt: fahrtVon(neu, ziel, b, h) }
+      }
+    } else {
+      const r = fahrtSchritt(l.fahrt, dt, b, h)
+      l.fahrt = r.fahrt
+      neu = r.kamera
+      if (r.fertig) lauf.current = null
+    }
+    melde(neu)
+    if (lauf.current) laufBild.current = requestAnimationFrame((z) => schritt.current(z))
+  }
+  function starteLauf(l: NonNullable<typeof lauf.current>) {
+    lauf.current = l
+    laufZeit.current = 0
+    if (!laufBild.current) laufBild.current = requestAnimationFrame((z) => schritt.current(z))
+  }
+  /** Hält eine laufende Bewegung an. Lag die Ansicht dabei jenseits des Rands, kommt sie gleich auf die Grenze. */
+  function halteLaufAn() {
+    if (laufBild.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(laufBild.current)
+    laufBild.current = 0
+    if (!lauf.current) return
+    lauf.current = null
+    const k = stand.current.kamera
+    const hart = stand.current.begrenze(k)
+    if (!gleicheKamera(k, hart)) melde(hart)
+  }
+  /** Finger los nach dem Schwenken: mit Schwung auslaufen, sonst (wenn gedehnt) an den Rand zurückfedern */
+  function loslassen(roh: Kamera, proben: Probe[]) {
+    const s = stand.current
+    const gezeigt = s.dehnen(roh)
+    const hart = s.begrenze(gezeigt)
+    if (!sanft()) {
+      if (!gleicheKamera(gezeigt, hart)) melde(hart)
+      return
+    }
+    const [vx, vy] = geschwindigkeit(proben, jetzt())
+    if (vx || vy) starteLauf({ art: 'schwung', roh, vx, vy })
+    else if (!gleicheKamera(gezeigt, hart)) starteLauf({ art: 'feder', fahrt: fahrtVon(gezeigt, hart, masse.current.b, masse.current.h) })
+  }
+  // Eine Kamera, die nicht von hier kam (Zoom-Knopf, andere Größe der Fläche …), gilt: kein Lauf überschreibt sie
+  useEffect(() => {
+    if (lauf.current && !gesendet.current.has(kamera)) {
+      if (laufBild.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(laufBild.current)
+      laufBild.current = 0
+      lauf.current = null
+    }
+  }, [kamera])
+  // Fahrt zu einem Ziel (Suchtreffer, „Ganzes Blatt“) – nur neue Ziele, nicht das beim Öffnen der Seite schon gesetzte
+  const fahrtGesehen = useRef(fahrtZiel?.n)
+  useEffect(() => {
+    if (!fahrtZiel || fahrtZiel.n === fahrtGesehen.current) return
+    fahrtGesehen.current = fahrtZiel.n
+    halteLaufAn()
+    const von = stand.current.kamera
+    const ziel = fahrtZiel.kamera
+    if (gleicheKamera(von, ziel)) return
+    if (!sanft()) melde(ziel)
+    else starteLauf({ art: 'feder', fahrt: fahrtVon(von, ziel, masse.current.b, masse.current.h) })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fahrtZiel?.n])
   useEffect(
     () => () => {
       if (geplant.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(geplant.current)
+      if (laufBild.current && typeof cancelAnimationFrame === 'function') cancelAnimationFrame(laufBild.current)
       if (haltUhr.current) clearTimeout(haltUhr.current)
       if (nachgeplant.current) clearTimeout(nachgeplant.current)
       if (druck.current) clearTimeout(druck.current.uhr)
@@ -834,14 +943,17 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   function gesteBeginnen() {
     // Eine angefangene Spur des Laserpointers verblasst wie nach dem Abheben
     if (aktiv.current?.art === 'zeigen') aktiv.current.spur.ende = Date.now()
+    const vorher = aktiv.current?.art === 'geste' ? aktiv.current : null
     const f = finger()
     if (!f.length) {
       aktiv.current = null
+      if (vorher) loslassen(vorher.roh, vorher.proben) // letzter Finger ab: Schwung oder zurück an den Rand
       return
     }
     const a = f[0]
     const b = f[1] ?? a
-    aktiv.current = { art: 'geste', mitteX: (a.x + b.x) / 2, mitteY: (a.y + b.y) / 2, abstand: Math.hypot(a.x - b.x, a.y - b.y) }
+    // Ein Finger mehr oder weniger: die Ansicht (roh) bleibt, die Geschwindigkeit wird neu gemessen
+    aktiv.current = { art: 'geste', mitteX: (a.x + b.x) / 2, mitteY: (a.y + b.y) / 2, abstand: Math.hypot(a.x - b.x, a.y - b.y), roh: vorher?.roh ?? stand.current.kamera, proben: [] }
   }
 
   function radiere(a: Extract<Aktiv, { art: 'radieren' }>) {
@@ -1025,6 +1137,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
 
   function runter(e: ReactPointerEvent<HTMLDivElement>) {
     letzterTyp.current = e.pointerType
+    halteLaufAn() // ein Tipp fängt die auslaufende Ansicht auf
     lassDruckLos()
     if ((e.target as HTMLElement).tagName === 'TEXTAREA') return // im Eingabefeld: normales Tippen und Markieren
     if (e.pointerType === 'mouse' && e.button !== 0) return
@@ -1068,6 +1181,9 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         haltUhr.current = null
         if (laufend.art !== 'geste') setVersteckt(new Set())
         aktiv.current = null
+        // war die Ansicht dabei über den Rand gedehnt, gilt die Grenze
+        const hart = stand.current.begrenze(stand.current.kamera)
+        if (!gleicheKamera(stand.current.kamera, hart)) melde(hart)
         zeichneOben()
       }
     }
@@ -1087,7 +1203,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const w = s.werkzeug
 
     if (w === 'hand' || leer.current) {
-      aktiv.current = { art: 'schwenken', zeiger: e.pointerId, x, y }
+      aktiv.current = { art: 'schwenken', zeiger: e.pointerId, x, y, roh: s.kamera, proben: [{ t: jetzt(), x, y }] }
       return
     }
     // Neben dem Blatt beginnt nichts Neues (Stift, Textmarker, Formen, Text)
@@ -1231,10 +1347,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       const mitteX = (p.x + q.x) / 2
       const mitteY = (p.y + q.y) / 2
       const abstand = Math.hypot(p.x - q.x, p.y - q.y)
-      let neu = verschiebe(k, mitteX - a.mitteX, mitteY - a.mitteY)
-      if (f.length >= 2 && a.abstand > 0 && abstand > 0) neu = zoomeUm(neu, mitteX, mitteY, abstand / a.abstand)
-      neu = stand.current.begrenze(neu)
-      aktiv.current = { art: 'geste', mitteX, mitteY, abstand }
+      let roh = verschiebe(a.roh, mitteX - a.mitteX, mitteY - a.mitteY)
+      if (f.length >= 2 && a.abstand > 0 && abstand > 0) roh = zoomeUm(roh, mitteX, mitteY, abstand / a.abstand)
+      const neu = stand.current.dehnen(roh) // am Rand gibt die Ansicht nur gedämpft nach
+      aktiv.current = { art: 'geste', mitteX, mitteY, abstand, roh, proben: merkeProbe(a.proben, { t: jetzt(), x: mitteX, y: mitteY }) }
       stand.current.kamera = neu
       kameraOffen.current = neu
       plane()
@@ -1244,7 +1360,9 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const [tx, ty] = zuTafel(k, x, y)
 
     if (a.art === 'schwenken') {
-      const neu = stand.current.begrenze(verschiebe(k, x - a.x, y - a.y))
+      a.roh = verschiebe(a.roh, x - a.x, y - a.y)
+      a.proben = merkeProbe(a.proben, { t: jetzt(), x, y })
+      const neu = stand.current.dehnen(a.roh)
       a.x = x
       a.y = y
       stand.current.kamera = neu
@@ -1350,6 +1468,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     aktiv.current = null
     if (haltUhr.current) clearTimeout(haltUhr.current)
     haltUhr.current = null
+    if (a.art === 'schwenken') {
+      loslassen(a.roh, abgebrochen ? [] : a.proben)
+      return
+    }
     const k = stand.current.kamera
     // Fertiges sofort unten einzeichnen, damit es beim Leeren der oberen Ebene nicht kurz verschwindet
     const fest = (el: Element) => {
@@ -1508,6 +1630,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const rad = (e: WheelEvent) => {
       if ((e.target as HTMLElement).tagName === 'TEXTAREA') return
       e.preventDefault()
+      halteLaufAn()
       const r = el.getBoundingClientRect()
       const k = stand.current.kamera
       const neu = stand.current.begrenze(e.ctrlKey || e.metaKey ? zoomeUm(k, e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.01)) : verschiebe(k, -e.deltaX, -e.deltaY))
