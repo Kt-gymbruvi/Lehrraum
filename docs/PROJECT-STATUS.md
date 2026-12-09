@@ -8,7 +8,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Knopf „T“ an der Auswahl – noch nicht veröffentlicht (am Gerät ungeprüft)
+## Knopf „T“ an der Auswahl – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
 - Ist genau ein Element mit Text ausgewählt (Abschnitt, Zettel, Form mit Text, Verbinder, Textfeld), steht vorn in der Leiste an der Auswahl ein **„T“**: „Titel bearbeiten“, „Beschriftung bearbeiten“ bzw. „Text bearbeiten“. Er öffnet dasselbe Eingabefeld wie ein Doppeltipp – Wunsch der Lehrkraft, weil Doppeltippen mit Finger und Stift am Board unzuverlässig ist. Nicht bei Gesperrtem, nicht bei mehreren Elementen.
 - Tests: ein neuer Test in `verbinder.test.tsx` (Abschnitt, Zettel, Verbinder; kein Knopf bei zwei Elementen). 554 Tests grün, Build grün. Im Browser (Chromium) Abschnitt antippen → „T“ → Titel schreiben durchgespielt, keine Fehler. **Am iPad/SMART Board ungeprüft.**
 
