@@ -1,6 +1,6 @@
 # Projektstand – Lehrraum
 
-Stand: 09.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 und W2, Datenmodell Version 14 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
+Stand: 09.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W3 und den Nachbesserungen, Datenmodell Version 15 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
 Tests: 41 Testdateien, 531 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
@@ -8,7 +8,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Whiteboard-Bausteine, Etappe W3: Zellfarben, Wärmebild, Suchen, Sperren, Ausrichten (Datenmodell Version 15) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+## Whiteboard-Bausteine, Etappe W3: Zellfarben, Wärmebild, Suchen, Sperren, Ausrichten (Datenmodell Version 15) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
 - **Zellfarben:** Füllwerkzeug in eine Tabellenzelle tippen färbt sie im hellen Ton der Farbe; dieselbe Farbe noch einmal nimmt sie weg. Zeilen/Spalten hinzufügen und entfernen nehmen die Farben mit (`kern/tabelle.ts`).
 - **Wärmebild** an der Auswahl einer Tabelle (Knopf schaltet: je Spalte → je Zeile → aus): Zahlen werden nach Größe hellgelb bis rot hinterlegt (`zahlIn`, `zellHintergruende`). Eigene Zellfarbe geht vor, Kopfzeile bleibt.
 - **Suchen:** Lupe in der Kopfzeile oder Strg + F. Findet getippten Text in Text, Formen, Zetteln, Beschriftungen, Tabellen und Abschnittstiteln auf allen Seiten (`kern/suche.ts`), zählt die Funde; Pfeile oder Enter/Umschalt + Enter springen: Seite wechseln, Ansicht hinführen, Fund mit einem Ring kurz hervorheben (`tafel/Suche.tsx`).
@@ -18,7 +18,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 - Tests: neuer `whiteboard-w3.test.tsx` (12 Tests: Modell, Zellfarben, Zahlen, Wärmebild, Suche, Sperren, Ausrichten, Raster, Bedienung). 41 Dateien, 531 Tests grün; Build grün. Im Browser (Chromium, 1440 × 900 und 1024 × 768) Ausrichten/Verteilen, Wärmebild mit Zellfarbe, Sperren mit Schloss, Suche über zwei Seiten und Entsperren im Menü durchgespielt, keine Fehler. **Am iPad/SMART Board ungeprüft** (Schloss beim Tippen, langes Drücken zum Entsperren, Suchfeld mit Bildschirmtastatur).
 - Nächster Schritt: Etappe W4 (Zettel einschicken über Mitmachen).
 
-## Nachbesserungen nach dem ersten Test am iPad (Datenmodell Version 15) – 09.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+## Nachbesserungen nach dem ersten Test am iPad (Datenmodell Version 15) – veröffentlicht am 09.12.2026 mit W3 (am Gerät ungeprüft)
 - **Befehlsleiste verdeckte den unteren Plus-Griff:** Bei einem Block mit Plus-Griffen rückt sie jetzt unter den unteren (bzw. über den oberen) Plus-Griff.
 - **Beschriftung neben dem Verbinder** statt mittendurch: über einer waagrechten, rechts neben einer senkrechten Linie, schräg dazwischen (`beschriftungsMitte` in `kern/geometrie.ts`).
 - **Schrift kleiner / größer** an der Auswahl (Stufen 12 … 128, `kern/schrift.ts`) für Text, Tabelle, Zettel, Text in Formen (die Form wächst mit), Beschriftung von Verbindern und Titel von Abschnitten (die Titelleiste wächst mit). Jedes Element geht eine Stufe von seiner eigenen Größe aus.
