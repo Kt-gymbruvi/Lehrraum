@@ -1,7 +1,7 @@
 // Zeichnet Elemente der Tafel auf ein Canvas – für die Zeichenfläche und für den PDF-Export.
 import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
 import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
-import { gitter, zellRand } from '../kern/tabelle.ts'
+import { gitter, zellHintergruende, zellRand } from '../kern/tabelle.ts'
 import { DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
 import { bildquelle } from './bildquellen.ts'
 import { abschnitte, type Spur } from '../kern/laser.ts'
@@ -71,6 +71,14 @@ function zeichneTabelle(ctx: Ctx, t: Tabelle) {
       ctx.fillStyle = t.farbe
       ctx.fillRect(0, 0, b, ys[1])
       ctx.globalAlpha = 1
+    }
+    if (t.zellFarben || t.waerme) {
+      // Zellfarben und Wärmebild unter das Gitter (eine Zellfarbe deckt auch die Kopfzeile)
+      zellHintergruende(t).forEach((zeile, r) => zeile.forEach((f, s) => {
+        if (!f) return
+        ctx.fillStyle = f
+        ctx.fillRect(xs[s], ys[r], xs[s + 1] - xs[s], ys[r + 1] - ys[r])
+      }))
     }
     ctx.strokeStyle = t.farbe
     ctx.lineWidth = Math.max(1, t.groesse / 14)

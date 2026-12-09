@@ -37,6 +37,7 @@
 //   bricht die Zeile um. Jede geänderte Zelle ist ein Schritt im Verlauf. Ist die Tabelle ausgewählt, lassen sich
 //   die Trennlinien zwischen den Spalten ziehen.
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
+import { Symbol } from '../ui/Symbol.tsx'
 import { auswahlRahmen, drehBasis, drehwinkel, GRIFF_GROESSE, GRIFF_TREFFER, GRIFF_ZEIGER, griffBei, griffe, imLasso, mitGruppen, nurEcken, skalierung, type AuswahlArt, type Griffname, type Skalierung } from '../kern/auswahl.ts'
 import { biegeGriff, breite, beruehrtRechteck, gebogen, GERADE_FANG, drehePunkt, drehungVon, gedreht, gesamtRahmen, oberstesBei, rasteRichtung, rechteckAus, richtungsWinkel, skaliert, trifft, verschiebe, verschoben, ZEILENHOEHE, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import type { Befehl } from '../kern/befehle.ts'
@@ -52,7 +53,7 @@ import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, t
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
-import { innen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
+import { innen, zelleFuellen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
 import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
 import { aufsBlattGeholt, DRUCK_MS, DRUCK_TOLERANZ } from '../kern/einfuegen.ts'
@@ -60,6 +61,7 @@ import { beginneWischzug, neueTeile, RADIERER_RADIUS, RADIERER_STANDARD, wischBe
 import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
 import { aufBlatt, type Blatt } from '../kern/blatt.ts'
+import { frei } from '../kern/sperren.ts'
 import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
 
 export type { Werkzeug }
@@ -270,6 +272,20 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const [wahl, setWahl] = useState<{ tx: number; ty: number; x: number; y: number } | null>(null)
   /** Menü nach langem Drücken oder Rechtsklick: Stelle auf der Tafel und auf dem Bildschirm */
   const [menue, setMenue] = useState<{ tx: number; ty: number; x: number; y: number } | null>(null)
+  /** Kurz eingeblendetes Schloss beim Antippen eines gesperrten Elements (Bildschirm-Pixel) */
+  const [schloss, setSchloss] = useState<{ x: number; y: number; n: number } | null>(null)
+  const schlossUhr = useRef<ReturnType<typeof setTimeout> | null>(null)
+  function zeigeSchloss(x: number, y: number) {
+    if (schlossUhr.current) clearTimeout(schlossUhr.current)
+    setSchloss((alt) => ({ x, y, n: (alt?.n ?? 0) + 1 }))
+    schlossUhr.current = setTimeout(() => setSchloss(null), 1400)
+    if (!schlossErklaert.current) beiHinweis?.('Gesperrt. Zum Entsperren lange drücken oder rechts klicken.') // einmal genügt
+    schlossErklaert.current = true
+  }
+  const schlossErklaert = useRef(false)
+  /** Aufgesetzt auf einem gesperrten Element (Tafel-Koordinaten): bleibt es ein Tipp, erscheint das Schloss */
+  const sperrTipp = useRef<[number, number] | null>(null)
+  useEffect(() => () => { if (schlossUhr.current) clearTimeout(schlossUhr.current) }, [])
   /** Ein Finger liegt still auf: nach `DRUCK_MS` öffnet sich das Menü (zeiger: welcher Finger, x/y: wo er aufsetzte) */
   const druck = useRef<{ uhr: ReturnType<typeof setTimeout>; zeiger: number; x: number; y: number } | null>(null)
   /** Art des zuletzt aufgesetzten Zeigers – ein Rechtsklick-Menü gibt es nur nach der Maus */
@@ -726,7 +742,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   }
   /** Die oberste Form mit Text oder der oberste Zettel an der Stelle – zum Beschreiben */
   function blockBei(tx: number, ty: number, fang: number): Form | Zettel | null {
-    const el = stand.current.elemente
+    const el = frei(stand.current.elemente)
     for (let i = el.length - 1; i >= 0; i--) {
       const e = el[i]
       if (e.art === 'zettel' && trifft(e, tx, ty, fang)) return e
@@ -752,7 +768,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   }
   /** Die Zelle an der Stelle (Tafel) beschreiben; liefert false, wenn dort keine Tabelle ist */
   function zelleAntippen(tx: number, ty: number, fang: number): boolean {
-    const t = oberstesBei(stand.current.elemente.filter((el) => el.art === 'tabelle'), tx, ty, fang)
+    const t = oberstesBei(frei(stand.current.elemente).filter((el) => el.art === 'tabelle'), tx, ty, fang)
     const z = t?.art === 'tabelle' ? zelleBei(t, tx, ty) : null
     if (t?.art !== 'tabelle' || !z) return false
     bearbeiteZelle(t, z[0], z[1])
@@ -827,7 +843,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return
     }
     let neu = false
-    for (const e of stand.current.elemente) {
+    for (const e of frei(stand.current.elemente)) {
       if (!a.ids.has(e.id) && trifft(e, x, y, r)) {
         a.ids.add(e.id)
         neu = true
@@ -841,7 +857,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     const abschnitte = gewaehlt.filter((e): e is Abschnitt => e.art === 'abschnitt')
     if (!abschnitte.length) return gewaehlt
     const schon = new Set(gewaehlt.map((e) => e.id))
-    return [...gewaehlt, ...abschnittInhalt(stand.current.elemente, abschnitte).filter((e) => !schon.has(e.id))]
+    return [...gewaehlt, ...abschnittInhalt(frei(stand.current.elemente), abschnitte).filter((e) => !schon.has(e.id))]
   }
   /** Versteckt die bewegten Elemente und die Verbinder, die an ihnen hängen (sie werden oben mitgezeichnet) */
   const versteckeMit = (bewegt: Element[]) => setVersteckt(new Set([...bewegt.map((el) => el.id), ...verbinderAn(stand.current.elemente, bewegt.map((el) => el.id))]))
@@ -898,7 +914,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       aktiv.current = { art: 'spalte', zeiger: e.pointerId, t: eine, spalte: trenner, startX: innen(eine, tx, ty)[0], breite: eine.spalten[trenner], neu: eine }
       return
     }
-    const treffer = oberstesBei(s.elemente, tx, ty, fang)
+    // Gesperrtes gilt wie freie Fläche (ein Zug zieht einen Auswahlrahmen auf); ein bloßer Tipp zeigt das Schloss
+    const roh = oberstesBei(s.elemente, tx, ty, fang)
+    const treffer = roh?.gesperrt ? null : roh
+    sperrTipp.current = roh?.gesperrt ? [tx, ty] : null
     if (e.shiftKey) {
       // Umschalt: das angetippte Element hinzunehmen oder herausnehmen; auf freier Fläche einen Rahmen dazu aufziehen
       if (treffer) {
@@ -1063,7 +1082,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return
     }
     if (w === 'radierer') {
-      const a: Aktiv = { art: 'radieren', zeiger: e.pointerId, ids: new Set(), x, y, vx: x, vy: y, wisch: s.radierer.art === 'schwamm' ? beginneWischzug(s.elemente) : null }
+      const a: Aktiv = { art: 'radieren', zeiger: e.pointerId, ids: new Set(), x, y, vx: x, vy: y, wisch: s.radierer.art === 'schwamm' ? beginneWischzug(frei(s.elemente)) : null }
       aktiv.current = a
       radiere(a)
     } else if (w === 'auswahl') {
@@ -1077,6 +1096,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return
     } else if (w === 'fuellen') {
       zeiger.current.delete(e.pointerId)
+      // Eine Tabellenzelle bekommt den hellen Ton der Farbe (noch einmal: wieder weg)
+      const tab = [...s.elemente].reverse().find((el): el is Tabelle => el.art === 'tabelle' && !el.gesperrt && zelleBei(el, tx, ty) !== null)
+      if (tab) {
+        const [zr, zs] = zelleBei(tab, tx, ty)!
+        beiErsetzen([tab], [zelleFuellen(tab, zr, zs, hellerTon(s.farbe))])
+        return
+      }
       const einzeln = formAllein(s.elemente, tx, ty, s.farbe) // eine einzelne Form wird selbst ausgefüllt
       if (einzeln) {
         beiErsetzen([einzeln.vorher], [einzeln.nachher])
@@ -1100,7 +1126,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     } else if (w === 'text') {
       zeiger.current.delete(e.pointerId)
       if (zelleAntippen(tx, ty, fang)) return
-      const treffer = oberstesBei(s.elemente.filter((el) => el.art === 'text'), tx, ty, fang)
+      const treffer = oberstesBei(frei(s.elemente).filter((el) => el.art === 'text'), tx, ty, fang)
       const block = treffer ? null : blockBei(tx, ty, fang)
       if (treffer?.art === 'text') bearbeite(treffer)
       else if (block) bearbeiteBlock(block)
@@ -1108,7 +1134,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return
     } else if (w === 'zettel') {
       zeiger.current.delete(e.pointerId)
-      const da = oberstesBei(s.elemente.filter((el) => el.art === 'zettel'), tx, ty, fang)
+      const da = oberstesBei(frei(s.elemente).filter((el) => el.art === 'zettel'), tx, ty, fang)
       if (da?.art === 'zettel') bearbeiteZettel(da)
       else bearbeiteZettel(aufsBlatt(neuerZettel(tx, ty, s.farbe), s.blatt), true) // nahe am Rand: ganz aufs Blatt
       return
@@ -1334,7 +1360,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         beiBefehl({ art: 'ersetzen', vorher: [a.strich], nachher: [a.begradigt] })
       } else {
         // Kritzeln: oft hin und her durchgestrichen → das Darunterliegende verschwindet, der Kritzel-Strich auch
-        const weg = a.kante ? [] : kritzelZiele(a.strich, stand.current.elemente, k.zoom)
+        const weg = a.kante ? [] : kritzelZiele(a.strich, frei(stand.current.elemente), k.zoom)
         if (weg.length) {
           beiRadieren(weg)
           plane()
@@ -1423,17 +1449,21 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       setVersteckt(new Set())
     }
     if (a.art === 'rahmen' && !abgebrochen) {
+      const tipp = sperrTipp.current
+      sperrTipp.current = null
+      if (tipp && Math.hypot(a.x2 - tipp[0], a.y2 - tipp[1]) * k.zoom < TIPP_WEG && (!a.lasso || a.lasso.every(([x, y]) => Math.hypot(x - tipp[0], y - tipp[1]) * k.zoom < TIPP_WEG)))
+        zeigeSchloss(tipp[0] * k.zoom + k.x, tipp[1] * k.zoom + k.y)
       const r = rechteckAus(a.x1, a.y1, a.x2, a.y2)
       let beruehrt: string[]
       if (a.lasso) {
         const lasso = a.lasso
         const weit = lasso.some(([x, y]) => Math.hypot(x - a.x1, y - a.y1) * k.zoom >= TIPP_WEG)
-        beruehrt = weit ? stand.current.elemente.filter((el) => imLasso(el, lasso)).map((el) => el.id) : []
+        beruehrt = weit ? frei(stand.current.elemente).filter((el) => imLasso(el, lasso)).map((el) => el.id) : []
       } else {
         const weit = Math.hypot(a.x2 - a.x1, a.y2 - a.y1) * k.zoom >= TIPP_WEG
-        beruehrt = weit ? stand.current.elemente.filter((el) => beruehrtRechteck(el, r)).map((el) => el.id) : []
+        beruehrt = weit ? frei(stand.current.elemente).filter((el) => beruehrtRechteck(el, r)).map((el) => el.id) : []
       }
-      const neu = mitGruppen(stand.current.elemente, beruehrt).filter((id) => !a.dazu.includes(id))
+      const neu = mitGruppen(frei(stand.current.elemente), beruehrt).filter((id) => !a.dazu.includes(id))
       if (neu.length) beiAuswahl([...a.dazu, ...neu])
     }
     sofort()
@@ -1576,6 +1606,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             }
           }}
         />
+      )}
+      {schloss && (
+        <div key={schloss.n} className="schloss-hinweis" style={{ left: schloss.x, top: schloss.y }} aria-hidden="true">
+          <Symbol name="schloss" />
+        </div>
       )}
       {menue && menuepunkte.length > 0 && <Kontextmenue links={menue.x} oben={menue.y} punkte={menuepunkte} beiSchliessen={() => setMenue(null)} />}
       {wahl && <Tabellenwahl links={wahl.x} oben={wahl.y} beiFertig={legeTabelleAn} beiAbbrechen={() => setWahl(null)} />}

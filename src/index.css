@@ -2296,3 +2296,77 @@ input {
   width: 1.5rem;
   height: 1.5rem;
 }
+
+/* Kurz eingeblendetes Schloss über einem gesperrten Element */
+.schloss-hinweis {
+  position: absolute;
+  z-index: 6;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--glas, rgba(255, 255, 255, 0.9));
+  color: var(--text, #1d2433);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  pointer-events: none;
+  animation: schloss-blenden 1.4s ease forwards;
+}
+.schloss-hinweis svg { width: 24px; height: 24px; }
+@keyframes schloss-blenden {
+  0% { opacity: 0; transform: scale(0.8); }
+  15% { opacity: 1; transform: scale(1); }
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schloss-hinweis { animation: none; }
+}
+
+/* Suchen (Lupe in der Kopfzeile) */
+.suchfeld {
+  z-index: 40; /* über der Kapsel, die direkt unter der Kopfzeile schwebt */
+  flex-direction: row;
+  align-items: center;
+  width: min(330px, calc(100vw - 16px));
+  transform-origin: left top;
+}
+.such-eingabe {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+  border-radius: 12px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.such-anzahl {
+  min-width: 3.5rem;
+  font-size: 0.8rem;
+  color: var(--text-2);
+  text-align: center;
+  white-space: nowrap;
+}
+/* Fund kurz hervorheben */
+.such-ring {
+  position: absolute;
+  z-index: 5;
+  border: 3px solid var(--fokus);
+  border-radius: 10px;
+  pointer-events: none;
+  animation: such-puls 1.8s ease forwards;
+}
+@keyframes such-puls {
+  0% { opacity: 0; transform: scale(1.15); }
+  20% { opacity: 1; transform: scale(1); }
+  70% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .such-ring { animation: none; }
+}

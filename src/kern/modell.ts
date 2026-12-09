@@ -28,6 +28,8 @@ type Gemeinsam = {
   id: string
   /** Kennung der Gruppe, zu der das Element gehört (fehlt: keine Gruppe) */
   gruppe?: string
+  /** gesperrt: lässt sich nicht auswählen, verschieben oder radieren (Vorlagen, Arbeitsblätter) */
+  gesperrt?: true
 }
 
 export type Strich = Gemeinsam & {
@@ -204,6 +206,10 @@ export type Tabelle = Gemeinsam & {
   farbe: string
   /** erste Zeile als Kopfzeile hervorheben (fett, hinterlegt) */
   kopf?: boolean
+  /** Hintergrund je Zelle: zellFarben[zeile][spalte] als heller Ton oder null (fehlt: keine) */
+  zellFarben?: (string | null)[][]
+  /** Wärmebild: Zahlen je Spalte bzw. je Zeile nach Größe einfärben */
+  waerme?: 'spalten' | 'zeilen'
   /** Drehung in Grad im Uhrzeigersinn um die linke obere Ecke (fehlt: 0) */
   drehung?: number
 }
@@ -399,9 +405,10 @@ export function normiereWinkel(w: number): number {
 }
 
 /** Gruppe und Drehung nur übernehmen, wenn sie gültig sind und etwas bedeuten (keine Drehung 0 speichern) */
-function zusatz(x: Record<string, unknown>, drehbar: boolean): { gruppe?: string; drehung?: number } {
-  const z: { gruppe?: string; drehung?: number } = {}
+function zusatz(x: Record<string, unknown>, drehbar: boolean): { gruppe?: string; drehung?: number; gesperrt?: true } {
+  const z: { gruppe?: string; drehung?: number; gesperrt?: true } = {}
   if (typeof x.gruppe === 'string' && x.gruppe.length > 0 && x.gruppe.length <= 64) z.gruppe = x.gruppe
+  if (x.gesperrt === true) z.gesperrt = true
   if (drehbar && istZahl(x.drehung)) {
     const w = normiereWinkel(x.drehung)
     if (Math.abs(w) > 1e-9) z.drehung = w
@@ -423,7 +430,17 @@ function pruefeElement(x: unknown): Element | null {
     if (!spalten.length || !spalten.every((b) => istZahl(b) && b >= 4 && b <= 10_000)) return null
     const zellen = x.zellen.slice(0, TABELLE_MAX_ZEILEN).map((z) => spalten.map((_, i) => (Array.isArray(z) && typeof z[i] === 'string' ? (z[i] as string).slice(0, MAX_ZELLTEXT) : '')))
     if (!zellen.length) return null
-    return { art: 'tabelle', id: x.id, x: x.x, y: x.y, spalten: spalten as number[], zellen, groesse: x.groesse, farbe: x.farbe, ...(x.kopf === true ? { kopf: true } : {}), ...zusatz(x, true) }
+    const t: Tabelle = { art: 'tabelle', id: x.id, x: x.x, y: x.y, spalten: spalten as number[], zellen, groesse: x.groesse, farbe: x.farbe, ...(x.kopf === true ? { kopf: true } : {}), ...zusatz(x, true) }
+    if (Array.isArray(x.zellFarben)) {
+      const zf = zellen.map((z, r) => z.map((_, i) => {
+        const zeile = (x.zellFarben as unknown[])[r]
+        const f = Array.isArray(zeile) ? zeile[i] : null
+        return istFarbe(f) ? f : null
+      }))
+      if (zf.some((z) => z.some((f) => f !== null))) t.zellFarben = zf
+    }
+    if (x.waerme === 'spalten' || x.waerme === 'zeilen') t.waerme = x.waerme
+    return t
   }
   if (x.art === 'strich') {
     if (x.werkzeug !== 'stift' && x.werkzeug !== 'marker') return null

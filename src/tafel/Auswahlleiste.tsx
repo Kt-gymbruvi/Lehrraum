@@ -1,12 +1,13 @@
 // Kleine Leiste direkt an der Auswahl mit den Befehlen für das Ausgewählte (Spezifikation A8).
 // Sie steht unter der Auswahl, sonst darüber (über dem Drehgriff) – nie auf der Auswahl und immer im sichtbaren Bereich.
-import { useLayoutEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { DREH_ABSTAND, GRIFF_TREFFER } from '../kern/auswahl.ts'
 import type { Rechteck } from '../kern/geometrie.ts'
 import { PLUS_ABSTAND, PLUS_ABSTAND_OBEN } from '../kern/verbinder.ts'
 import { Symbol, type SymbolName } from '../ui/Symbol.tsx'
 
-export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tun: () => void }
+/** unter: ein Knopf mit eigener Reihe (z. B. Ausrichten) – Antippen zeigt sie an Stelle der Leiste */
+export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tun: () => void; unter?: Befehlsknopf[] }
 
 /** Abstand zu den Griffen und zum Rand der Tafelfläche (Pixel) */
 const ABSTAND = 12
@@ -15,6 +16,11 @@ const RAND = 8
 /** rahmen: der gezeichnete Auswahlrahmen in Pixeln der Tafelfläche; plus: der Block hat Plus-Griffe – die Leiste rückt hinter sie */
 export function Auswahlleiste({ rahmen, knoepfe, plus = false }: { rahmen: Rechteck; knoepfe: Befehlsknopf[]; plus?: boolean }) {
   const leiste = useRef<HTMLDivElement>(null)
+  const [offen, setOffen] = useState<string | null>(null)
+  const unter = offen ? knoepfe.find((k) => k.name === offen)?.unter : undefined
+  // Eine andere Auswahl (anderer Rahmen, andere Knöpfe) schließt die Unterreihe
+  const schluessel = knoepfe.map((k) => k.name).join('|')
+  useEffect(() => setOffen(null), [schluessel])
 
   useLayoutEffect(() => {
     const el = leiste.current
@@ -37,11 +43,24 @@ export function Auswahlleiste({ rahmen, knoepfe, plus = false }: { rahmen: Recht
 
   return (
     <div ref={leiste} className="auswahlleiste" role="toolbar" aria-label="Befehle für die Auswahl">
-      {knoepfe.map((k) => (
-        <button key={k.name} type="button" className="leisten-knopf" aria-label={k.name} title={k.titel} onClick={k.tun}>
-          <Symbol name={k.symbol} />
-        </button>
-      ))}
+      {unter ? (
+        <>
+          <button type="button" className="leisten-knopf" aria-label="Zurück" title="Zurück zu allen Befehlen" onClick={() => setOffen(null)}>
+            <Symbol name="links" />
+          </button>
+          {unter.map((k) => (
+            <button key={k.name} type="button" className="leisten-knopf" aria-label={k.name} title={k.titel} onClick={k.tun}>
+              <Symbol name={k.symbol} />
+            </button>
+          ))}
+        </>
+      ) : (
+        knoepfe.map((k) => (
+          <button key={k.name} type="button" className="leisten-knopf" aria-label={k.name} title={k.titel} aria-haspopup={k.unter ? 'true' : undefined} onClick={k.unter ? () => setOffen(k.name) : k.tun}>
+            <Symbol name={k.symbol} />
+          </button>
+        ))
+      )}
     </div>
   )
 }

@@ -49,6 +49,7 @@ Entscheidungen der Lehrkraft (09.12.2026):
 - **Suchen** (Lupe in der Kopfzeile, Strg + F): findet getippten Text in Text, Blöcken, Zetteln, Verbinder-Beschriftungen, Tabellen und Abschnittstiteln auf allen Seiten; Pfeile springen von Fund zu Fund (Seite wechseln, Ansicht hinführen, Fund kurz hervorheben).
 - **Sperren** an der Auswahl: gesperrte Elemente lassen sich nicht auswählen, verschieben oder radieren (Schloss-Symbol beim Antippen; Entsperren über langes Drücken / Rechtsklick). Für Vorlagen und Arbeitsblätter, auf denen geschrieben wird. Feld `gesperrt?` – passt noch in Version 15.
 - **Ausrichten und Aufräumen** an der Auswahl (ab zwei Elementen): links/mittig/rechts, oben/mittig/unten, gleich verteilen, „Als Raster ordnen“ (Zettel in Reihen mit gleichem Abstand).
+- Umgesetzt (09.12.2026): Zellfarbe über das Füllwerkzeug; Wärmebild per Knopf (Spalten → Zeilen → aus); Gesperrtes verhält sich wie freie Fläche (Zug = Auswahlrahmen, Tipp = Schloss) und bleibt bei „Seite leeren“; Ausrichten als Unterreihe der Befehlsleiste; Suchen hebt mit einem Ring hervor statt auszuwählen; Suchen und Entsperren nicht im Schülermodus und nicht auf der Bühne.
 
 ## Etappe W4 – Zettel einschicken (baut auf Mitmachen auf)
 - Im Freigabefenster „Mitmachen“ eine zweite Art: **„Zettel sammeln“** (statt „Seite bearbeiten“), mit Frage (z. B. „Was braucht eine Pflanze zum Wachsen?“) und Höchstzahl je Schüler (Start 3).

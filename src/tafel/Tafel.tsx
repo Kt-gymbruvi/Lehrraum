@@ -13,7 +13,7 @@ import { zeigtPlus } from '../kern/verbinder.ts'
 import { schriftStufe, schriftVon } from '../kern/schrift.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
-import { einpassen, gesamtRahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
+import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, type Blatt } from '../kern/blatt.ts'
 import { geaendert, vorlageAus, type Klasse } from '../kern/klassen.ts'
 import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder } from '../kern/modell.ts'
@@ -24,7 +24,7 @@ import { drehBefehl, gehe, hintergrundWegBefehl, inReihenfolge, kopiere, pdfSeit
 import { Freigabefenster } from '../schueler/Freigabefenster.tsx'
 import { Seitenuebersicht } from './Seitenuebersicht.tsx'
 import { STANDARD_EINSTELLUNGEN, type Formwahl } from '../kern/einstellungen.ts'
-import { mitSchrift, spalteDazu, spalteWeg, zeileDazu, zeileWeg } from '../kern/tabelle.ts'
+import { mitSchrift, naechstesWaermebild, spalteDazu, spalteWeg, zeileDazu, zeileWeg } from '../kern/tabelle.ts'
 import { bitteUmDauerhaftenSpeicher, ladeAblage, ladeKlasse, ladeTafel, speichereKlasse, ladeAlleTafeln, ladeEinstellungen, ladeFarbplaetze, ladeFreieTafel, merkeAblage, merkeEinstellungen, merkeFarbplaetze, merkeFreieTafel, oeffneKlassenTafel, speichereTafel } from '../speicher/datenbank.ts'
 import { raeumeDateienAuf } from '../speicher/dateien.ts'
 import { gleicheAb } from '../speicher/abgleich.ts'
@@ -32,6 +32,10 @@ import { gleicheTafelAb, kennungFuer, raeumeServerAuf } from '../speicher/tafela
 import { istBilddatei, nimmBild, SCHUELER_BILD } from './bilder.ts'
 import { exportierePdf, importierePdf, istPdf, kannTeilen, ladeHerunter, pdfName, teile } from './pdf.ts'
 import { Symbol } from '../ui/Symbol.tsx'
+import { Suche } from './Suche.tsx'
+import type { Fund } from '../kern/suche.ts'
+import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
+import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
@@ -167,6 +171,40 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [blatt, mass])
   // Neue Seite, anderes Blatt oder anderes Format: das ganze Blatt zeigen
   useEffect(passeEin, [seite.id, blatt, format]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---------- Suchen ----------
+  const [sucheOffen, setSucheOffen] = useState(false)
+  /** Der Fund, zu dem gesprungen wird (n zählt jeden Sprung, damit derselbe Fund noch einmal aufleuchtet) */
+  const [suchZiel, setSuchZiel] = useState<{ id: string; n: number } | null>(null)
+  const springeZu = (f: Fund) => {
+    if (f.seite !== buch.nr) blaettern((b) => gehe(b, f.seite))
+    else setAuswahl([])
+    setSuchZiel((alt) => ({ id: f.id, n: (alt?.n ?? 0) + 1 }))
+  }
+  // Nach dem Seitenwechsel (und dem Einpassen dort): liegt der Fund nicht ganz im Bild, die Ansicht zu ihm führen
+  useEffect(() => {
+    if (!suchZiel || mass.b <= 0) return
+    const e = seite.elemente.find((x) => x.id === suchZiel.id)
+    if (!e) return
+    const [l, o, r, u] = rahmen(e)
+    setKamera((k) => {
+      const [vl, vo] = zuTafel(k, 0, 0)
+      const [vr, vu] = zuTafel(k, mass.b, mass.h)
+      if (l >= vl && r <= vr && o >= vo && u <= vu) return k
+      const zoom = Math.min(k.zoom, (0.8 * mass.b) / Math.max(1, r - l), (0.8 * mass.h) / Math.max(1, u - o))
+      return { zoom, x: mass.b / 2 - ((l + r) / 2) * zoom, y: mass.h / 2 - ((o + u) / 2) * zoom }
+    })
+    const t = setTimeout(() => setSuchZiel((z) => (z === suchZiel ? null : z)), 1800)
+    return () => clearTimeout(t)
+  }, [suchZiel, seite.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const suchElement = suchZiel ? seite.elemente.find((x) => x.id === suchZiel.id) : undefined
+  const suchRing = suchElement
+    ? (() => {
+        const [l, o, r, u] = rahmen(suchElement)
+        const d = 8
+        return { left: l * kamera.zoom + kamera.x - d, top: o * kamera.zoom + kamera.y - d, width: (r - l) * kamera.zoom + 2 * d, height: (u - o) * kamera.zoom + 2 * d }
+      })()
+    : null
   // Andere Größe der Fläche: war das ganze Blatt zu sehen, bleibt es so; sonst nur begrenzen
   const altesMass = useRef(mass)
   useEffect(() => {
@@ -577,7 +615,20 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Stelle des Menüpunkts „Bild oder PDF wählen …“ – dort kommt das gewählte Bild hin */
   const dateiOrt = useRef<Ort | null>(null)
   const dateiWahl = useRef<HTMLInputElement>(null)
-  const kontextPunkte = (tx: number, ty: number): Menuepunkt[] => [
+  const kontextPunkte = (tx: number, ty: number): Menuepunkt[] => {
+    // Schüler entsperren nicht: so bleibt ein gesperrtes Aufgabenblatt auf ihrer Seite fest
+    const zu = schueler ? null : gesperrtBei(seite.elemente, tx, ty, 12 / kamera.zoom)
+    return [
+    ...(zu
+      ? [{ name: 'Entsperren', symbol: 'schlossOffen' as const, tun: () => {
+          const { vorher, nachher } = sperre(seite.elemente, [zu.id], false)
+          if (vorher.length) {
+            beiErsetzen(vorher, nachher)
+            setWerkzeug('auswahl')
+            setAuswahl(nachher.map((e) => e.id))
+          }
+        } }]
+      : []),
     { name: 'Einfügen', symbol: 'einfuegen', tun: () => fuegeAusZwischenablageEin({ x: tx, y: ty }) },
     {
       name: schueler ? 'Foto oder Bild wählen …' : 'Bild oder PDF wählen …',
@@ -588,6 +639,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       },
     },
   ]
+  }
 
   // ---------- Gruppieren und Reihenfolge ----------
   const eineGruppe = istEineGruppe(gewaehlte)
@@ -636,7 +688,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Strg + A: alles auf der Seite auswählen (der Hintergrund gehört nicht dazu) */
   const waehleAlles = () => {
     setWerkzeug('auswahl')
-    setAuswahl(seite.elemente.map((e) => e.id))
+    setAuswahl(frei(seite.elemente).map((e) => e.id))
   }
 
   // ---------- Muster (Hintergrund) ----------
@@ -922,8 +974,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
 
   // ---------- Tastatur ----------
-  const tasten = useRef({ zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne })
-  tasten.current = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne }
+  const tasten = useRef({ zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne, schueler: !!schueler })
+  tasten.current = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne, schueler: !!schueler }
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
       if (uebersichtOffen.current) return
@@ -936,6 +988,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         else if (k === 'y' || (k === 'z' && e.shiftKey)) t.vor()
         else if (k === 'd' && t.auswahl.length) t.dopple()
         else if (k === 'a') t.waehleAlles()
+        else if (k === 'f' && !t.buehne && !t.schueler) setSucheOffen(true)
         else if (k === 'g' && t.auswahl.length > 1) t.gruppiereOderLoese()
         else if (k === 'v' || ((k === 'c' || k === 'x') && t.auswahl.length)) {
           // nicht verhindern: sonst käme kein Ereignis des Browsers (und kein Bild aus der Zwischenablage) mehr
@@ -1085,8 +1138,54 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           aendere(t.kopf ? ohne : { ...t, kopf: true })
         },
       },
+      {
+        name: !t.waerme ? 'Wärmebild je Spalte' : t.waerme === 'spalten' ? 'Wärmebild je Zeile' : 'Wärmebild aus',
+        symbol: 'waerme',
+        titel: !t.waerme
+          ? 'Wärmebild: Zahlen jeder Spalte nach Größe einfärben (klein hell, groß rot)'
+          : t.waerme === 'spalten'
+            ? 'Wärmebild je Zeile statt je Spalte'
+            : 'Wärmebild ausschalten (eigene Zellfarben bleiben)',
+        tun: () => aendere(naechstesWaermebild(t)),
+      },
     ]
     return knoepfe.filter((k): k is Befehlsknopf => !!k)
+  }
+  // Ausrichten und Aufräumen (ab zwei Elementen bzw. Gruppen)
+  const AUFRAEUMEN: { wie: Aufraeumen; name: string; symbol: Befehlsknopf['symbol']; titel: string }[] = [
+    { wie: 'links', name: 'Links ausrichten', symbol: 'linksbuendig', titel: 'Linke Kanten auf eine Linie' },
+    { wie: 'mitteX', name: 'Waagrecht mittig', symbol: 'mittigWaagrecht', titel: 'Mitten untereinander' },
+    { wie: 'rechts', name: 'Rechts ausrichten', symbol: 'rechtsbuendig', titel: 'Rechte Kanten auf eine Linie' },
+    { wie: 'oben', name: 'Oben ausrichten', symbol: 'obenbuendig', titel: 'Obere Kanten auf eine Linie' },
+    { wie: 'mitteY', name: 'Senkrecht mittig', symbol: 'mittigSenkrecht', titel: 'Mitten nebeneinander' },
+    { wie: 'unten', name: 'Unten ausrichten', symbol: 'untenbuendig', titel: 'Untere Kanten auf eine Linie' },
+    { wie: 'verteilenX', name: 'Waagrecht verteilen', symbol: 'verteilenWaagrecht', titel: 'Gleiche Abstände von links nach rechts (ab drei)' },
+    { wie: 'verteilenY', name: 'Senkrecht verteilen', symbol: 'verteilenSenkrecht', titel: 'Gleiche Abstände von oben nach unten (ab drei)' },
+    { wie: 'raster', name: 'Als Raster ordnen', symbol: 'raster', titel: 'In Reihen mit gleichem Abstand ordnen' },
+  ]
+  const raeume = (wie: Aufraeumen) => {
+    const { vorher, nachher } = raeumeAuf(gewaehlte, wie)
+    if (vorher.length) beiErsetzen(vorher, nachher)
+  }
+  const aufraeumKnoepfe: Befehlsknopf[] = kannAufraeumen(gewaehlte, 'links')
+    ? [{
+        name: 'Ausrichten',
+        symbol: 'ausrichten',
+        titel: 'Ausrichten, verteilen, als Raster ordnen',
+        tun: () => undefined,
+        unter: AUFRAEUMEN.filter((a) => kannAufraeumen(gewaehlte, a.wie)).map((a) => ({ name: a.name, symbol: a.symbol, titel: a.titel, tun: () => raeume(a.wie) })),
+      }]
+    : []
+  const sperrKnopf: Befehlsknopf = {
+    name: 'Sperren',
+    symbol: 'schloss',
+    titel: 'Sperren – lässt sich dann nicht mehr auswählen, verschieben oder radieren (Entsperren: lange drücken oder Rechtsklick)',
+    tun: () => {
+      const { vorher, nachher } = sperre(seite.elemente, auswahl, true)
+      if (vorher.length) beiErsetzen(vorher, nachher)
+      setAuswahl([])
+      setMeldung({ text: 'Gesperrt. Entsperren: lange drücken oder rechts klicken.' })
+    },
   }
   const auswahlKnoepfe: Befehlsknopf[] = [
     { name: 'Kopieren', symbol: 'kopieren', titel: 'Kopieren – einfügen lässt es sich auch in einer anderen Tafel (Strg + C)', tun: () => kopiereAuswahl() },
@@ -1144,6 +1243,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     ...schriftKnoepfe,
     ...verbinderKnoepfe,
     ...(eineTabelle ? tabellenKnoepfe(eineTabelle) : []),
+    ...aufraeumKnoepfe,
+    ...(schueler ? [] : [sperrKnopf]),
     { name: 'Löschen', symbol: 'leeren', titel: 'Löschen (Entf)', tun: loescheAuswahl },
   ]
 
@@ -1160,12 +1261,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     beiFormwahl: setFormwahl,
     eigeneFarben,
     beiEigeneFarbe: waehleEigeneFarbe,
-    leer: seite.elemente.length === 0,
+    leer: frei(seite.elemente).length === 0,
     gewaehlt: auswahl.length,
     beiWerkzeug: waehleWerkzeug,
     beiFarbe: waehleFarbe,
     beiStaerke: waehleStaerke,
-    beiLeeren: () => entferne(seite.elemente.map((e) => e.id)),
+    beiLeeren: () => entferne(frei(seite.elemente).map((e) => e.id)), // Gesperrtes bleibt
     kannEinfuegen: ablage !== null,
     beiEinfuegen: () => fuegeEin(),
     beiLoeschen: loescheAuswahl,
@@ -1235,6 +1336,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
             <button type="button" className="kopf-knopf" disabled={verlauf.vor.length === 0 && seitenSchritte.current.vor.length === 0} aria-label="Wiederholen" title="Wiederholen (Strg + Y)" onClick={vor}>
               <Symbol name="vor" />
             </button>
+            {!schueler && (
+              <>
+                <span className="kopf-trenner" aria-hidden="true" />
+                <Suche seiten={buch.seiten} offen={sucheOffen} beiOeffnen={setSucheOffen} beiSprung={springeZu} />
+              </>
+            )}
           </div>
         </div>
         <div className="kopf-titel">
@@ -1366,6 +1473,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
+            {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}
             {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} plus={gewaehlte.length === 1 && zeigtPlus(gewaehlte[0])} />}
             {abdeckung && <AbdeckEbene wert={abdeckung} beiAendern={setAbdeckung} beiSchliessen={() => setAbdeckung(null)} />}
             {scheinwerfer && <ScheinwerferEbene wert={scheinwerfer} beiAendern={setScheinwerfer} beiSchliessen={() => setScheinwerfer(null)} />}

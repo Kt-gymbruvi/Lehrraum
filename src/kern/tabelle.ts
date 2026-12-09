@@ -102,17 +102,25 @@ export function mitZelle(t: Tabelle, zeile: number, spalte: number, text: string
   return { ...t, zellen: t.zellen.map((z, r) => (r === zeile ? z.map((c, s) => (s === spalte ? text.slice(0, MAX_ZELLTEXT) : c)) : z)) }
 }
 
+/** Zellfarben ohne leere Einträge speichern: nur behalten, wenn mindestens eine Zelle gefärbt ist */
+function mitFarben(t: Tabelle, zellFarben: (string | null)[][] | undefined): Tabelle {
+  const { zellFarben: _alt, ...ohne } = t
+  return zellFarben && zellFarben.some((z) => z.some((f) => f !== null)) ? { ...ohne, zellFarben } : ohne
+}
+
 /** Eine leere Zeile nach der Zeile `nach` (−1: ganz oben); null, wenn die Tabelle schon voll ist */
 export function zeileDazu(t: Tabelle, nach: number): Tabelle | null {
   if (t.zellen.length >= TABELLE_MAX_ZEILEN) return null
   const zellen = [...t.zellen]
   zellen.splice(nach + 1, 0, t.spalten.map(() => ''))
-  return { ...t, zellen }
+  const farben = t.zellFarben ? [...t.zellFarben] : undefined
+  farben?.splice(nach + 1, 0, t.spalten.map(() => null))
+  return mitFarben({ ...t, zellen }, farben)
 }
 
 export function zeileWeg(t: Tabelle, zeile: number): Tabelle | null {
   if (t.zellen.length <= 1) return null
-  return { ...t, zellen: t.zellen.filter((_, i) => i !== zeile) }
+  return mitFarben({ ...t, zellen: t.zellen.filter((_, i) => i !== zeile) }, t.zellFarben?.filter((_, i) => i !== zeile))
 }
 
 /** Eine leere Spalte nach der Spalte `nach`, so breit wie diese */
@@ -121,12 +129,82 @@ export function spalteDazu(t: Tabelle, nach: number): Tabelle | null {
   const i = Math.min(Math.max(-1, nach), t.spalten.length - 1)
   const spalten = [...t.spalten]
   spalten.splice(i + 1, 0, t.spalten[Math.max(0, i)] ?? spaltenBreite(t.groesse))
-  return { ...t, spalten, zellen: t.zellen.map((z) => [...z.slice(0, i + 1), '', ...z.slice(i + 1)]) }
+  const farben = t.zellFarben?.map((z) => [...z.slice(0, i + 1), null, ...z.slice(i + 1)])
+  return mitFarben({ ...t, spalten, zellen: t.zellen.map((z) => [...z.slice(0, i + 1), '', ...z.slice(i + 1)]) }, farben)
 }
 
 export function spalteWeg(t: Tabelle, spalte: number): Tabelle | null {
   if (t.spalten.length <= 1) return null
-  return { ...t, spalten: t.spalten.filter((_, i) => i !== spalte), zellen: t.zellen.map((z) => z.filter((_, i) => i !== spalte)) }
+  const farben = t.zellFarben?.map((z) => z.filter((_, i) => i !== spalte))
+  return mitFarben({ ...t, spalten: t.spalten.filter((_, i) => i !== spalte), zellen: t.zellen.map((z) => z.filter((_, i) => i !== spalte)) }, farben)
+}
+
+/** Farbe einer Zelle (null: keine) */
+export const zellFarbe = (t: Tabelle, zeile: number, spalte: number): string | null => t.zellFarben?.[zeile]?.[spalte] ?? null
+
+/** Eine Zelle färben (null: Farbe wegnehmen) */
+export function mitZellFarbe(t: Tabelle, zeile: number, spalte: number, farbe: string | null): Tabelle {
+  const farben = t.zellen.map((z, r) => z.map((_, s) => (r === zeile && s === spalte ? farbe : zellFarbe(t, r, s))))
+  return mitFarben(t, farben)
+}
+
+/** Füllwerkzeug auf einer Zelle: heller Ton der Farbe; dieselbe Farbe noch einmal nimmt sie weg */
+export function zelleFuellen(t: Tabelle, zeile: number, spalte: number, ton: string): Tabelle {
+  return mitZellFarbe(t, zeile, spalte, zellFarbe(t, zeile, spalte) === ton ? null : ton)
+}
+
+/** Wärmebild der Reihe nach: aus → je Spalte → je Zeile → aus */
+export function naechstesWaermebild(t: Tabelle): Tabelle {
+  const { waerme: _alt, ...ohne } = t
+  if (!t.waerme) return { ...ohne, waerme: 'spalten' }
+  if (t.waerme === 'spalten') return { ...ohne, waerme: 'zeilen' }
+  return ohne
+}
+
+/** Eine Zahl aus dem Text einer Zelle („3,5“, „-12“, „1.200,5“, „42 %“, „12 cm“); sonst null */
+export function zahlIn(text: string): number | null {
+  let s = text.trim().replace(/\s*(%|°C|°|€|kg|g|cm|mm|m|s|min|h|ml|l)$/i, '').replace(/\s/g, '')
+  if (!s) return null
+  if (/^[-+−]?\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, '') // 1.200,5
+  s = s.replace(',', '.').replace('−', '-')
+  if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(s)) return null
+  const z = Number(s)
+  return Number.isFinite(z) ? z : null
+}
+
+/** Farbskala des Wärmebilds: hellgelb (klein) über orange zu rot (groß) */
+const SKALA: [number, number, number][] = [[0xff, 0xf4, 0xc2], [0xff, 0xc9, 0x7a], [0xf2, 0x8b, 0x6b]]
+
+export function waermeFarbe(anteil: number): string {
+  const a = Math.min(1, Math.max(0, anteil)) * (SKALA.length - 1)
+  const i = Math.min(SKALA.length - 2, Math.floor(a))
+  const f = a - i
+  return '#' + SKALA[i].map((v, k) => Math.round(v + (SKALA[i + 1][k] - v) * f).toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * Hintergrund jeder Zelle: eigene Zellfarbe vor Wärmebild. Beim Wärmebild zählen nur Zellen mit einer Zahl;
+ * die Kopfzeile (und bei „zeilen“ die erste Spalte, wenn sie keine Zahlen hat) bleibt außen vor.
+ */
+export function zellHintergruende(t: Tabelle): (string | null)[][] {
+  const zahlen = t.zellen.map((z, r) => z.map((c) => (t.kopf && r === 0 ? null : zahlIn(c))))
+  const waerme: (string | null)[][] = t.zellen.map((z) => z.map(() => null))
+  if (t.waerme) {
+    const gruppen: [number, number][][] = t.waerme === 'spalten'
+      ? t.spalten.map((_, s) => t.zellen.map((_, r): [number, number] => [r, s]))
+      : t.zellen.map((z, r) => z.map((_, s): [number, number] => [r, s]))
+    for (const g of gruppen) {
+      const werte = g.map(([r, s]) => zahlen[r][s]).filter((z): z is number => z !== null)
+      if (werte.length < 2) continue
+      const min = Math.min(...werte)
+      const max = Math.max(...werte)
+      for (const [r, s] of g) {
+        const z = zahlen[r][s]
+        if (z !== null) waerme[r][s] = waermeFarbe(max > min ? (z - min) / (max - min) : 0.5)
+      }
+    }
+  }
+  return t.zellen.map((z, r) => z.map((_, s) => zellFarbe(t, r, s) ?? waerme[r][s]))
 }
 
 /** Nächste (richtung 1) oder vorige (−1) Zelle in Lesereihenfolge; null am Anfang bzw. Ende */
