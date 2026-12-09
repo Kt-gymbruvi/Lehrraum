@@ -8,13 +8,13 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Whiteboard-Bausteine, Etappe W4: Zettel sammeln über Mitmachen (Datenmodell Version 16) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft; live erst nach den Migrationen 017–019)
+## Whiteboard-Bausteine, Etappe W4: Zettel sammeln über Mitmachen (Datenmodell Version 16) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft; Migrationen 017–019 laut Lehrkraft ausgeführt)
 - **Freigabefenster „Mitmachen“** hat zwei Arten: „Seite bearbeiten“ (wie bisher) und **„Zettel sammeln“** mit Frage, Zettel je Schüler (1, 3, 5 oder 10; Start 3) und „Namen an der Tafel“ (Start: ohne Namen).
 - **Schülerseite** (`Einschicken` in `schueler/Mitmachen.tsx`): Frage, Textfeld (200 Zeichen), fünf Farben, „Senden“; eigene Zettel bis zum Ende ändern oder zurückziehen. Kein Zeichnen. Die Abgabe ist eine Seite, die nur Zettel enthält – **keine neue Migration**.
 - **Lehrkraft:** Die Zettel erscheinen im Fenster je Schüler (mit Namen, auch wenn „ohne Namen“ gewählt ist). **„Auf die Tafel (n)“** legt nur die noch nicht gelegten Zettel als Raster in einen neuen Abschnitt mit der Frage als Titel in die sichtbare Mitte; ein Schritt, rücknehmbar. Mit Namen steht unten klein der Vorname (Gäste: „Gast 1“).
 - **Datenmodell Version 16:** Zettel mit `autor?` (höchstens 40 Zeichen). Logik in `kern/sammeln.ts`; eingehende Zettel werden bereinigt (nur Text und Farbe, höchstens die Höchstzahl).
 - Tests: neuer `sammeln.test.tsx` (7) und zwei neue in `freigabe.test.tsx` (Fenster bis zur Klassentafel mit Rückgängig). 42 Dateien, 540 Tests grün; Build grün. Im Browser (Chromium, iPhone-13-Maß) die Schülerseite gegen einen nachgestellten Server durchgespielt (zwei Zettel senden, ändern, Farbe), dazu die Tafel mit gelegtem Abschnitt – keine Fehler. **Nicht geprüft:** das Freigabefenster der Lehrkraft im Browser (braucht Anmeldung; nur Komponententests), der echte Server, iPad/SMART Board.
-- **Abhängigkeit:** Mitmachen funktioniert live erst, wenn die Migrationen 017–019 auf dem Server ausgeführt sind.
+- **Migrationen 017–019** sind laut Lehrkraft auf dem Server ausgeführt (09.12.2026); vom Arbeitsrechner aus nicht nachprüfbar (kein Zugang zum Server). Offen: erster echter Durchlauf von Mitmachen mit Schülergeräten.
 - Nächster Schritt: Etappe W5 (Abstimmen, optional).
 
 ## Whiteboard-Bausteine, Etappe W3: Zellfarben, Wärmebild, Suchen, Sperren, Ausrichten (Datenmodell Version 15) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
