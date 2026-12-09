@@ -183,10 +183,14 @@ export function aufsBlatt(z: Zettel, blatt: [number, number] | null): Zettel {
   return x === z.x && y === z.y ? z : { ...z, x, y }
 }
 
-/** Textfeld eines Zettels (ungedreht, relativ zu seiner linken oberen Ecke) */
+/** Schriftgröße des Vornamens unten auf einem eingeschickten Zettel */
+export const autorGroesse = (z: Zettel) => Math.max(10, Math.round(Math.min(z.b, z.h) * 0.075))
+
+/** Textfeld eines Zettels (ungedreht, relativ zu seiner linken oberen Ecke); mit Vornamen bleibt unten Platz für ihn */
 export function zettelFeld(z: Zettel): { x: number; y: number; b: number; h: number } {
   const r = z.b * ZETTEL_RAND
-  return { x: r, y: r, b: Math.max(1, z.b - 2 * r), h: Math.max(1, z.h - 2 * r) }
+  const unten = z.autor ? autorGroesse(z) * 1.3 : 0
+  return { x: r, y: r, b: Math.max(1, z.b - 2 * r), h: Math.max(1, z.h - 2 * r - unten) }
 }
 
 /**

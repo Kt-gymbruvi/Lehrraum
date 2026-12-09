@@ -2,7 +2,7 @@
 import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
 import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellHintergruende, zellRand } from '../kern/tabelle.ts'
-import { DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
+import { autorGroesse, DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
 import { bildquelle } from './bildquellen.ts'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
@@ -153,7 +153,22 @@ function zeichneZettel(ctx: Ctx, z: Zettel, ohneText: boolean) {
     ctx.beginPath()
     ctx.roundRect(0, 0, z.b, z.h, r)
     ctx.fill()
-    if (ohneText || !z.text) return
+    if (ohneText) return
+    if (z.autor) {
+      // Vorname des Schülers klein unten links (eingeschickte Zettel, „mit Namen“)
+      const g = autorGroesse(z)
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(0, 0, z.b, z.h)
+      ctx.clip()
+      ctx.fillStyle = '#5b6474'
+      ctx.font = `${g}px ${SCHRIFT}`
+      ctx.textBaseline = 'alphabetic'
+      ctx.textAlign = 'left'
+      ctx.fillText(z.autor, z.b * 0.09, z.h - z.b * 0.06)
+      ctx.restore()
+    }
+    if (!z.text) return
     const feld = zettelFeld(z)
     const { groesse, zeilen } = zettelSatz(z, messungAuf(ctx))
     ctx.save()

@@ -58,6 +58,7 @@ Entscheidungen der Lehrkraft (09.12.2026):
 - **Namen einstellbar:** Beim Start wählt die Lehrkraft „mit Namen“ oder „ohne Namen“. Ohne Namen stehen keine Namen auf den Zetteln an der Tafel (im Fenster sieht die Lehrkraft weiter, von wem ein Zettel ist); mit Namen trägt jeder Zettel unten klein den Vornamen.
 - Technik: dieselbe Sitzung, derselbe Sitzungsschlüssel, dieselbe Abgabe (`lr_abgaben`, verschlüsselt); die Abgabe ist eine Seite, die nur Zettel enthält. Voraussichtlich **keine neue Migration**.
 - **Abhängigkeit:** Mitmachen ist gebaut, aber nicht veröffentlicht; Migrationen 017–019 müssen vorher auf dem Server ausgeführt werden. Datenschutz ist mit der Schulleitung geklärt (09.12.2026).
+- Umgesetzt (09.12.2026): Datenmodell Version 16 (`autor?` am Zettel); Höchstzahl 1/3/5/10, Standard „ohne Namen“; fünf feste Zettelfarben; eingehende Zettel bereinigt; „Auf die Tafel“ legt nur neue Zettel; keine Migration (`kern/sammeln.ts`).
 
 ## Etappe W5 – Abstimmen (optional)
 - Nach dem Sammeln: „Abstimmen“ schickt die Zettel (nur Text, verschlüsselt) an die Schüler; jeder hat N Punkte (Start 3) und verteilt sie. An der Tafel erscheint je Zettel die Zahl der Punkte; „Nach Punkten ordnen“.

@@ -6,6 +6,7 @@ import { namenAusText, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import { neueSeite, type Bild, type Seite, type Strich, type Text } from '../kern/modell.ts'
 import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, type Sitzungsdaten } from '../kern/sitzung.ts'
 import { gemerkteFreigabe } from '../speicher/freigabe.ts'
+import { schuelerZettel, zettelSeite } from '../kern/sammeln.ts'
 import { bytesVon } from '../speicher/dateien.ts'
 import { Freigabefenster } from '../schueler/Freigabefenster.tsx'
 import { speichereKlasse } from '../speicher/datenbank.ts'
@@ -477,6 +478,64 @@ describe('Tafel: Seiten übernehmen ist rücknehmbar', () => {
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeEnabled()
     // Strg + Z geht auch
     await nutzer.keyboard('{Control>}z{/Control}')
+    expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeDisabled()
+  }, 20000)
+})
+
+describe('Freigabefenster: Zettel sammeln (W4)', () => {
+  it('legt die Sammlung verschlüsselt an, zeigt eingeschickte Zettel mit Namen und legt nur neue auf die Tafel', async () => {
+    const k = klasse()
+    const beiZettel = vi.fn()
+    zeige(k, { beiZettel })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Zettel sammeln' }))
+    expect(screen.queryByLabelText('Die gezeigte Seite als Aufgabenblatt mitschicken')).toBeNull()
+    await nutzer.type(screen.getByRole('textbox', { name: 'Frage' }), 'Was braucht eine Pflanze?')
+    await nutzer.click(screen.getByRole('button', { name: 'bis zu 5' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Mit Vornamen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const [, , iv, roh] = lege.mock.calls[0]
+    expect(roh).not.toContain('Pflanze')
+    const merk = gemerkteFreigabe(k.id)!
+    const daten = (await oeffneSitzung(await sitzungsSchluessel(merk.schluessel), { iv, daten: roh }))!
+    expect(daten.sammeln).toEqual({ frage: 'Was braucht eine Pflanze?', max: 5, namen: true })
+    expect(daten.vorlage).toBeUndefined()
+
+    await schuelerSchreibt(k.id, 0, zettelSeite('s', [{ ...schuelerZettel('Licht', '#1b6b43'), id: 'z1' }, { ...schuelerZettel('Wasser', '#e68a00'), id: 'z2' }]))
+    expect(await screen.findByText('Licht')).toBeInTheDocument()
+    expect(screen.getByText('2 Zettel von 1 Schüler · mit Vornamen')).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'Auf die Tafel (2)' }))
+    expect(beiZettel).toHaveBeenCalledTimes(1)
+    const [eingang, sammeln] = beiZettel.mock.calls[0]
+    expect(eingang).toEqual([{ vorname: 'Anna', zettel: [expect.objectContaining({ text: 'Licht' }), expect.objectContaining({ text: 'Wasser' })] }])
+    expect(sammeln.namen).toBe(true)
+    expect(screen.getByRole('button', { name: 'Alle liegen auf der Tafel' })).toBeDisabled()
+    // Ben schickt einen Zettel nach: nur der kommt dazu
+    await schuelerSchreibt(k.id, 1, zettelSeite('t', [{ ...schuelerZettel('Erde', '#1d4fc4'), id: 'z3' }]))
+    await nutzer.click(await screen.findByRole('button', { name: 'Auf die Tafel (1)' }))
+    expect(beiZettel.mock.calls[1][0]).toEqual([{ vorname: 'Ben', zettel: [expect.objectContaining({ text: 'Erde' })] }])
+  })
+
+  it('in der Klassentafel: „Auf die Tafel“ legt Abschnitt und Zettel in einem Schritt; Rückgängig nimmt beides weg', async () => {
+    const k = klasse()
+    await speichereKlasse(k)
+    render(
+      <MemoryRouter initialEntries={[`/tafel?klasse=${k.id}`]}>
+        <App />
+      </MemoryRouter>,
+    )
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Mitmachen freigeben' }))
+    await nutzer.click(await screen.findByRole('button', { name: 'Zettel sammeln' }))
+    await nutzer.type(screen.getByRole('textbox', { name: 'Frage' }), 'Ideen')
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await schuelerSchreibt(k.id, 0, zettelSeite('s', [{ ...schuelerZettel('Licht', '#1b6b43'), id: 'z1' }]))
+    await nutzer.click(await screen.findByRole('button', { name: 'Auf die Tafel (1)' }, { timeout: 8000 }))
+    await nutzer.click(screen.getByRole('button', { name: 'Schließen' }))
+    expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeEnabled()
+    await nutzer.click(screen.getByRole('button', { name: 'Rückgängig' }))
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeDisabled()
   }, 20000)
 })

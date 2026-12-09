@@ -4,6 +4,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { DAUERN, MAX_GAESTE, MAX_VORLAGE_BILDER, beendet, loeschzeit, platzZeilen, restSekunden, seitenFuerKlassentafel, verlaengert, type AbgabeStandZeile } from '../kern/sitzung.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
+import { hellerTon } from '../kern/bloecke.ts'
+import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, zettelSchluessel, type Sammeln } from '../kern/sammeln.ts'
+import type { Zettel } from '../kern/modell.ts'
 import type { Seite } from '../kern/modell.ts'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
@@ -24,6 +27,8 @@ type Props = {
   seite: Seite
   /** Ausgewählte Schülerseiten (schon mit Beschriftung) – die Tafel hängt sie an */
   beiUebernehmen: (seiten: Seite[]) => void
+  /** Eingeschickte Zettel auf die Tafel legen (Raster in einem Abschnitt, rücknehmbar) */
+  beiZettel?: (eingang: { vorname: string; zettel: Zettel[] }[], sammeln: Sammeln) => void
   beiSchliessen: () => void
   /** Abstand der Abrufe in Millisekunden (nur für Tests anders) */
   abrufMs?: number
@@ -40,7 +45,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -50,6 +55,13 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
   const [minuten, setMinuten] = useState<number>(20)
   const [mitVorlage, setMitVorlage] = useState(false)
   const [gaeste, setGaeste] = useState(2)
+  // Zettel sammeln (statt Seite bearbeiten)
+  const [art, setArt] = useState<'seite' | 'zettel'>('seite')
+  const [frage, setFrage] = useState('')
+  const [anzahl, setAnzahl] = useState<number>(ZETTEL_VORGABE)
+  const [namen, setNamen] = useState(false)
+  /** schon auf die Tafel gelegte Zettel (Platz, Kennung, Text) – nur neue kommen beim nächsten Mal dazu */
+  const [gelegt, setGelegt] = useState<Set<string>>(new Set())
   // laufende Freigabe
   const [staende, setStaende] = useState<AbgabeStandZeile[]>([])
   const cache = useRef<AbgabeCache>(new Map())
@@ -138,7 +150,9 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
       cache.current = new Map()
       setStaende([])
       setGewaehlt(new Set())
-      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, mitVorlage ? seite : undefined, gaeste))
+      setGelegt(new Set())
+      const sammeln = art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
+      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, mitVorlage && !sammeln ? seite : undefined, gaeste, sammeln))
       setPhase('laeuft')
     } catch (e) {
       setFehler(fehlerText(e))
@@ -205,6 +219,25 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
   const grossZeile = gross ? zeilen.find((z) => z.platz === gross) : undefined
   const grossSeite = gross ? cache.current.get(gross)?.seite : undefined
   const offen = f ? restSekunden({ beginn: '', ende: f.ende }, new Date()) > 0 : false
+  // Zettel sammeln: die Zettel je Platz (nur Text, höchstens die erlaubte Zahl)
+  const sammeln = f?.daten.sammeln
+  const eingang = sammeln && f
+    ? sichtbar.flatMap((z) => {
+        const e = cache.current.get(z.platz)
+        const p = f.daten.plaetze.find((x) => x.platz === z.platz)
+        const zettel = e ? zettelAus(e.seite, sammeln.max) : []
+        return zettel.length && p ? [{ platz: z.platz, name: z.name, vorname: p.gast ? z.name : p.vorname, zettel }] : []
+      })
+    : []
+  const alleZettel = eingang.reduce((n, x) => n + x.zettel.length, 0)
+  const neueZettel = eingang.map((x) => ({ ...x, zettel: x.zettel.filter((z) => !gelegt.has(zettelSchluessel(x.platz, z))) })).filter((x) => x.zettel.length)
+  const anzahlNeu = neueZettel.reduce((n, x) => n + x.zettel.length, 0)
+  const legeAufTafel = () => {
+    if (!sammeln || !beiZettel || !anzahlNeu) return
+    beiZettel(neueZettel.map(({ vorname, zettel }) => ({ vorname, zettel })), sammeln)
+    setGelegt((alt) => new Set([...alt, ...neueZettel.flatMap((x) => x.zettel.map((z) => zettelSchluessel(x.platz, z)))]))
+    setMeldung(`${anzahlNeu === 1 ? '1 Zettel' : `${anzahlNeu} Zettel`} auf die Tafel gelegt${sammeln.namen ? ' (mit Vornamen)' : ' (ohne Namen)'}.`)
+  }
 
   return (
     <div className="freigabe" role="dialog" aria-label="Mitmachen freigeben">
@@ -236,7 +269,44 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
             <p>Diese Klasse hat noch keine Namen. Trage sie unter „Meine Klassen“ ein oder hole sie aus dem Notenbuch.</p>
           ) : (
             <>
-              <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und schreiben auf einer eigenen Seite. Du siehst alle Seiten und kannst die besten auf die Tafel der Klasse kopieren. Alles andere wird gelöscht.</p>
+              <h2>Was sollen die Schüler tun?</h2>
+              <div className="fg-dauern" role="group" aria-label="Art">
+                <button type="button" className="f-knopf" aria-pressed={art === 'seite'} onClick={() => setArt('seite')}>
+                  Seite bearbeiten
+                </button>
+                <button type="button" className="f-knopf" aria-pressed={art === 'zettel'} onClick={() => setArt('zettel')}>
+                  Zettel sammeln
+                </button>
+              </div>
+              {art === 'seite' ? (
+                <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und schreiben auf einer eigenen Seite. Du siehst alle Seiten und kannst die besten auf die Tafel der Klasse kopieren. Alles andere wird gelöscht.</p>
+              ) : (
+                <>
+                  <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und schicken kurze Zettel zu deiner Frage ein. Du legst sie mit einem Knopf als Raster auf die Tafel und sortierst sie dort.</p>
+                  <label className="fg-feld">
+                    <span>Frage</span>
+                    <input type="text" value={frage} maxLength={MAX_FRAGE} placeholder="z. B. Was braucht eine Pflanze zum Wachsen?" onChange={(e) => setFrage(e.target.value)} />
+                  </label>
+                  <h2>Zettel je Schüler</h2>
+                  <div className="fg-dauern" role="group" aria-label="Zettel je Schüler">
+                    {ZETTEL_ANZAHLEN.map((n) => (
+                      <button key={n} type="button" className="f-knopf" aria-pressed={anzahl === n} onClick={() => setAnzahl(n)}>
+                        {n === 1 ? '1 Zettel' : `bis zu ${n}`}
+                      </button>
+                    ))}
+                  </div>
+                  <h2>Namen an der Tafel</h2>
+                  <div className="fg-dauern" role="group" aria-label="Namen an der Tafel">
+                    <button type="button" className="f-knopf" aria-pressed={!namen} onClick={() => setNamen(false)}>
+                      Ohne Namen
+                    </button>
+                    <button type="button" className="f-knopf" aria-pressed={namen} onClick={() => setNamen(true)}>
+                      Mit Vornamen
+                    </button>
+                  </div>
+                  <p className="klein">{namen ? 'Auf jedem Zettel steht an der Tafel unten klein der Vorname.' : 'An der Tafel steht kein Name auf den Zetteln. Hier im Fenster siehst nur du, von wem ein Zettel ist.'}</p>
+                </>
+              )}
               <h2>Wie lange?</h2>
               <div className="fg-dauern" role="group" aria-label="Dauer">
                 {DAUERN.map((m) => (
@@ -254,12 +324,16 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
                   </button>
                 ))}
               </div>
-              <label className="fg-wahl">
-                <input type="checkbox" checked={mitVorlage} onChange={(e) => setMitVorlage(e.target.checked)} />
-                Die gezeigte Seite als Aufgabenblatt mitschicken
-              </label>
-              {mitVorlage && hatBilder && <p className="klein">Bilder und PDF-Seiten gehen verschlüsselt mit (höchstens {MAX_VORLAGE_BILDER} je Freigabe).</p>}
-              {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können.</p>}
+              {art === 'seite' && (
+                <>
+                  <label className="fg-wahl">
+                    <input type="checkbox" checked={mitVorlage} onChange={(e) => setMitVorlage(e.target.checked)} />
+                    Die gezeigte Seite als Aufgabenblatt mitschicken
+                  </label>
+                  {mitVorlage && hatBilder && <p className="klein">Bilder und PDF-Seiten gehen verschlüsselt mit (höchstens {MAX_VORLAGE_BILDER} je Freigabe).</p>}
+                  {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können. Was du vorher gesperrt hast, bleibt bei ihnen fest.</p>}
+                </>
+              )}
               <button type="button" className="f-knopf haupt" disabled={arbeitet} onClick={() => void los()}>
                 {arbeitet ? 'Wird angelegt …' : 'QR-Code erzeugen'}
               </button>
@@ -303,6 +377,43 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
             </div>
           </section>
 
+          {sammeln ? (
+          <section aria-label="Eingeschickte Zettel">
+            <div className="fg-leiste">
+              <h2>{sammeln.frage || 'Eingeschickte Zettel'}</h2>
+              <span className="klein">
+                {alleZettel === 1 ? '1 Zettel' : `${alleZettel} Zettel`} von {eingang.length === 1 ? '1 Schüler' : `${eingang.length} Schülern`} · {sammeln.namen ? 'mit Vornamen' : 'ohne Namen'}
+              </span>
+              <button type="button" className="f-knopf haupt" disabled={!anzahlNeu || !beiZettel} onClick={legeAufTafel}>
+                {alleZettel > 0 && !anzahlNeu ? 'Alle liegen auf der Tafel' : `Auf die Tafel (${anzahlNeu})`}
+              </button>
+            </div>
+            <ul className="fg-raster">
+              {sichtbar.map((z) => {
+                const x = eingang.find((e) => e.platz === z.platz)
+                return (
+                  <li key={z.platz} className={'fg-kachel ' + z.status}>
+                    <p className="fg-name">
+                      <strong>{z.name}</strong>
+                      <small className="schueler-vergeben">{x ? (x.zettel.length === 1 ? '1 Zettel' : `${x.zettel.length} Zettel`) : STATUS_TEXT[z.status]}</small>
+                    </p>
+                    {x ? (
+                      <ul className="fg-zettel">
+                        {x.zettel.map((zz) => (
+                          <li key={zz.id} style={{ background: hellerTon(zz.farbe) }} className={gelegt.has(zettelSchluessel(z.platz, zz)) ? 'gelegt' : undefined}>
+                            {zz.text}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <div className="fg-leer">noch nichts</div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+          ) : (
           <section aria-label="Seiten der Schüler">
             <div className="fg-leiste">
               <h2>Seiten der Schüler</h2>
@@ -337,11 +448,12 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiSchliessen, 
               })}
             </ul>
           </section>
+          )}
 
           <section className="fg-ende">
             {loeschFrage ? (
               <>
-                <p role="alert">Alles löschen? Seiten, die du nicht auf die Klassentafel kopiert hast, sind dann endgültig weg.</p>
+                <p role="alert">{sammeln ? 'Alles löschen? Zettel, die du nicht auf die Tafel gelegt hast, sind dann endgültig weg.' : 'Alles löschen? Seiten, die du nicht auf die Klassentafel kopiert hast, sind dann endgültig weg.'}</p>
                 <div className="fg-knoepfe">
                   <button type="button" className="f-knopf haupt" disabled={arbeitet} onClick={() => void allesLoeschen()}>
                     Ja, alles löschen

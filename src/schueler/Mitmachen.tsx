@@ -10,6 +10,9 @@ import { erzeugeAbgabeSpeicher, type AbgabeSpeicher, type SendeStand } from '../
 import { bytesVon, ladeDatei, legeDateiAb } from '../speicher/dateien.ts'
 import { abgabeLaden, bildSpeichern, bilderLaden, fehlerText, mitmachenLaden, platzBelegen, serverVorhanden, vorlageBildLaden } from '../speicher/server.ts'
 import Tafel from '../tafel/Tafel.tsx'
+import { hellerTon } from '../kern/bloecke.ts'
+import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
+import type { Zettel } from '../kern/modell.ts'
 import './schueler.css'
 
 type Kontext = { schluessel: CryptoKey; daten: Sitzungsdaten; ende: string; belegt: Set<string> }
@@ -150,7 +153,7 @@ export default function Mitmachen() {
 
   if (!gueltig) return <Hinweis titel="Dieser Link stimmt nicht">Bitte scanne den QR-Code noch einmal.</Hinweis>
   if (fehler) return <Hinweis titel="Hier geht es nicht weiter">{fehler}</Hinweis>
-  if (start && kontext) return <Schreiben code={code} kontext={kontext} start={start} />
+  if (start && kontext) return kontext.daten.sammeln ? <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} /> : <Schreiben code={code} kontext={kontext} start={start} />
   if (!kontext) return <Hinweis titel="Einen Moment …">Die Klasse wird geladen.</Hinweis>
 
   const gaeste = kontext.daten.plaetze.filter((p) => p.gast)
@@ -297,5 +300,132 @@ function Schreiben({ code, kontext, start }: { code: string; kontext: Kontext; s
         ),
       }}
     />
+  )
+}
+
+// ---------- Zettel einschicken (Lehrkraft sammelt Zettel zu einer Frage) ----------
+const FARB_NAMEN: Record<string, string> = { '#e68a00': 'Gelb', '#c62828': 'Rosa', '#1b6b43': 'Grün', '#1d4fc4': 'Blau', '#6a1b9a': 'Violett' }
+
+function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln }) {
+  const [sende, setSende] = useState<SendeStand>('bereit')
+  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [zettel, setZettel] = useState<Zettel[]>(() => zettelAus(start.seite, sammeln.max))
+  const [text, setText] = useState('')
+  const [farbe, setFarbe] = useState<string>(SCHUELER_FARBEN[0])
+  /** Kennung des Zettels, der gerade geändert wird (null: neuer Zettel) */
+  const [aendert, setAendert] = useState<string | null>(null)
+  const speicher = useRef<AbgabeSpeicher | null>(null)
+
+  useEffect(() => {
+    const s = erzeugeAbgabeSpeicher({ code, platz: start.platz.platz, hash: start.hash, schluessel: kontext.schluessel, stand0: start.stand, beiStand: setSende })
+    speicher.current = s
+    const jetzt = () => void s.sendeJetzt()
+    const sichtbar = () => document.visibilityState === 'hidden' && jetzt()
+    document.addEventListener('visibilitychange', sichtbar)
+    window.addEventListener('pagehide', jetzt)
+    return () => {
+      document.removeEventListener('visibilitychange', sichtbar)
+      window.removeEventListener('pagehide', jetzt)
+      s.stoppe()
+      speicher.current = null
+    }
+  }, [code, start, kontext.schluessel])
+
+  const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
+  /** Neue Liste merken und gleich senden */
+  const schicke = (neu: Zettel[]) => {
+    setZettel(neu)
+    speicher.current?.melde(zettelSeite(start.seite.id, neu))
+    void speicher.current?.sendeJetzt()
+  }
+  const voll = !aendert && zettel.length >= sammeln.max
+  const absenden = () => {
+    const t = text.trim()
+    if (!t || aus) return
+    if (aendert) schicke(zettel.map((z) => (z.id === aendert ? { ...z, text: t.slice(0, MAX_ZETTEL_TEXT), farbe } : z)))
+    else if (!voll) schicke([...zettel, schuelerZettel(t, farbe)])
+    setText('')
+    setAendert(null)
+  }
+  const aendere = (z: Zettel) => {
+    setAendert(z.id)
+    setText(z.text)
+    setFarbe(z.farbe)
+  }
+  const zurueckziehen = (id: string) => {
+    schicke(zettel.filter((z) => z.id !== id))
+    if (aendert === id) {
+      setAendert(null)
+      setText('')
+    }
+  }
+
+  return (
+    <main className="schueler-seite einschicken">
+      <p className="schueler-kopfzeile">
+        <strong>{platzName(start.platz)}</strong>
+        <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
+        <span className="einschicken-stand" role="status"> · {zeitUm && sende !== 'verloren' ? 'Die Zeit ist um' : SPEICHER_TEXT[sende]}</span>
+      </p>
+      <h1>{sammeln.frage || 'Schreib deine Idee auf einen Zettel'}</h1>
+      <p className="klein">
+        {zettel.length} von {sammeln.max} {sammeln.max === 1 ? 'Zettel' : 'Zetteln'} · {sammeln.namen ? 'An der Tafel steht dein Vorname auf dem Zettel.' : 'An der Tafel steht kein Name auf dem Zettel.'}
+      </p>
+      {aus ? (
+        <p className="schueler-hinweis" role="alert">
+          {sende === 'verloren' ? 'Dieser Name wird auf einem anderen Gerät benutzt.' : 'Die Zeit ist um. Deine Zettel sind angekommen.'}
+        </p>
+      ) : (
+        <section className="einschicken-neu" aria-label={aendert ? 'Zettel ändern' : 'Neuer Zettel'}>
+          <textarea
+            className="einschicken-text"
+            style={{ background: hellerTon(farbe) }}
+            aria-label="Text des Zettels"
+            placeholder={voll ? 'Du hast alle Zettel geschrieben. Du kannst einen ändern oder zurückziehen.' : 'Deine Idee …'}
+            maxLength={MAX_ZETTEL_TEXT}
+            disabled={voll}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="einschicken-farben" role="radiogroup" aria-label="Farbe des Zettels">
+            {SCHUELER_FARBEN.map((f) => (
+              <button key={f} type="button" role="radio" aria-checked={farbe === f} aria-label={FARB_NAMEN[f]} className="einschicken-farbe" style={{ background: hellerTon(f) }} disabled={voll} onClick={() => setFarbe(f)} />
+            ))}
+          </div>
+          <div className="schueler-knoepfe">
+            <button type="button" className="f-knopf haupt" disabled={!text.trim() || voll} onClick={absenden}>
+              {aendert ? 'Änderung senden' : 'Senden'}
+            </button>
+            {aendert && (
+              <button type="button" className="f-knopf" onClick={() => (setAendert(null), setText(''))}>
+                Abbrechen
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {zettel.length > 0 && (
+        <section aria-label="Deine Zettel">
+          <h2>Deine Zettel</h2>
+          <ul className="einschicken-liste">
+            {zettel.map((z) => (
+              <li key={z.id} style={{ background: hellerTon(z.farbe) }} className={aendert === z.id ? 'aendert' : undefined}>
+                <p>{z.text}</p>
+                {!aus && (
+                  <div className="einschicken-zettelknoepfe">
+                    <button type="button" className="f-knopf" aria-label={`„${z.text.slice(0, 30)}“ ändern`} onClick={() => aendere(z)}>
+                      Ändern
+                    </button>
+                    <button type="button" className="f-knopf" aria-label={`„${z.text.slice(0, 30)}“ zurückziehen`} onClick={() => zurueckziehen(z.id)}>
+                      Zurückziehen
+                    </button>
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </main>
   )
 }

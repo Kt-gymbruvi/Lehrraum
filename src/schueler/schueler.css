@@ -235,3 +235,127 @@
 .schueler-gast {
   margin-top: 1.75rem;
 }
+
+/* ---------- Zettel sammeln (Whiteboard-Etappe W4) ---------- */
+.fg-feld {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0.5rem 0 1rem;
+  font-weight: 600;
+}
+.fg-feld input {
+  min-height: 3.5rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-weight: 400;
+  color: var(--text);
+  background: var(--leiste);
+  border: 1px solid var(--linie-aus);
+  border-radius: 0.9rem;
+}
+.fg-name {
+  margin: 0.25rem 0 0.5rem;
+}
+.fg-zettel {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(7rem, 1fr));
+  gap: 0.5rem;
+}
+.fg-zettel li {
+  min-height: 5.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.35rem;
+  box-shadow: 0 1px 3px rgb(20 30 50 / 0.12);
+  color: #1d2433;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.fg-zettel li.gelegt {
+  opacity: 0.55; /* liegt schon auf der Tafel */
+}
+.einschicken h1 {
+  font-size: 1.6rem;
+  margin: 0.75rem 0 0.25rem;
+}
+.einschicken h2 {
+  font-size: 1.1rem;
+  margin: 1.5rem 0 0.5rem;
+}
+.einschicken-stand {
+  color: var(--text-2);
+}
+.einschicken-neu {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.einschicken-text {
+  min-height: 9rem;
+  padding: 1rem;
+  font: inherit;
+  font-size: 1.25rem;
+  color: #1d2433;
+  border: none;
+  border-radius: 0.5rem;
+  box-shadow: 0 2px 8px rgb(20 30 50 / 0.15);
+  resize: vertical;
+}
+.einschicken-text:disabled {
+  opacity: 0.6;
+}
+.einschicken-farben {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+.einschicken-farbe {
+  width: 3.5rem; /* 56 px */
+  height: 3.5rem;
+  border-radius: 50%;
+  border: 2px solid rgb(20 30 50 / 0.15);
+  cursor: pointer;
+}
+.einschicken-farbe[aria-checked='true'] {
+  border: 4px solid var(--gewaehlt);
+}
+.einschicken-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+.einschicken-liste li {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-height: 9rem;
+  padding: 0.75rem;
+  border-radius: 0.4rem;
+  box-shadow: 0 2px 6px rgb(20 30 50 / 0.15);
+  color: #1d2433;
+  overflow-wrap: anywhere;
+}
+.einschicken-liste li.aendert {
+  outline: 3px solid var(--gewaehlt);
+}
+.einschicken-liste p {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.einschicken-zettelknoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+.einschicken-zettelknoepfe .f-knopf {
+  min-height: 2.75rem; /* 44 px */
+  font-size: 0.9rem;
+}

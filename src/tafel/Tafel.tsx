@@ -16,7 +16,7 @@ import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, type Blatt } from '../kern/blatt.ts'
 import { geaendert, vorlageAus, type Klasse } from '../kern/klassen.ts'
-import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder } from '../kern/modell.ts'
+import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
 import type { Radierer } from '../kern/radieren.ts'
 import { istFarbwert, mitEigenerFarbe, normiereFarbe } from '../kern/farben.ts'
@@ -33,6 +33,7 @@ import { istBilddatei, nimmBild, SCHUELER_BILD } from './bilder.ts'
 import { exportierePdf, importierePdf, istPdf, kannTeilen, ladeHerunter, pdfName, teile } from './pdf.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Suche } from './Suche.tsx'
+import { zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
 import type { Fund } from '../kern/suche.ts'
 import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
@@ -817,6 +818,17 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const uebersichtOffen = useRef(false)
   uebersichtOffen.current = uebersicht || freigabeOffen
 
+  // ---------- Eingeschickte Zettel (Mitmachen „Zettel sammeln“) ----------
+  /** Legt die Zettel als Raster in einem Abschnitt in die Mitte des sichtbaren Ausschnitts – ein Schritt im Verlauf */
+  const legeZettel = (eingang: { vorname: string; zettel: Zettel[] }[], sammeln: Sammeln) => {
+    const b = flaeche.current?.clientWidth || 800
+    const h = flaeche.current?.clientHeight || 600
+    const [mx, my] = zuTafel(kamera, b / 2, h / 2)
+    const neu = zettelAufDieTafel(eingang, sammeln, mx, my, '#1d4fc4')
+    if (!neu.length) return
+    fuehreAus({ art: 'hinzufuegen', elemente: neu })
+  }
+
   // ---------- Seiten ----------
   const blaettern = (tun: (b: Seitenfolge) => Seitenfolge) => {
     setAuswahl([])
@@ -1559,6 +1571,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           klasse={klasse}
           seite={fuerSchueler(seite, format)}
           beiUebernehmen={uebernimmSeiten}
+          beiZettel={legeZettel}
           beiSchliessen={() => setFreigabeOffen(false)}
         />
       )}

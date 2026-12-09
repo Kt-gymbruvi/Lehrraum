@@ -5,6 +5,7 @@ import {
   type FreigabeMerk, type Sitzungsdaten,
 } from '../kern/sitzung.ts'
 import type { Schueler } from '../kern/klassen.ts'
+import type { Sammeln } from '../kern/sammeln.ts'
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
 import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
@@ -43,11 +44,12 @@ export const freigabeAdresse = (f: Pick<Freigabe, 'code' | 'schluesselText'>): s
 // ---------- Starten und Wiederfinden ----------
 /** Legt eine Freigabe an: Namensliste (und Vorlage) verschlüsselt, Plätze zufällig, Zeit in Minuten ab jetzt */
 /** gaeste: zusätzliche Plätze „Gast 1“, „Gast 2“ … für Schüler, die nicht in der Liste stehen */
-export async function starteFreigabe(klasseId: string, klasse: string, schueler: Schueler[], minuten: number, vorlage?: Seite, gaeste = 0): Promise<Freigabe> {
+/** sammeln: statt einer Seite zum Bearbeiten schicken die Schüler Zettel zu einer Frage ein (dann ohne Aufgabenblatt) */
+export async function starteFreigabe(klasseId: string, klasse: string, schueler: Schueler[], minuten: number, vorlage?: Seite, gaeste = 0, sammeln?: Sammeln): Promise<Freigabe> {
   const code = neuerSitzungsCode()
   const schluesselText = neuerSitzungsSchluessel()
   const schluessel = await sitzungsSchluessel(schluesselText)
-  const daten = neueSitzungsdaten(klasse, schueler, vorlage, gaeste)
+  const daten = neueSitzungsdaten(klasse, schueler, vorlage, gaeste, sammeln)
   if (!daten.plaetze.length) throw new Error('Die Klasse hat noch keine Namen.')
   // Bilder und PDF-Seiten des Aufgabenblatts: zuerst alle verschlüsseln (so scheitert zu Große schon vor dem Anlegen)
   const dateiIds = daten.vorlage ? [...benutzteDateien([daten.vorlage])] : []

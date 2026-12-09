@@ -29,7 +29,7 @@ const nah = (p: number[], q: number[]) => p.forEach((v, i) => expect(v).toBeClos
 
 describe('Datenmodell Version 14 und 15', () => {
   it('nimmt Verbinder und Abschnitte an; Verbinder ohne Enden fallen weg, Abschnitte liegen hinten', () => {
-    expect(TAFEL_VERSION).toBe(15)
+    expect(TAFEL_VERSION).toBe(16)
     const a = zettel('a', 0, 0)
     const b = zettel('b', 400, 0)
     const v = neuerVerbinder(a, b, { ...stil, spitzen: 'beide', linie: 'gestrichelt' })
@@ -49,7 +49,7 @@ describe('Datenmodell Version 14 und 15', () => {
     expect(e[0]).toEqual(abschnitt('s', -50, -50, 800, 400))
     // Version 13 wird unverändert übernommen, Neueres nicht geraten
     expect(roh([a], 13)!.seiten[0].elemente).toEqual([a])
-    expect(roh([a], 16)).toBeNull()
+    expect(roh([a], 17)).toBeNull()
   })
 })
 

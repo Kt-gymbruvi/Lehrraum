@@ -4,6 +4,7 @@
 // dem `#` der Adresse und geht nie an einen Server. Namensliste und Schülerseiten werden damit auf dem Gerät
 // verschlüsselt; der Server sieht nur Platzkennungen (zufällig je Sitzung) und verschlüsselte Daten.
 
+import { pruefeSammeln, type Sammeln } from './sammeln.ts'
 import { b64, entschluessele, unb64, verschluessele, type Box } from './tresor.ts'
 import { kopiere } from './seiten.ts'
 import { neueId, neueSeite, neuesTafelbild, pruefeTafel, type Element, type Seite, type Text } from './modell.ts'
@@ -136,8 +137,11 @@ export const pruefeAbgabeSeite = (roh: unknown): Seite | null => pruefeSeite(roh
 
 export type Platz = { platz: string; vorname: string; nachname: string; /** Platz für Schüler, die nicht in der Liste stehen */ gast?: true }
 
-/** Inhalt der verschlüsselten Sitzungsdaten: Klasse, Plätze mit Namen, auf Wunsch eine Vorlage als Hintergrund */
-export type Sitzungsdaten = { schema: typeof SITZUNG_SCHEMA; version: typeof SITZUNG_VERSION; klasse: string; plaetze: Platz[]; vorlage?: Seite }
+/**
+ * Inhalt der verschlüsselten Sitzungsdaten: Klasse, Plätze mit Namen, auf Wunsch eine Vorlage als Hintergrund –
+ * oder (statt einer Seite zum Bearbeiten) eine Sammlung von Zetteln zu einer Frage (`sammeln`, Etappe W4).
+ */
+export type Sitzungsdaten = { schema: typeof SITZUNG_SCHEMA; version: typeof SITZUNG_VERSION; klasse: string; plaetze: Platz[]; vorlage?: Seite; sammeln?: Sammeln }
 
 /** Plätze für alle Schüler der Klasse (nach Namen sortiert), jeder mit neuer, zufälliger Platzkennung – nicht die Schülerkennung */
 export function neuePlaetze(schueler: Schueler[], gaeste = 0): Platz[] {
@@ -147,9 +151,10 @@ export function neuePlaetze(schueler: Schueler[], gaeste = 0): Platz[] {
   return [...namen, ...gaesteListe]
 }
 
-export function neueSitzungsdaten(klasse: string, schueler: Schueler[], vorlage?: Seite, gaeste = 0): Sitzungsdaten {
-  const v = vorlage ? pruefeSchuelerSeite(vorlage) : null
-  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: klasse.slice(0, 80), plaetze: neuePlaetze(schueler, gaeste), ...(v ? { vorlage: v } : {}) }
+export function neueSitzungsdaten(klasse: string, schueler: Schueler[], vorlage?: Seite, gaeste = 0, sammeln?: Sammeln): Sitzungsdaten {
+  const v = vorlage && !sammeln ? pruefeSchuelerSeite(vorlage) : null // beim Sammeln gibt es kein Aufgabenblatt
+  const s = sammeln ? pruefeSammeln(sammeln) : null
+  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: klasse.slice(0, 80), plaetze: neuePlaetze(schueler, gaeste), ...(v ? { vorlage: v } : {}), ...(s ? { sammeln: s } : {}) }
 }
 
 /** Prüft entschlüsselte Sitzungsdaten; null bei allem Unbrauchbaren */
@@ -170,8 +175,9 @@ export function pruefeSitzungsdaten(roh: unknown): Sitzungsdaten | null {
     plaetze.push({ platz: p.platz, vorname, nachname, ...(p.gast === true ? { gast: true as const } : {}) })
     if (plaetze.length >= MAX_PLAETZE) break
   }
-  const vorlage = r.vorlage === undefined ? null : pruefeSchuelerSeite(r.vorlage)
-  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: r.klasse.slice(0, 80), plaetze, ...(vorlage ? { vorlage } : {}) }
+  const sammeln = r.sammeln === undefined ? null : pruefeSammeln(r.sammeln)
+  const vorlage = r.vorlage === undefined || sammeln ? null : pruefeSchuelerSeite(r.vorlage)
+  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: r.klasse.slice(0, 80), plaetze, ...(vorlage ? { vorlage } : {}), ...(sammeln ? { sammeln } : {}) }
 }
 
 export const verschluesseleSitzung = (schluessel: CryptoKey, daten: Sitzungsdaten): Promise<Box> => verschluessele(schluessel, daten)

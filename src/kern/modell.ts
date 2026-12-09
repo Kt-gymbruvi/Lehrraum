@@ -16,7 +16,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 15
+export const TAFEL_VERSION = 16
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -125,6 +125,8 @@ export type Zettel = Gemeinsam & {
   groesse: number
   /** Farbe aus der Palette – gezeichnet wird ihr heller Ton */
   farbe: string
+  /** Vorname des Schülers, der den Zettel eingeschickt hat – klein unten auf dem Zettel (seit Version 16) */
+  autor?: string
   /** Drehung in Grad im Uhrzeigersinn um die linke obere Ecke (fehlt: 0) */
   drehung?: number
 }
@@ -309,6 +311,8 @@ export const MAX_TEXT = 2000
 export const MAX_BLOCKTEXT = 1000
 /** Längste Beschriftung eines Verbinders und längster Titel eines Abschnitts */
 export const MAX_BESCHRIFTUNG = 200
+/** Längster Name auf einem eingeschickten Zettel */
+export const MAX_AUTOR = 40
 
 /** Zufällige Kennung; crypto.randomUUID fehlt auf http-Seiten (Test im WLAN), deshalb getRandomValues. */
 export function neueId(): string {
@@ -492,7 +496,8 @@ function pruefeElement(x: unknown): Element | null {
   if (x.art === 'zettel') {
     if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || typeof x.text !== 'string') return null
     const groesse = istZahl(x.groesse) && x.groesse >= 6 && x.groesse <= 400 ? x.groesse : 24
-    return { art: 'zettel', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, text: x.text.slice(0, MAX_BLOCKTEXT), groesse, farbe: x.farbe, ...zusatz(x, true) }
+    const autor = typeof x.autor === 'string' ? x.autor.trim().slice(0, MAX_AUTOR) : ''
+    return { art: 'zettel', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, text: x.text.slice(0, MAX_BLOCKTEXT), groesse, farbe: x.farbe, ...(autor ? { autor } : {}), ...zusatz(x, true) }
   }
   if (x.art === 'verbinder') {
     if (!istKennung(x.von) || !istKennung(x.nach) || x.von === x.nach || !istStaerke(x.staerke) || !Array.isArray(x.punkte)) return null
@@ -526,7 +531,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 15.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 16.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -535,7 +540,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

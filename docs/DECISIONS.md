@@ -4,6 +4,13 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Whiteboard-Bausteine W4: Zettel sammeln über Mitmachen (Datenmodell Version 16)
+- **Vorname als Feld des Zettels (`autor?`) → Version 16**, statt als Textzeile im Zettel: Er bleibt klein und unten, wächst nicht mit dem Text und lässt sich nicht versehentlich überschreiben. Ein Gerät mit Version 15 hätte ihn beim Abgleich still verworfen, darum neue Version.
+- **Keine neue Migration:** Die Abgabe bleibt eine verschlüsselte Seite (`lr_abgaben`), die nur Zettel enthält; die Sitzungsdaten tragen zusätzlich `sammeln` (Frage, Höchstzahl, Namen) – `SITZUNG_VERSION` bleibt 1, ältere Sitzungen haben das Feld einfach nicht.
+- **Eingehende Zettel werden bereinigt** (`zettelAus`): nur Text und Farbe aus fünf festen Farben, höchstens die Höchstzahl, kein `autor`, kein `gesperrt`. Den Vornamen setzt erst die Tafel der Lehrkraft – eine veränderte Schülerseite kann so keinen fremden Namen unterschieben.
+- **„Auf die Tafel“ legt nur Neues:** Bereits gelegte Zettel (erkannt an Platz, Kennung, Farbe und Text) werden nicht doppelt gelegt; ein geänderter Zettel gilt als neu. Jeder Druck ist ein eigener Abschnitt und ein Schritt im Verlauf.
+- **Standard „ohne Namen“:** schützt Schüler bei Meinungsfragen; die Lehrkraft sieht im Fenster trotzdem, von wem ein Zettel ist. Höchstzahl als feste Stufen (1, 3, 5, 10) statt freiem Feld – große Knöpfe statt Tastatur am Board.
+
 ## 2026-12-09 – Whiteboard-Bausteine W3: Zellfarben, Wärmebild, Suchen, Sperren, Ausrichten (Datenmodell Version 15)
 - **Alles noch in Version 15** (noch nicht veröffentlicht): `gesperrt?` an jedem Element, an der Tabelle `zellFarben?` (je Zelle heller Ton oder null, nur gespeichert, wenn eine Zelle gefärbt ist) und `waerme?` (`spalten` | `zeilen`). Unbekannte Werte fallen beim Prüfen weg.
 - **Zellfarbe über das Füllwerkzeug**, nicht über einen neuen Knopf: Tippen in eine Zelle färbt sie im hellen Ton der gewählten Farbe (Text bleibt lesbar), dieselbe Farbe noch einmal nimmt sie weg. Eine eigene Zellfarbe geht dem Wärmebild vor.
