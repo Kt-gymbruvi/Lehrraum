@@ -34,6 +34,7 @@ import { exportierePdf, importierePdf, istPdf, kannTeilen, ladeHerunter, pdfName
 import { Symbol } from '../ui/Symbol.tsx'
 import { Suche } from './Suche.tsx'
 import { zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
+import { kannText } from '../kern/bloecke.ts'
 import { kannNachPunktenOrdnen, mitPunkten, nachPunktenOrdnen, ohnePunkte, optionenAus } from '../kern/abstimmen.ts'
 import type { Fund } from '../kern/suche.ts'
 import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
@@ -127,6 +128,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const [formwahl, setFormwahl] = useState<Formwahl>({ gefuellt: STANDARD_EINSTELLUNGEN.gefuellt, hell: STANDARD_EINSTELLUNGEN.hell, linienart: STANDARD_EINSTELLUNGEN.linienart, beidseitig: STANDARD_EINSTELLUNGEN.beidseitig })
   const [eigeneFarben, setEigeneFarben] = useState<string[]>([])
   const [auswahlRoh, setAuswahl] = useState<string[]>([])
+  /** Auftrag an die Zeichenfläche: dieses Element beschreiben (Knopf „T“ an der Auswahl) */
+  const [bearbeiten, setBearbeiten] = useState<{ id: string; n: number } | null>(null)
   const [speicher, setSpeicher] = useState<Speicherstand>('laedt')
   const [abgleich, setAbgleich] = useState<Abgleichstand>('nur-hier')
   const [abgleichFehler, setAbgleichFehler] = useState('')
@@ -1238,7 +1241,19 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       setMeldung({ text: 'Gesperrt. Entsperren: lange drücken oder rechts klicken.' })
     },
   }
+  // Knopf „T“: Text, Titel oder Beschriftung des einen ausgewählten Elements schreiben (statt Doppeltippen)
+  const einzeln = gewaehlte.length === 1 ? gewaehlte[0] : null
+  const beschreibbar = einzeln && !einzeln.gesperrt && (einzeln.art === 'text' || einzeln.art === 'zettel' || einzeln.art === 'abschnitt' || einzeln.art === 'verbinder' || (einzeln.art === 'form' && kannText(einzeln))) ? einzeln : null
+  const textKnoepfe: Befehlsknopf[] = beschreibbar
+    ? [{
+        name: beschreibbar.art === 'abschnitt' ? 'Titel bearbeiten' : beschreibbar.art === 'verbinder' ? 'Beschriftung bearbeiten' : 'Text bearbeiten',
+        symbol: 'text',
+        titel: beschreibbar.art === 'abschnitt' ? 'Titel des Abschnitts schreiben oder ändern' : beschreibbar.art === 'verbinder' ? 'Beschriftung des Verbinders schreiben oder ändern' : 'Text schreiben oder ändern (geht auch mit Doppeltippen)',
+        tun: () => setBearbeiten((b) => ({ id: beschreibbar.id, n: (b?.n ?? 0) + 1 })),
+      }]
+    : []
   const auswahlKnoepfe: Befehlsknopf[] = [
+    ...textKnoepfe,
     { name: 'Kopieren', symbol: 'kopieren', titel: 'Kopieren – einfügen lässt es sich auch in einer anderen Tafel (Strg + C)', tun: () => kopiereAuswahl() },
     { name: 'Ausschneiden', symbol: 'ausschneiden', titel: 'Ausschneiden (Strg + X)', tun: () => schneideAus() },
     { name: 'Auswahl duplizieren', symbol: 'duplizieren', titel: 'Duplizieren (Strg + D)', tun: dopple },
@@ -1523,6 +1538,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               begrenze={begrenze}
               instrumente={instrumente}
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
+              bearbeiten={bearbeiten ?? undefined}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}

@@ -1,12 +1,16 @@
 # Projektstand – Lehrraum
 
 Stand: 09.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W5 und den Nachbesserungen, Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 43 Testdateien, 553 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 43 Testdateien, 554 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Knopf „T“ an der Auswahl – noch nicht veröffentlicht (am Gerät ungeprüft)
+- Ist genau ein Element mit Text ausgewählt (Abschnitt, Zettel, Form mit Text, Verbinder, Textfeld), steht vorn in der Leiste an der Auswahl ein **„T“**: „Titel bearbeiten“, „Beschriftung bearbeiten“ bzw. „Text bearbeiten“. Er öffnet dasselbe Eingabefeld wie ein Doppeltipp – Wunsch der Lehrkraft, weil Doppeltippen mit Finger und Stift am Board unzuverlässig ist. Nicht bei Gesperrtem, nicht bei mehreren Elementen.
+- Tests: ein neuer Test in `verbinder.test.tsx` (Abschnitt, Zettel, Verbinder; kein Knopf bei zwei Elementen). 554 Tests grün, Build grün. Im Browser (Chromium) Abschnitt antippen → „T“ → Titel schreiben durchgespielt, keine Fehler. **Am iPad/SMART Board ungeprüft.**
 
 ## Whiteboard-Bausteine, Etappe W5: Abstimmen mit Punkten (Datenmodell Version 17) – veröffentlicht am 09.12.2026 (am Gerät ungeprüft)
 - **Freigabefenster „Mitmachen“** hat eine dritte Art **„Abstimmen“**: zur Wahl stehen die ausgewählten Zettel und alle Zettel in ausgewählten Abschnitten, ohne Auswahl alle Zettel der gezeigten Seite (höchstens 40). Die Frage kommt aus dem Titel des Abschnitts (änderbar); Punkte je Schüler 1, 3 oder 5 (Start 3). Neue Freigabe mit eigenem QR-Code.

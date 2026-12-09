@@ -4,6 +4,9 @@ Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Altern
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
 
+## 2026-12-09 – Knopf „T“ an der Auswahl
+- **Text schreiben ohne Doppeltippen** (Wunsch der Lehrkraft): Bei genau einem ausgewählten Element mit Text steht ein „T“ vorn in der Leiste an der Auswahl. Er gilt für alle Elemente mit Text (Abschnitt, Zettel, Form mit Text, Verbinder, Textfeld), nicht nur für Abschnitte (Entscheidung der Lehrkraft), damit es überall gleich geht. Tabellen bleiben beim Antippen der Zelle, weil der Knopf nicht wüsste, welche Zelle gemeint ist.
+
 ## 2026-12-09 – Whiteboard-Bausteine W5: Abstimmen mit Punkten (Datenmodell Version 17)
 - **Neue Freigabe statt Umschalten in der laufenden Sitzung** (Entscheidung der Lehrkraft): Die Sitzungsdaten lassen sich ohne neue Migration nicht nachträglich ändern; ein Umweg über den Bildspeicher wäre fehleranfällig. Vorteil: Die Lehrkraft sortiert und fasst vorher an der Tafel zusammen, und es geht auch mit selbst geschriebenen Zetteln. Nachteil: noch einmal scannen.
 - **Punkte am Zettel gespeichert** (`punkte?`, Version 17, Entscheidung der Lehrkraft): Sie bleiben nach dem Ende sichtbar, auf allen Geräten, und „Nach Punkten ordnen“ geht jederzeit. Plakette oben rechts, dunkelblau; 0 Punkte grau, damit man sieht, dass abgestimmt wurde.

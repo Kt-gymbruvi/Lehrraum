@@ -281,6 +281,39 @@ describe('Verbinder und Abschnitte an der Tafel', () => {
     await waitFor(async () => expect((await seite())[2]).toMatchObject({ eckig: true, beschriftung: 'Glucose' }))
   })
 
+  it('Knopf „T“ an der Auswahl: Titel, Text und Beschriftung schreiben ohne Doppeltippen', async () => {
+    const nutzer = userEvent.setup()
+    const a = zettel('a', 1000, 100)
+    const b = zettel('b', 1400, 100)
+    await auf([abschnitt('s', 0, 0, 800, 600), a, b, neuerVerbinder(a, b, stil)])
+    await nutzer.click(knopf('Auswahl'))
+    // Abschnitt: einmal auf die Titelleiste tippen, dann „Titel bearbeiten“
+    tippe(300, 20)
+    await nutzer.click(await screen.findByRole('button', { name: 'Titel bearbeiten' }))
+    const feld = await screen.findByRole('textbox', { name: 'Titel des Abschnitts' })
+    expect(feld).toHaveValue('Teil')
+    await nutzer.clear(feld)
+    await nutzer.type(feld, 'Fotosynthese{Enter}')
+    await waitFor(async () => expect((await seite())[0]).toMatchObject({ titel: 'Fotosynthese' }))
+    // Zettel
+    tippe(1090, 190)
+    await nutzer.click(await screen.findByRole('button', { name: 'Text bearbeiten' }))
+    const z = await screen.findByRole('textbox', { name: 'Text auf dem Zettel' })
+    await nutzer.clear(z)
+    await nutzer.type(z, 'Licht')
+    fireEvent.blur(z)
+    await waitFor(async () => expect((await seite())[1]).toMatchObject({ text: 'Licht' }))
+    // Verbinder
+    tippe(1290, 190)
+    await nutzer.click(await screen.findByRole('button', { name: 'Beschriftung bearbeiten' }))
+    await nutzer.type(await screen.findByRole('textbox', { name: 'Beschriftung des Verbinders' }), 'Glucose{Enter}')
+    await waitFor(async () => expect((await seite())[3]).toMatchObject({ beschriftung: 'Glucose' }))
+    // zwei Elemente ausgewählt: kein Knopf
+    fireEvent.keyDown(window, { key: 'a', ctrlKey: true })
+    await screen.findByRole('button', { name: 'Ausschneiden' })
+    expect(screen.queryByRole('button', { name: /bearbeiten$/ })).toBeNull()
+  })
+
   it('Löschen eines Zettels nimmt den Verbinder mit; Rückgängig holt beide zurück', async () => {
     const nutzer = userEvent.setup()
     const a = zettel('a', 100, 100)

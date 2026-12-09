@@ -105,6 +105,8 @@ type Props = {
    * Einträge für die Stelle (Tafel-Koordinaten), `tabelle`: dazu „Tabelle hier“. Fehlt: kein Menü (z. B. auf der Bühne).
    */
   kontext?: { punkte: (tx: number, ty: number) => Menuepunkt[]; tabelle?: boolean }
+  /** Ein Element beschreiben wie nach einem Doppeltipp (Knopf „T“ an der Auswahl); `n` zählt bei jedem Druck hoch */
+  bearbeiten?: { id: string; n: number }
 }
 
 /** So nah (Bildschirm-Pixel) muss ein Strich an einer Kante beginnen, damit er angelegt wird */
@@ -259,7 +261,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, instrumente = KEINE, kontext, bearbeiten }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -758,6 +760,18 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     setEditor({ id: t.id, x: 0, y: 0, groesse: t.art === 'abschnitt' ? titelGroesse(t) : beschriftungsGroesse(t), farbe: DUNKEL, text, vorher: null, titel: t })
   }
   const bearbeiteBlock = (b: Form | Zettel) => (b.art === 'zettel' ? bearbeiteZettel(b) : bearbeiteForm(b))
+  // Knopf „T“ an der Auswahl: dasselbe wie ein Doppeltipp, nur ohne Zielen (gut mit Finger und Stift am Board)
+  const bearbeitetBis = useRef(bearbeiten?.n ?? 0)
+  useEffect(() => {
+    if (!bearbeiten || bearbeiten.n === bearbeitetBis.current) return
+    bearbeitetBis.current = bearbeiten.n
+    const e = stand.current.elemente.find((x) => x.id === bearbeiten.id)
+    if (!e || e.gesperrt) return
+    if (e.art === 'text') bearbeite(e)
+    else if (e.art === 'verbinder' || e.art === 'abschnitt') bearbeiteTitel(e)
+    else if (e.art === 'zettel' || (e.art === 'form' && kannText(e))) bearbeiteBlock(e)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- nur auf einen neuen Druck hin
+  }, [bearbeiten?.n])
   /** Eine Zelle der Tabelle beschreiben */
   function bearbeiteZelle(t: Tabelle, r: number, s: number) {
     const l = zellLage(t, r, s)
