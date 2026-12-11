@@ -53,6 +53,11 @@ Stand: 20.11.2026 · Entwurf, Entscheidungen der Lehrkraft eingetragen · Etappe
 ## Entschieden (21.11.2026, Lehrkraft, später am Tag)
 9. **Aufgabenblatt mit Bildern und PDF-Seiten:** Bilder, Hintergrundbild und importierte PDF-Seiten gehen mit. Sie werden auf dem Gerät der Lehrkraft mit dem Sitzungsschlüssel verschlüsselt (fester „Platz“ `vorlage`) und in `lr_vorlagebilder` abgelegt (Migration 019, höchstens 12 Bilder, 2,5 Mio. Zeichen je Bild, 20 Mio. zusammen). Schüler holen sie beim Start einzeln, laden sie nicht erneut hoch und zählen sie nicht zu ihren 8 Fotos. Scheitert das Hochladen, wird die Freigabe wieder gelöscht.
 
+## Gebaut (11.12.2026, Lehrkraft: „1 bis 3 bauen“)
+10. **Fertig und Hilfe:** Knöpfe auf der Schreibseite, Meldung verschlüsselt in der Abgabe, Zeichen an der Kachel.
+11. **Filter der Übersicht:** Alle, Hilfe, Fertig, Noch nichts.
+12. **Alle Augen nach vorn:** Pause der Freigabe (Migration 022), Schülergeräte zeigen nur den Hinweis. Dazu folgen die Schülergeräte jetzt dem verlängerten Ende.
+
 ## Offene Entscheidungen
 5. **Erledigt (09.12.2026):** Datenschutz mit der Schulleitung geklärt, alles in Ordnung. ~~Schülerarbeiten (auch verschlüsselt) auf dem Server und Namen im QR-Code-Fluss mit Schulleitung/Datenschutzbeauftragten klären, bevor es im Unterricht läuft.~~
 6. Missbrauch: Wer den QR-Code fotografiert, kommt hinein. Gegenmaßnahmen: kurze Dauer, belegte Namen, Lehrkraft kann Plätze sperren, Code nur auf dem Beamer.

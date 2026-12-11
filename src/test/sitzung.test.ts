@@ -160,6 +160,18 @@ describe('Seiten der Schüler', () => {
     expect(await oeffneAbgabe(await sitzungsSchluessel(neuerSitzungsSchluessel()), box, 'platz1')).toBeNull()
   })
 
+  it('trägt „Fertig“ oder „Hilfe“ verschlüsselt mit; Unbekanntes fällt beim Öffnen weg', async () => {
+    const schluessel = await sitzungsSchluessel(neuerSitzungsSchluessel())
+    const seite = neueSeite([strich('s1')])
+    expect((await oeffneAbgabe(schluessel, await verschluesseleAbgabe(schluessel, 'p1', seite, 1, 'hilfe'), 'p1'))?.meldung).toBe('hilfe')
+    expect((await oeffneAbgabe(schluessel, await verschluesseleAbgabe(schluessel, 'p1', seite, 1), 'p1'))?.meldung).toBeUndefined()
+    const fremd = await oeffneAbgabe(schluessel, await verschluesseleAbgabe(schluessel, 'p1', seite, 1, 'alles' as never), 'p1')
+    expect(fremd?.seite.elemente).toHaveLength(1)
+    expect(fremd?.meldung).toBeUndefined()
+    const box = await verschluesseleAbgabe(schluessel, 'p1', seite, 1, 'fertig')
+    expect(box.daten).not.toContain('fertig')
+  })
+
   it('wirft bei ungültiger oder zu großer Seite', async () => {
     const schluessel = await sitzungsSchluessel(neuerSitzungsSchluessel())
     await expect(verschluesseleAbgabe(schluessel, 'p', { id: 5 } as never, 1)).rejects.toThrow()

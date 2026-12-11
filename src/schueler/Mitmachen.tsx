@@ -5,10 +5,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import { benutzteDateien, neueId, neueSeite, type Seite } from '../kern/modell.ts'
 import { kopiere } from '../kern/seiten.ts'
-import { MAX_SCHUELER_BILDER, VORLAGE_PLATZ, bildTyp, geheimnisHash, istSitzungsCode, istSitzungsSchluessel, neuesPlatzGeheimnis, oeffneAbgabe, oeffneBild, oeffneSitzung, platzName, restSekunden, sitzungsSchluessel, verschluesseleBild, type Platz, type Sitzungsdaten } from '../kern/sitzung.ts'
+import { MAX_SCHUELER_BILDER, VORLAGE_PLATZ, bildTyp, geheimnisHash, istSitzungsCode, istSitzungsSchluessel, neuesPlatzGeheimnis, oeffneAbgabe, oeffneBild, oeffneSitzung, platzName, restSekunden, sitzungsSchluessel, verschluesseleBild, type Meldung, type Platz, type Sitzungsdaten } from '../kern/sitzung.ts'
 import { erzeugeAbgabeSpeicher, type AbgabeSpeicher, type SendeStand } from '../speicher/abgabe.ts'
 import { bytesVon, ladeDatei, legeDateiAb } from '../speicher/dateien.ts'
-import { abgabeLaden, bildSpeichern, bilderLaden, fehlerText, mitmachenLaden, platzBelegen, serverVorhanden, vorlageBildLaden } from '../speicher/server.ts'
+import { abgabeLaden, bildSpeichern, bilderLaden, fehlerText, mitmachenLaden, mitmachenStand, platzBelegen, serverVorhanden, vorlageBildLaden } from '../speicher/server.ts'
 import Tafel from '../tafel/Tafel.tsx'
 import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
@@ -32,6 +32,23 @@ type Start = {
   seiten?: Seite[]
   /** gespeicherte Seiten vom Server, falls der Schüler seine Gruppe erst noch (wieder) wählt */
   gespeichert?: Seite[]
+  /** „Fertig“ oder „Hilfe“, wie es schon auf dem Server liegt */
+  meldung?: Meldung
+}
+
+/** Ist die Zeit um? Folgt dem Ende, wenn die Lehrkraft verlängert (das Ende kommt mit dem Stand der Freigabe) */
+function useZeitUm(ende: string): [boolean, (x: boolean) => void] {
+  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende }, new Date()) <= 0)
+  useEffect(() => {
+    if (restSekunden({ beginn: '', ende }, new Date()) > 0) setZeitUm(false)
+  }, [ende])
+  return [zeitUm, setZeitUm]
+}
+
+/** Gleiche belegte Plätze? (sonst bliebe der Kontext gleich und nichts wird neu gezeichnet) */
+const gleicheBelegung = (alt: Set<string>, neu: { platz: string; belegt: boolean }[]) => {
+  const b = neu.filter((p) => p.belegt)
+  return b.length === alt.size && b.every((p) => alt.has(p.platz))
 }
 
 const SPEICHER_TEXT: Record<SendeStand, string> = {
@@ -135,7 +152,7 @@ export default function Mitmachen() {
       const v = k.daten.verteilen
       if (v) {
         // Seiten an Gruppen: Zuteilung der Lehrkraft, sonst die schon gewählte Gruppe, sonst kommt die Gruppenwahl
-        const basis: Start = { platz, geheimnis, hash, seite: neueSeite(), stand: zeile?.stand ?? 0, bilder, gespeichert: alt?.seiten ?? [] }
+        const basis: Start = { platz, geheimnis, hash, seite: neueSeite(), stand: zeile?.stand ?? 0, bilder, gespeichert: alt?.seiten ?? [], ...(alt?.meldung ? { meldung: alt.meldung } : {}) }
         const frueher = alt?.gruppe && v.gruppen.some((g) => g.id === alt.gruppe) && darfGruppeWaehlen(v, platz.platz) ? alt.gruppe : undefined
         const gruppe = gruppeVonPlatz(v, platz.platz)?.id ?? frueher
         setStart(gruppe ? await mitGruppe(code, k, v, basis, gruppe) : basis)
@@ -143,7 +160,7 @@ export default function Mitmachen() {
       }
       const seite = alt?.seite ?? startSeite(k.daten)
       await holeVorlageBilder(code, k, [seite], bilder)
-      setStart({ platz, geheimnis, hash, seite, stand: zeile?.stand ?? 0, bilder })
+      setStart({ platz, geheimnis, hash, seite, stand: zeile?.stand ?? 0, bilder, ...(alt?.meldung ? { meldung: alt.meldung } : {}) })
       return true
     },
     [code],
@@ -176,26 +193,43 @@ export default function Mitmachen() {
     }
   }, [gueltig, code, schluessel, ladeNeu, beginne])
 
-  // Namensliste aktuell halten: Gibt die Lehrkraft einen Namen frei (Gerät gewechselt), wird er hier von selbst antippbar
+  // Stand der Freigabe alle paar Sekunden: Ende (falls die Lehrkraft verlängert), „Alle Augen nach vorn“ und belegte
+  // Namen (gibt die Lehrkraft einen Namen frei, wird er in der Liste von selbst antippbar)
+  const [pause, setPause] = useState(false)
   const schluesselJetzt = kontext?.schluessel
-  const listeOffen = !!schluesselJetzt && !start && !frage
+  const listeOffen = useRef(false)
+  listeOffen.current = !!kontext && !start && !frage
   useEffect(() => {
-    if (!listeOffen || !schluesselJetzt) return
+    if (!schluesselJetzt) return
     let weg = false
-    const uhr = window.setInterval(() => {
-      if (document.visibilityState === 'hidden') return
-      void ladeNeu(schluesselJetzt).then(
-        (k) => {
+    let laeuft = false
+    const holen = async () => {
+      if (laeuft || document.visibilityState === 'hidden') return
+      laeuft = true
+      try {
+        const st = await mitmachenStand(code)
+        if (weg) return
+        setPause(st.pause)
+        setKontext((k) => (!k || (k.ende === st.ende && gleicheBelegung(k.belegt, st.plaetze)) ? k : { ...k, ende: st.ende, belegt: new Set(st.plaetze.filter((p) => p.belegt).map((p) => p.platz)) }))
+      } catch {
+        // Server noch ohne Migration 022 (oder kurz keine Verbindung): die Namensliste über den großen Abruf
+        if (!listeOffen.current) return
+        try {
+          const k = await ladeNeu(schluesselJetzt)
           if (!weg) setKontext(k)
-        },
-        () => undefined, // nächster Versuch beim nächsten Mal; „Zeit ist um“ zeigt das Antippen
-      )
-    }, LISTE_MS)
+        } catch {
+          /* nächster Versuch beim nächsten Mal; „Zeit ist um“ zeigt das Antippen */
+        }
+      } finally {
+        laeuft = false
+      }
+    }
+    const uhr = window.setInterval(() => void holen(), LISTE_MS)
     return () => {
       weg = true
       window.clearInterval(uhr)
     }
-  }, [listeOffen, schluesselJetzt, ladeNeu])
+  }, [schluesselJetzt, code, ladeNeu])
 
   const bestaetige = async () => {
     if (!kontext || !frage) return
@@ -217,11 +251,22 @@ export default function Mitmachen() {
   if (!gueltig) return <Hinweis titel="Dieser Link stimmt nicht">Bitte scanne den QR-Code noch einmal.</Hinweis>
   if (fehler) return <Hinweis titel="Hier geht es nicht weiter">{fehler}</Hinweis>
   if (start && kontext) {
-    if (kontext.daten.abstimmen) return <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} />
-    if (kontext.daten.sammeln) return <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} />
     const v = kontext.daten.verteilen
-    if (v && !start.gruppe) return <Gruppenwahl code={code} kontext={kontext} start={start} verteilen={v} beiStart={setStart} />
-    return <Schreiben code={code} kontext={kontext} start={start} beiGruppeWechseln={v && darfGruppeWaehlen(v, start.platz.platz) ? (gespeichert) => setStart({ ...start, gruppe: undefined, seiten: undefined, gespeichert }) : undefined} />
+    const ansicht = kontext.daten.abstimmen ? (
+      <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} />
+    ) : kontext.daten.sammeln ? (
+      <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} />
+    ) : v && !start.gruppe ? (
+      <Gruppenwahl code={code} kontext={kontext} start={start} verteilen={v} beiStart={setStart} />
+    ) : (
+      <Schreiben code={code} kontext={kontext} start={start} beiGruppeWechseln={v && darfGruppeWaehlen(v, start.platz.platz) ? (gespeichert) => setStart({ ...start, gruppe: undefined, seiten: undefined, gespeichert }) : undefined} />
+    )
+    return (
+      <>
+        {ansicht}
+        {pause && <AugenNachVorn />}
+      </>
+    )
   }
   if (!kontext) return <Hinweis titel="Einen Moment …">Die Klasse wird geladen.</Hinweis>
 
@@ -282,6 +327,17 @@ export default function Mitmachen() {
         </>
       )}
     </main>
+  )
+}
+
+/** „Alle Augen nach vorn“: deckt die Seite ab, bis die Lehrkraft weitermachen lässt. Gespeichert wird trotzdem weiter. */
+function AugenNachVorn() {
+  return (
+    <div className="schueler-pause" role="alertdialog" aria-modal="true" aria-label="Alle Augen nach vorn">
+      <Symbol name="auge" />
+      <p>Alle Augen nach vorn</p>
+      <small>Gleich geht es weiter. Deine Seite ist sicher.</small>
+    </div>
   )
 }
 
@@ -360,7 +416,7 @@ function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; 
   const seitenRef = useRef(seiten)
   const [nr, setNr] = useState(0)
   const [geaendert, setGeaendert] = useState(false)
-  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [zeitUm, setZeitUm] = useZeitUm(kontext.ende)
   const speicher = useRef<AbgabeSpeicher | null>(null)
   const hochgeladen = useRef(new Set(start.bilder))
 
@@ -372,6 +428,8 @@ function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; 
       schluessel: kontext.schluessel,
       stand0: start.stand,
       beiStand: setSende,
+      inhalt0: start.gruppe ? (start.seiten ?? [start.seite]) : [start.seite],
+      ...(start.meldung ? { meldung0: start.meldung } : {}),
       ...(start.gruppe ? { gruppe: start.gruppe } : {}),
       // Fotos gehen einzeln und verschlüsselt voraus; die Seiten nennen danach nur ihre Kennungen
       vorbereiten: async (zuSenden) => {
@@ -401,6 +459,13 @@ function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; 
 
   const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
   const mehrere = seiten.length > 1
+  // „Fertig“ und „Hilfe“: noch einmal antippen nimmt es zurück; geht mit dem nächsten Stand der Seite (sofort)
+  const [meldung, setMeldung] = useState<Meldung | undefined>(start.meldung)
+  const zeige = (m: Meldung) => {
+    const neu = meldung === m ? undefined : m
+    setMeldung(neu)
+    speicher.current?.setzeMeldung(neu)
+  }
   const aenderung = (s: Seite) => {
     const neu = seitenRef.current.map((x, i) => (i === nr ? s : x))
     seitenRef.current = neu
@@ -446,6 +511,16 @@ function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; 
               {gruppenName && <span className="schueler-gruppenname"> · {gruppenName}</span>}
               <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
             </p>
+            <div className="schueler-meldung" role="group" aria-label="Der Lehrkraft zeigen">
+              <button type="button" className="f-knopf" aria-pressed={meldung === 'fertig'} disabled={aus} aria-label="Fertig" title="Der Lehrkraft zeigen: Ich bin fertig" onClick={() => zeige('fertig')}>
+                <Symbol name="haken" />
+                <span className="lang">Fertig</span>
+              </button>
+              <button type="button" className="f-knopf" aria-pressed={meldung === 'hilfe'} disabled={aus} aria-label="Ich brauche Hilfe" title="Der Lehrkraft zeigen: Ich brauche Hilfe" onClick={() => zeige('hilfe')}>
+                <Symbol name="hand" />
+                <span className="lang">Hilfe</span>
+              </button>
+            </div>
             {wechseln && (
               <button type="button" className="f-knopf schueler-wechseln" aria-label="Andere Gruppe" title="Andere Gruppe wählen (nur, solange du noch nichts geschrieben hast)" onClick={wechseln}>
                 <span className="lang">Andere Gruppe</span>
@@ -482,7 +557,7 @@ function useAbgabe(code: string, kontext: Kontext, start: Start, setSende: (s: S
 // ---------- Abstimmen (Punkte auf Zettel der Tafel verteilen) ----------
 function Punkten({ code, kontext, start, abstimmen }: { code: string; kontext: Kontext; start: Start; abstimmen: Abstimmen }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
-  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [zeitUm, setZeitUm] = useZeitUm(kontext.ende)
   const [v, setV] = useState<Verteilung>(() => stimmenAus(start.seite, abstimmen))
   const speicher = useAbgabe(code, kontext, start, setSende)
   const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
@@ -546,7 +621,7 @@ const FARB_NAMEN: Record<string, string> = { '#e68a00': 'Gelb', '#c62828': 'Rosa
 
 function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
-  const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
+  const [zeitUm, setZeitUm] = useZeitUm(kontext.ende)
   const [zettel, setZettel] = useState<Zettel[]>(() => zettelAus(start.seite, sammeln.max))
   const [text, setText] = useState('')
   const [farbe, setFarbe] = useState<string>(SCHUELER_FARBEN[0])

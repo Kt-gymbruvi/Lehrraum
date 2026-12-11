@@ -218,17 +218,22 @@ export const platzName = (p: Pick<Platz, 'vorname' | 'nachname'>): string => [p.
  * Abgabe eines Platzes. Version 1: eine Seite. Version 2 (Seiten an Gruppen verteilen): die Seiten der Gruppe in
  * `seiten` und die Kennung der Gruppe; `seite` ist dann die erste davon (für Stellen, die nur eine Seite zeigen).
  */
-export type Abgabe = { schema: typeof ABGABE_SCHEMA; version: Version; platz: string; stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string }
+export type Abgabe = { schema: typeof ABGABE_SCHEMA; version: Version; platz: string; stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string; meldung?: Meldung }
+
+/** Was ein Schüler der Lehrkraft zeigt (Knöpfe „Fertig“ und „Hilfe“); fehlt sie, gilt nichts. Wird mit der Seite verschlüsselt. */
+export type Meldung = 'fertig' | 'hilfe'
+export const istMeldung = (x: unknown): x is Meldung => x === 'fertig' || x === 'hilfe'
+const mitMeldung = (meldung?: Meldung) => (meldung ? { meldung } : {})
 
 /**
  * Verschlüsselt die Seite eines Schülers. Die Platzkennung steckt im Inhalt, damit der Server keine Seite unter
  * einem fremden Platz unterschieben kann; `stand` zählt hoch, damit ein älterer Stand einen neueren nie ersetzt.
  * Wirft, wenn die Seite ungültig oder zu groß ist.
  */
-export async function verschluesseleAbgabe(schluessel: CryptoKey, platz: string, seite: Seite, stand: number): Promise<Box> {
+export async function verschluesseleAbgabe(schluessel: CryptoKey, platz: string, seite: Seite, stand: number, meldung?: Meldung): Promise<Box> {
   const sauber = pruefeAbgabeSeite(seite)
   if (!sauber || !KENNUNG.test(platz)) throw new Error('Ungültige Seite')
-  const abgabe: Abgabe = { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION, platz, stand, seite: sauber }
+  const abgabe: Abgabe = { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION, platz, stand, seite: sauber, ...mitMeldung(meldung) }
   if (JSON.stringify(abgabe).length > MAX_ABGABE_ZEICHEN) throw new Error('Seite zu groß')
   return verschluessele(schluessel, abgabe)
 }
@@ -237,11 +242,11 @@ export async function verschluesseleAbgabe(schluessel: CryptoKey, platz: string,
  * Verschlüsselt die Seiten eines Schülers einer Gruppe (Version 2). Wie `verschluesseleAbgabe`, dazu die Kennung der
  * Gruppe; höchstens MAX_SEITEN_JE_GRUPPE Seiten. Wirft bei ungültigen oder zu großen Seiten.
  */
-export async function verschluesseleGruppenAbgabe(schluessel: CryptoKey, platz: string, gruppe: string, seiten: Seite[], stand: number): Promise<Box> {
+export async function verschluesseleGruppenAbgabe(schluessel: CryptoKey, platz: string, gruppe: string, seiten: Seite[], stand: number, meldung?: Meldung): Promise<Box> {
   const sauber = seiten.map(pruefeAbgabeSeite)
   if (!sauber.length || sauber.length > MAX_SEITEN_JE_GRUPPE || sauber.some((s) => !s) || !KENNUNG.test(platz) || !KENNUNG.test(gruppe)) throw new Error('Ungültige Seite')
   const ok = sauber as Seite[]
-  const abgabe = { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand, gruppe, seiten: ok }
+  const abgabe = { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand, gruppe, seiten: ok, ...mitMeldung(meldung) }
   if (JSON.stringify(abgabe).length > MAX_ABGABE_ZEICHEN) throw new Error('Seite zu groß')
   return verschluessele(schluessel, abgabe)
 }
@@ -255,6 +260,7 @@ export async function oeffneAbgabe(schluessel: CryptoKey, box: Box, platz: strin
     const r = (await entschluessele(schluessel, box)) as Record<string, unknown> | null
     if (!r || r.schema !== ABGABE_SCHEMA || r.platz !== platz) return null
     if (typeof r.stand !== 'number' || !Number.isFinite(r.stand)) return null
+    const meldung = mitMeldung(istMeldung(r.meldung) ? r.meldung : undefined)
     if (r.version === SITZUNG_VERSION_GRUPPEN) {
       if (typeof r.gruppe !== 'string' || !KENNUNG.test(r.gruppe) || !Array.isArray(r.seiten)) return null
       const seiten: Seite[] = []
@@ -262,11 +268,11 @@ export async function oeffneAbgabe(schluessel: CryptoKey, box: Box, platz: strin
         const s = pruefeAbgabeSeite(x)
         if (s && !seiten.some((t) => t.id === s.id)) seiten.push(s)
       }
-      return seiten.length ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand: r.stand, gruppe: r.gruppe, seite: seiten[0], seiten } : null
+      return seiten.length ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand: r.stand, gruppe: r.gruppe, seite: seiten[0], seiten, ...meldung } : null
     }
     if (r.version !== SITZUNG_VERSION) return null
     const seite = pruefeAbgabeSeite(r.seite)
-    return seite ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION, platz, stand: r.stand, seite } : null
+    return seite ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION, platz, stand: r.stand, seite, ...meldung } : null
   } catch {
     return null
   }

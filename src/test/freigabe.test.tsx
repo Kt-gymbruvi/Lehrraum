@@ -28,6 +28,8 @@ const lege = vi.fn()
 const setzeEnde = vi.fn()
 const loesche = vi.fn()
 const frei = vi.fn()
+const pausen = vi.fn()
+const pausenStand = vi.hoisted(() => ({ pause: false, fehlt: false }))
 vi.mock('../speicher/server.ts', async (original) => ({
   ...(await original<typeof import('../speicher/server.ts')>()),
   serverVorhanden: () => true,
@@ -56,6 +58,15 @@ vi.mock('../speicher/server.ts', async (original) => ({
     setzeEnde(code, ende)
     if (store.sitzung) store.sitzung.ende = ende
   },
+  setzePause: async (code: string, pause: boolean) => {
+    if (pausenStand.fehlt) throw { message: 'Could not find the function public.lr_sitzung_pause(p_code, p_pause) in the schema cache' }
+    pausen(code, pause)
+    pausenStand.pause = pause
+  },
+  mitmachenStand: async () => {
+    if (pausenStand.fehlt) throw new Error('fehlt')
+    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [] }
+  },
   gibPlatzFrei: async (_c: string, platz: string) => {
     frei(platz)
     const z = store.abgaben.get(platz)
@@ -80,12 +91,12 @@ const klasse = (namen = 'Adler, Anna\nBerg, Ben\nChen, Clara'): Klasse => ({ ...
 const gezeigteSeite: Seite = neueSeite([strich('v1')])
 
 /** Ein Schüler (Gerät) belegt einen Platz und schreibt – direkt in den nachgemachten Server */
-async function schuelerSchreibt(klasseId: string, platzNr: number, seite: Seite, stand = 5) {
+async function schuelerSchreibt(klasseId: string, platzNr: number, seite: Seite, stand = 5, meldung?: 'fertig' | 'hilfe') {
   const merk = gemerkteFreigabe(klasseId)!
   const key = await sitzungsSchluessel(merk.schluessel)
   const daten = (await oeffneSitzung(key, { iv: store.sitzung!.iv, daten: store.sitzung!.daten })) as Sitzungsdaten
   const platz = daten.plaetze[platzNr].platz
-  const box = await verschluesseleAbgabe(key, platz, seite, stand)
+  const box = await verschluesseleAbgabe(key, platz, seite, stand, meldung)
   store.abgaben.set(platz, { stand, belegt: true, iv: box.iv, daten: box.daten, geaendert_am: new Date().toISOString() })
   return daten.plaetze[platzNr]
 }
@@ -110,6 +121,9 @@ beforeEach(() => {
   setzeEnde.mockReset()
   loesche.mockReset()
   frei.mockReset()
+  pausen.mockReset()
+  pausenStand.pause = false
+  pausenStand.fehlt = false
   window.localStorage.clear()
 })
 
@@ -243,6 +257,58 @@ describe('Freigabefenster', () => {
     expect(store.abgaben.get(anna.platz)?.daten).not.toBeNull()
     expect(screen.getByRole('checkbox', { name: 'Anna Adler auswählen' })).toBeEnabled()
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Namen freigeben' })).toBeNull())
+  })
+
+  it('zeigt „braucht Hilfe“ und „fertig“ an der Kachel und filtert die Übersicht', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await schuelerSchreibt(k.id, 0, neueSeite([strich('s1')]), 5, 'hilfe')
+    await schuelerSchreibt(k.id, 1, neueSeite([strich('s2')]), 5, 'fertig')
+    expect(await screen.findByText('braucht Hilfe')).toBeInTheDocument()
+    expect(screen.getByText('fertig')).toBeInTheDocument()
+    const filter = screen.getByRole('group', { name: 'Übersicht filtern' })
+    expect(within(filter).getAllByRole('button').map((b) => b.textContent)).toEqual(['Alle (3)', 'Hilfe (1)', 'Fertig (1)', 'Noch nichts (1)'])
+    const namen = () => screen.getAllByRole('checkbox', { name: /auswählen$/ }).map((c) => c.getAttribute('aria-label'))
+    await nutzer.click(within(filter).getByRole('button', { name: 'Hilfe (1)' }))
+    expect(namen()).toEqual(['Anna Adler auswählen'])
+    await nutzer.click(within(filter).getByRole('button', { name: 'Noch nichts (1)' }))
+    expect(namen()).toEqual(['Clara Chen auswählen'])
+    await nutzer.click(within(filter).getByRole('button', { name: 'Fertig (1)' }))
+    expect(namen()).toEqual(['Ben Berg auswählen'])
+    await nutzer.click(within(filter).getByRole('button', { name: 'Alle (3)' }))
+    expect(namen()).toHaveLength(3)
+    // nimmt der Schüler die Meldung zurück, verschwindet sie
+    await schuelerSchreibt(k.id, 0, neueSeite([strich('s1')]), 6)
+    await waitFor(() => expect(screen.queryByText('braucht Hilfe')).toBeNull())
+  })
+
+  it('schaltet „Alle Augen nach vorn“ ein und aus', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Alle Augen nach vorn' }))
+    await waitFor(() => expect(pausen).toHaveBeenCalledWith(store.sitzung!.code, true))
+    const weiter = await screen.findByRole('button', { name: 'Weiterschreiben lassen' })
+    expect(weiter).toHaveAttribute('aria-pressed', 'true')
+    await nutzer.click(weiter)
+    await waitFor(() => expect(pausen).toHaveBeenLastCalledWith(store.sitzung!.code, false))
+    expect(await screen.findByRole('button', { name: 'Alle Augen nach vorn' })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('sagt, wenn für die Pause die Migration 022 fehlt', async () => {
+    pausenStand.fehlt = true
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Alle Augen nach vorn' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Migration 022/)
   })
 
   it('verlängert und beendet die Zeit', async () => {

@@ -202,6 +202,12 @@ export async function setzeSitzungEnde(code: string, ende: string): Promise<void
   if (error) throw error
 }
 
+/** „Alle Augen nach vorn“ ein- oder ausschalten (Migration 022) */
+export async function setzePause(code: string, pause: boolean): Promise<void> {
+  const { error } = await db().rpc('lr_sitzung_pause', { p_code: code, p_pause: pause })
+  if (error) throw error
+}
+
 /** Löscht die Freigabe samt aller Seiten sofort */
 export async function loescheSitzung(code: string): Promise<void> {
   const { error } = await db().from('lr_sitzungen').delete().eq('code', code)
@@ -234,6 +240,17 @@ export async function mitmachenLaden(code: string): Promise<MitmachenInfo> {
   const { data, error } = await db().rpc('lr_mitmachen_laden', { p_code: code })
   if (error) throw error
   return data as MitmachenInfo
+}
+
+export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[] }
+
+/** Kleiner Abruf alle paar Sekunden (Migration 022): Ende, Pause, belegte Plätze – ohne Namensliste */
+export async function mitmachenStand(code: string): Promise<MitmachenStand> {
+  const { data, error } = await db().rpc('lr_mitmachen_stand', { p_code: code })
+  if (error) throw error
+  const d = data as Partial<MitmachenStand> | null
+  if (!d || typeof d.ende !== 'string' || !Array.isArray(d.plaetze)) throw new Error('Ungültige Antwort')
+  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze }
 }
 
 /** Belegt einen freien Platz (oder bestätigt den eigenen); false = gehört schon einem anderen Gerät */

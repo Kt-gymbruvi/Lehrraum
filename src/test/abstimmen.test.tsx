@@ -22,6 +22,7 @@ vi.mock('../speicher/server.ts', async (original) => ({
   serverVorhanden: () => true,
   mitmachenLaden: (...a: unknown[]) => laden(...a),
   platzBelegen: (...a: unknown[]) => belegen(...a),
+  mitmachenStand: async () => Promise.reject(new Error('ohne Migration 022')),
   abgabeLaden: (...a: unknown[]) => abgabeHolen(...a),
   abgabeSpeichern: (...a: unknown[]) => senden(...a),
   bilderLaden: async () => [],

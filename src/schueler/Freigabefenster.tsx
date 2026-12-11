@@ -13,12 +13,28 @@ import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, t
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
-import { fehlerText, gibPlatzFrei, istAngemeldet, serverVorhanden } from '../speicher/server.ts'
+import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzePause } from '../speicher/server.ts'
+import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
 
 const ABRUF_MS = 5000
 const STATUS_TEXT = { frei: 'noch nicht dabei', angemeldet: 'angemeldet', schreibt: 'schreibt gerade', 'hat-geschrieben': 'hat geschrieben' } as const
+
+/** Filter der Übersicht: alle, wer noch nichts geschickt hat, wer Hilfe braucht, wer fertig ist */
+type Filter = 'alle' | 'leer' | 'hilfe' | 'fertig'
+const FILTER: { wert: Filter; text: string }[] = [
+  { wert: 'alle', text: 'Alle' },
+  { wert: 'hilfe', text: 'Hilfe' },
+  { wert: 'fertig', text: 'Fertig' },
+  { wert: 'leer', text: 'Noch nichts' },
+]
+
+/** Fehlt Migration 022 auf dem Server, sagt die Meldung das statt einer Datenbank-Meldung */
+const pausenFehler = (e: unknown) => {
+  const t = fehlerText(e)
+  return /lr_sitzung_pause|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 022 (Pause und Stand). Bitte im SQL-Editor von Supabase ausführen.' : t
+}
 
 type Phase = 'laedt' | 'ohne-server' | 'abgemeldet' | 'neu' | 'laeuft'
 
@@ -84,6 +100,12 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [loeschFrage, setLoeschFrage] = useState(false)
   /** Platz, der wieder frei werden soll (Gerät gewechselt) */
   const [freiWahl, setFreiWahl] = useState('')
+  /** Filter der Übersicht (nur Seiten) */
+  const [filter, setFilter] = useState<Filter>('alle')
+  /** „Alle Augen nach vorn“ – Schülergeräte zeigen dann nur diesen Hinweis */
+  const [pause, setPauseZustand] = useState(false)
+  /** eigene Fehlermeldung der Pause (die allgemeine löscht der nächste Abruf gleich wieder) */
+  const [pauseFehler, setPauseFehler] = useState('')
 
   // Beim Öffnen: Server da? angemeldet? läuft schon eine Freigabe dieser Klasse?
   useEffect(() => {
@@ -107,6 +129,19 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       weg = true
     }
   }, [klasse.id])
+
+  // Pause einer laufenden Freigabe übernehmen (nach dem Neuladen); ohne Migration 022 gilt: keine Pause
+  useEffect(() => {
+    if (phase !== 'laeuft' || !f) return
+    let weg = false
+    mitmachenStand(f.code).then(
+      (st) => !weg && setPauseZustand(st.pause),
+      () => undefined,
+    )
+    return () => {
+      weg = true
+    }
+  }, [phase, f])
 
   // Abrufen: alle paar Sekunden, solange das Fenster offen und sichtbar ist
   useEffect(() => {
@@ -217,6 +252,21 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     }
   }
 
+  async function schaltePause(neu: boolean) {
+    if (!f) return
+    setArbeitet(true)
+    try {
+      await setzePause(f.code, neu)
+      setPauseZustand(neu)
+      setPauseFehler('')
+      setMeldung(neu ? 'Alle Schülergeräte zeigen „Alle Augen nach vorn“ (nach höchstens 5 Sekunden).' : 'Die Schüler können weiterschreiben.')
+    } catch (e) {
+      setPauseFehler(pausenFehler(e))
+    } finally {
+      setArbeitet(false)
+    }
+  }
+
   async function allesLoeschen() {
     if (!f) return
     setArbeitet(true)
@@ -307,16 +357,29 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const verteiltNr = new Map((verteilt?.seiten ?? []).map((x, i) => [x.id, i]))
   const gewaehlteGruppen = new Map<string, string>()
   for (const [platz, e] of cache.current) if (e.gruppe) gewaehlteGruppen.set(platz, e.gruppe)
+  const passt = (z: (typeof sichtbar)[number]) => {
+    const e = cache.current.get(z.platz)
+    return filter === 'alle' || (filter === 'leer' ? !e : e?.meldung === filter)
+  }
+  const anzahlIm = (w: Filter) => (w === 'alle' ? sichtbar.length : sichtbar.filter((z) => (w === 'leer' ? !cache.current.has(z.platz) : cache.current.get(z.platz)?.meldung === w)).length)
+  const gefiltert = sichtbar.filter(passt)
   const kachel = (z: (typeof sichtbar)[number]) => {
     const e = cache.current.get(z.platz)
     const liste = e ? (e.seiten ?? [e.seite]) : []
+    const m = e?.meldung
     return (
-      <li key={z.platz} className={'fg-kachel ' + z.status}>
+      <li key={z.platz} className={'fg-kachel ' + z.status + (m ? ` meldung-${m}` : '')}>
         <label className="fg-wahl">
           <input type="checkbox" disabled={!e} checked={gewaehlt.has(z.platz)} onChange={() => wechsle(z.platz)} aria-label={`${z.name} auswählen`} />
           <span>
             <strong>{z.name}</strong>
             <small className="schueler-vergeben">{STATUS_TEXT[z.status]}</small>
+            {m && (
+              <span className={'fg-meldung ' + m}>
+                <Symbol name={m === 'hilfe' ? 'hand' : 'haken'} />
+                {m === 'hilfe' ? 'braucht Hilfe' : 'fertig'}
+              </span>
+            )}
           </span>
         </label>
         {e ? (
@@ -525,10 +588,21 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                     Jetzt beenden
                   </button>
                 )}
+                {offen && (
+                  <button type="button" className={pause ? 'f-knopf haupt' : 'f-knopf'} aria-pressed={pause} disabled={arbeitet} onClick={() => void schaltePause(!pause)}>
+                    <Symbol name={pause ? 'start' : 'auge'} />
+                    {pause ? 'Weiterschreiben lassen' : 'Alle Augen nach vorn'}
+                  </button>
+                )}
                 <button type="button" className="f-knopf" onClick={() => void navigator.clipboard?.writeText(adresse).then(() => setMeldung('Adresse kopiert.'), () => setMeldung('Kopieren hat nicht geklappt.'))}>
                   Adresse kopieren
                 </button>
               </div>
+              {pauseFehler && (
+                <p className="schueler-hinweis" role="alert">
+                  {pauseFehler}
+                </p>
+              )}
               {offen && belegte.length > 0 && (
                 <div className="fg-wechsel">
                   <label>
@@ -624,8 +698,16 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 Auf die Klassentafel kopieren ({[...gewaehlt].filter((p) => cache.current.has(p)).length})
               </button>
             </div>
+            <div className="fg-filter" role="group" aria-label="Übersicht filtern">
+              {FILTER.map((x) => (
+                <button key={x.wert} type="button" className="f-knopf" aria-pressed={filter === x.wert} onClick={() => setFilter(x.wert)}>
+                  {x.text} ({anzahlIm(x.wert)})
+                </button>
+              ))}
+            </div>
+            {filter !== 'alle' && !gefiltert.length && <p className="klein">Gerade niemand.</p>}
             {verteilt ? (
-              nachGruppen(verteilt, sichtbar, gewaehlteGruppen).map(({ gruppe, zeilen: gz }) => {
+              nachGruppen(verteilt, gefiltert, gewaehlteGruppen).map(({ gruppe, zeilen: gz }) => {
                 const mitAbgabe = gz.filter((z) => cache.current.has(z.platz))
                 const titel = gruppe ? gruppe.name : 'Noch ohne Gruppe'
                 return (
@@ -647,7 +729,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 )
               })
             ) : (
-              <ul className="fg-raster">{sichtbar.map(kachel)}</ul>
+              <ul className="fg-raster">{gefiltert.map(kachel)}</ul>
             )}
           </section>
           )}

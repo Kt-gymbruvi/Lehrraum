@@ -459,6 +459,7 @@
 @media (max-width: 60rem) {
   .schueler-blaettern .lang,
   .schueler-wechseln .lang,
+  .schueler-meldung .lang,
   .schueler-gruppenname {
     display: none;
   }
@@ -592,4 +593,89 @@
 }
 .fg-wechsel select {
   min-width: 12rem;
+}
+
+/* „Fertig“ und „Hilfe“ in der Kopfzeile der Schülerseite */
+.schueler-meldung {
+  display: flex;
+  gap: 0.35rem;
+  white-space: nowrap;
+}
+.schueler-meldung .f-knopf {
+  min-height: 3.5rem;
+  min-width: 3.5rem;
+  padding: 0.25rem 0.9rem;
+}
+.schueler-meldung .f-knopf[aria-pressed='true'] {
+  background: var(--gewaehlt);
+  color: var(--gewaehlt-text);
+}
+.schueler-meldung .f-knopf[aria-label='Ich brauche Hilfe'][aria-pressed='true'] {
+  background: #c2410c;
+}
+.schueler-meldung svg {
+  width: 1.3rem;
+  height: 1.3rem;
+}
+/* „Alle Augen nach vorn“: deckt alles ab, bis die Lehrkraft weitermachen lässt */
+.schueler-pause {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2rem;
+  text-align: center;
+  background: var(--umgebung);
+  color: var(--text);
+}
+.schueler-pause svg {
+  width: 5rem;
+  height: 5rem;
+  color: var(--gewaehlt);
+}
+.schueler-pause p {
+  margin: 0;
+  font-size: 2rem;
+  font-weight: 700;
+}
+.schueler-pause small {
+  font-size: 1.05rem;
+  color: var(--text-2);
+}
+/* Freigabefenster: Meldungen der Schüler und Filter der Übersicht */
+.fg-meldung {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.2rem;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--gewaehlt-text);
+  background: var(--gewaehlt);
+}
+.fg-meldung.hilfe {
+  background: #c2410c;
+}
+.fg-meldung svg {
+  width: 1rem;
+  height: 1rem;
+}
+.fg-kachel.meldung-hilfe {
+  box-shadow: 0 0 0 3px #c2410c;
+}
+.fg-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0 0 0.75rem;
+}
+.fg-filter .f-knopf[aria-pressed='true'] {
+  background: var(--gewaehlt);
+  color: var(--gewaehlt-text);
 }

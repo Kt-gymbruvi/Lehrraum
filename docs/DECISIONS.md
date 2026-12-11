@@ -400,3 +400,10 @@ Einzelheiten und Abnahmekriterien in `docs/SPEC-zeichenwerkzeuge-und-auswahl.md`
 ## 2026-12-11 – Mitmachen: Namen freigeben
 - **Eine Auswahl im Kopf des Fensters statt eines Knopfs an jeder Kachel:** So geht es bei allen Arten gleich, auch beim Abstimmen, das bewusst keine Kacheln je Schüler zeigt. Die Wahl des Namens ist der bewusste Schritt; eine zweite Rückfrage gibt es nicht, weil nichts verloren geht (die Seite bleibt, nur das Gerät wird getrennt).
 - **Schülerliste fragt alle 5 Sekunden neu** statt eines Knopfs „Neu laden“: Der Schüler, der gewartet hat, muss nichts tun. Abgefragt wird nur, solange die Liste offen und die Seite sichtbar ist.
+
+## 2026-12-11 – Mitmachen: „Fertig“/„Hilfe“, Filter, „Alle Augen nach vorn“
+- **Meldung in der verschlüsselten Abgabe statt eigener Spalte:** Der Server erfährt nicht, wer Hilfe braucht; keine Migration nötig. Optionales Feld ohne neue Version, weil nichts Bestehendes umgedeutet wird (fehlt es, gilt keine Meldung); Unbekanntes fällt beim Öffnen weg.
+- **Pause als Spalte `pause` + kleiner Abruf `lr_mitmachen_stand`:** Die Lehrkraft darf die verschlüsselten Sitzungsdaten nicht ändern, und der große Abruf (`lr_mitmachen_laden`, mit Aufgabenblatt bis 4 Mio. Zeichen) wäre für 30 Geräte alle 5 s zu schwer. Der kleine Abruf liefert nur Ende, Pause und belegte Plätze – keine Namen, keine Inhalte.
+- **Pause sperrt nur die Anzeige:** Gespeichert wird weiter, damit nichts verloren geht, wenn die Lehrkraft mitten im Strich pausiert.
+- **Fallback ohne Migration 022:** Die App läuft auch, bevor 022 ausgeführt ist (Namensliste über den großen Abruf), damit Veröffentlichen und Migration nicht auf die Minute zusammenfallen müssen.
+

@@ -2,7 +2,7 @@
 // Alles Verschlüsselte wird hier auf dem Gerät ver- und entschlüsselt; der Server sieht nur Code, Zeit und Platzkennungen.
 import {
   MAX_VORLAGE_BILDER, VORLAGE_PLATZ, bildTyp, mitmachenAdresse, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, oeffneSitzung, pruefeFreigabeMerk, sitzungsSchluessel, verschluesseleBild, verschluesseleSitzung, zeitraum,
-  type FreigabeMerk, type Sitzungsdaten,
+  type FreigabeMerk, type Meldung, type Sitzungsdaten,
 } from '../kern/sitzung.ts'
 import type { Schueler } from '../kern/klassen.ts'
 import type { Sammeln } from '../kern/sammeln.ts'
@@ -106,7 +106,7 @@ export async function beendeUndLoesche(klasseId: string, f: Freigabe): Promise<v
  * Zuletzt entschlüsselte Seiten je Platz mit ihrem Stand – nur neuere Stände werden noch einmal geholt. Bei
  * verteilten Seiten dazu die Gruppe und alle Seiten (nur die der Gruppe); `seite` ist dann die erste.
  */
-export type AbgabeCache = Map<string, { stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string }>
+export type AbgabeCache = Map<string, { stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string; meldung?: Meldung }>
 
 /** Legt die Fotos einer Schülerseite im Gerätespeicher ab (entschlüsselt). true, wenn noch eines fehlt. */
 async function holeFotos(f: Freigabe, platz: string, seiten: Seite[]): Promise<boolean> {
@@ -142,7 +142,8 @@ export async function aktualisiereAbgaben(f: Freigabe, cache: AbgabeCache): Prom
     if (!seiten.length) continue
     // Fotos der Seiten zuerst auf dieses Gerät holen (sonst zeigt die Vorschau Lücken); fehlt eines, später noch einmal
     if (await holeFotos(f, s.platz, seiten)) continue
-    cache.set(s.platz, v && a.gruppe ? { stand: a.stand, seite: seiten[0], seiten, gruppe: a.gruppe } : { stand: a.stand, seite: a.seite })
+    const meldung = a.meldung ? { meldung: a.meldung } : {}
+    cache.set(s.platz, v && a.gruppe ? { stand: a.stand, seite: seiten[0], seiten, gruppe: a.gruppe, ...meldung } : { stand: a.stand, seite: a.seite, ...meldung })
   }
   return staende
 }

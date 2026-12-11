@@ -14,11 +14,13 @@ const senden = vi.fn()
 const bilderHolen = vi.fn()
 const bildAblegen = vi.fn()
 const vorlageHolen = vi.fn()
+const stand = vi.fn()
 vi.mock('../speicher/server.ts', async (original) => ({
   ...(await original<typeof import('../speicher/server.ts')>()),
   serverVorhanden: () => true,
   mitmachenLaden: (...a: unknown[]) => laden(...a),
   platzBelegen: (...a: unknown[]) => belegen(...a),
+  mitmachenStand: (...a: unknown[]) => stand(...a),
   abgabeLaden: (...a: unknown[]) => abgabeHolen(...a),
   abgabeSpeichern: (...a: unknown[]) => senden(...a),
   bilderLaden: (...a: unknown[]) => bilderHolen(...a),
@@ -97,6 +99,8 @@ beforeEach(() => {
   bilderHolen.mockReset()
   bildAblegen.mockReset()
   vorlageHolen.mockReset()
+  stand.mockReset()
+  stand.mockRejectedValue(new Error('ohne Migration 022')) // Server ohne Migration 022, sofern ein Test nichts anderes sagt
   vorlageHolen.mockResolvedValue(null)
   bilderHolen.mockResolvedValue([])
   bildAblegen.mockResolvedValue(undefined)
@@ -204,11 +208,12 @@ describe('Schülerseite: Schreiben', () => {
     const a = await sitzung()
     const platz = a.daten.plaetze[1]
     window.localStorage.setItem(`lehrraum-mitmachen-${a.code}`, JSON.stringify({ platz: platz.platz, geheimnis: 'geheim' }))
-    const box = await verschluesseleAbgabe(a.key, platz.platz, neueSeite([strich('s1')]), 7)
+    const box = await verschluesseleAbgabe(a.key, platz.platz, neueSeite([strich('s1')]), 7, 'fertig')
     abgabeHolen.mockResolvedValue({ stand: 7, ...box })
     zeige(a)
     expect(await screen.findByTestId('zeichenflaeche')).toBeInTheDocument()
     expect(screen.getByText(/Ben Berg/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Fertig' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeEnabled()
   })
 
@@ -230,6 +235,73 @@ describe('Schülerseite: Schreiben', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+
+  it('holt belegte Namen, Ende und Pause über den kleinen Stand-Abruf (Migration 022)', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ belegt: ['0'] })
+      const ende = new Date(Date.now() + 20 * 60_000).toISOString()
+      stand.mockResolvedValue({ ende, pause: false, plaetze: a.daten.plaetze.map((p) => ({ platz: p.platz, belegt: false })) })
+      zeige(a)
+      expect(await screen.findByRole('button', { name: /Anna Adler/ })).toBeDisabled()
+      const groß = laden.mock.calls.length
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Anna Adler' })).toBeEnabled())
+      expect(stand).toHaveBeenCalledWith(a.code)
+      expect(laden.mock.calls.length).toBe(groß) // die große Namensliste wird nicht noch einmal geholt
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zeigt „Alle Augen nach vorn“, solange die Lehrkraft es eingeschaltet hat, und folgt verlängerter Zeit', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ endeInMin: 2 })
+      zeige(a)
+      const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+      await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+      await screen.findByTestId('zeichenflaeche')
+      expect(screen.getByLabelText('Restzeit')).toHaveTextContent(/noch [12]:\d\d/)
+      const plaetze = a.daten.plaetze.map((p, i) => ({ platz: p.platz, belegt: i === 0 }))
+      stand.mockResolvedValue({ ende: new Date(Date.now() + 12 * 60_000).toISOString(), pause: true, plaetze })
+      await vi.advanceTimersByTimeAsync(5100)
+      expect(await screen.findByRole('alertdialog', { name: 'Alle Augen nach vorn' })).toBeInTheDocument()
+      await waitFor(() => expect(screen.getByLabelText('Restzeit')).toHaveTextContent(/noch 1\d:\d\d/))
+      stand.mockResolvedValue({ ende: new Date(Date.now() + 12 * 60_000).toISOString(), pause: false, plaetze })
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.queryByRole('alertdialog', { name: 'Alle Augen nach vorn' })).toBeNull())
+      expect(screen.getByTestId('zeichenflaeche')).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('zeigt der Lehrkraft „Fertig“ oder „Hilfe“ (verschlüsselt mit der Seite); noch einmal antippen nimmt es zurück', async () => {
+    const a = await sitzung()
+    zeige(a)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+    await screen.findByTestId('zeichenflaeche')
+    const platz = a.daten.plaetze[0].platz
+    const letzte = async () => {
+      const [, , , , iv, daten] = senden.mock.calls.at(-1)!
+      return oeffneAbgabe(a.key, { iv, daten }, platz)
+    }
+    await nutzer.click(screen.getByRole('button', { name: 'Ich brauche Hilfe' }))
+    await waitFor(() => expect(senden).toHaveBeenCalledTimes(1))
+    expect((await letzte())?.meldung).toBe('hilfe')
+    expect(screen.getByRole('button', { name: 'Ich brauche Hilfe' })).toHaveAttribute('aria-pressed', 'true')
+    await nutzer.click(screen.getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(senden).toHaveBeenCalledTimes(2))
+    expect((await letzte())?.meldung).toBe('fertig')
+    expect(screen.getByRole('button', { name: 'Ich brauche Hilfe' })).toHaveAttribute('aria-pressed', 'false')
+    await nutzer.click(screen.getByRole('button', { name: 'Fertig' }))
+    await waitFor(() => expect(senden).toHaveBeenCalledTimes(3))
+    expect((await letzte())?.meldung).toBeUndefined()
   })
 
   it('sagt, wenn der Name schon vergeben ist, und bleibt bei der Liste', async () => {

@@ -1,6 +1,6 @@
 // Schickt die Seite (bei verteilten Seiten: die Seiten der Gruppe) eines Schülers verschlüsselt an den Server: gebündelt (nach kurzer Ruhe), mit steigendem Stand,
 // bei Netzproblemen mit Wiederholung. Nichts davon bleibt auf dem Gerät. Der Server wird nur über server.ts erreicht.
-import { verschluesseleAbgabe, verschluesseleGruppenAbgabe } from '../kern/sitzung.ts'
+import { verschluesseleAbgabe, verschluesseleGruppenAbgabe, type Meldung } from '../kern/sitzung.ts'
 import type { Seite } from '../kern/modell.ts'
 import { abgabeSpeichern } from './server.ts'
 
@@ -9,6 +9,8 @@ export type SendeStand = 'bereit' | 'wartet' | 'sendet' | 'gesendet' | 'fehler' 
 export type AbgabeSpeicher = {
   /** Neuer Stand der Seite (mit Gruppe: aller Seiten der Gruppe): wird nach kurzer Ruhe gesendet */
   melde: (inhalt: Seite | Seite[]) => void
+  /** „Fertig“ oder „Hilfe“ setzen bzw. (undefined) wegnehmen: wird sofort mit dem letzten Stand der Seite gesendet */
+  setzeMeldung: (meldung: Meldung | undefined) => void
   /** Sofort senden (z. B. beim Verlassen der Seite oder am Ende der Zeit) */
   sendeJetzt: () => Promise<void>
   /** Nichts mehr senden */
@@ -20,6 +22,10 @@ export type AbgabeOptionen = {
   platz: string
   hash: string
   schluessel: CryptoKey
+  /** Inhalt beim Start (Seite bzw. Seiten der Gruppe) – nötig, um eine Meldung ohne neue Änderung zu senden */
+  inhalt0?: Seite[]
+  /** Meldung, die schon auf dem Server liegt */
+  meldung0?: Meldung
   /** Stand, der schon auf dem Server liegt (0 = noch nichts) */
   stand0: number
   beiStand: (s: SendeStand) => void
@@ -40,6 +46,8 @@ export function erzeugeAbgabeSpeicher(o: AbgabeOptionen): AbgabeSpeicher {
   const ruhe = o.ruhe ?? 1500
   const wiederholung = o.wiederholung ?? 5000
   let offen: Seite[] | null = null // noch nicht bestätigt
+  let letzte: Seite[] | null = o.inhalt0?.length ? o.inhalt0 : null // zuletzt bekannter Inhalt
+  let meldung = o.meldung0
   let stand = o.stand0
   let uhr: ReturnType<typeof setTimeout> | null = null
   let laeuft: Promise<void> | null = null
@@ -63,7 +71,7 @@ export function erzeugeAbgabeSpeicher(o: AbgabeOptionen): AbgabeSpeicher {
       try {
         await o.vorbereiten?.(seiten)
         stand = Math.max(stand + 1, sekundenStand())
-        const box = o.gruppe ? await verschluesseleGruppenAbgabe(o.schluessel, o.platz, o.gruppe, seiten, stand) : await verschluesseleAbgabe(o.schluessel, o.platz, seiten[0], stand)
+        const box = o.gruppe ? await verschluesseleGruppenAbgabe(o.schluessel, o.platz, o.gruppe, seiten, stand, meldung) : await verschluesseleAbgabe(o.schluessel, o.platz, seiten[0], stand, meldung)
         stand = await abgabeSpeichern(o.code, o.platz, o.hash, stand, box.iv, box.daten)
         if (offen === seiten) offen = null
         if (!offen) o.beiStand('gesendet')
@@ -95,9 +103,18 @@ export function erzeugeAbgabeSpeicher(o: AbgabeOptionen): AbgabeSpeicher {
     melde(inhalt) {
       if (aus) return
       offen = Array.isArray(inhalt) ? inhalt : [inhalt]
+      letzte = offen
       blockiert = false
       o.beiStand('wartet')
       plane(ruhe)
+    },
+    setzeMeldung(m) {
+      if (aus) return
+      meldung = m
+      if (!offen) offen = letzte
+      if (!offen) return
+      o.beiStand('wartet')
+      void sendeJetzt()
     },
     sendeJetzt,
     stoppe() {

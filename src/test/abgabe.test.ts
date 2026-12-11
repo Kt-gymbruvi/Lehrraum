@@ -14,16 +14,37 @@ const bis = async (bed: () => boolean) => {
   expect(bed()).toBe(true)
 }
 
-async function aufbauen(mehr: { stand0?: number; vorbereiten?: (s: Seite[]) => Promise<void> } = {}) {
+async function aufbauen(mehr: { stand0?: number; vorbereiten?: (s: Seite[]) => Promise<void>; inhalt0?: Seite[] } = {}) {
   const schluessel = await sitzungsSchluessel(neuerSitzungsSchluessel())
   const staende: SendeStand[] = []
-  const speicher = erzeugeAbgabeSpeicher({ code: 'c'.repeat(22), platz: 'p1', hash: 'a'.repeat(64), schluessel, stand0: mehr.stand0 ?? 0, beiStand: (s) => staende.push(s), vorbereiten: mehr.vorbereiten, ruhe: 20, wiederholung: 30 })
+  const speicher = erzeugeAbgabeSpeicher({ code: 'c'.repeat(22), platz: 'p1', hash: 'a'.repeat(64), schluessel, stand0: mehr.stand0 ?? 0, beiStand: (s) => staende.push(s), vorbereiten: mehr.vorbereiten, inhalt0: mehr.inhalt0, ruhe: 20, wiederholung: 30 })
   return { schluessel, staende, speicher }
 }
 
 beforeEach(() => { senden.mockReset() })
 
 describe('Abgabe-Speicher', () => {
+  it('sendet „Fertig“ und „Hilfe“ sofort mit dem letzten Stand der Seite; noch einmal nimmt es zurück', async () => {
+    senden.mockImplementation(async (_c, _p, _h, stand) => stand)
+    const { schluessel, staende, speicher } = await aufbauen({ inhalt0: [seiteMit('a')] })
+    speicher.setzeMeldung('hilfe')
+    await bis(() => staende.at(-1) === 'gesendet')
+    let a = await oeffneAbgabe(schluessel, { iv: senden.mock.calls[0][4], daten: senden.mock.calls[0][5] }, 'p1')
+    expect(a?.meldung).toBe('hilfe')
+    expect(a?.seite.elemente).toHaveLength(1)
+    // nach einer Änderung geht die Meldung mit
+    speicher.melde(seiteMit('a', 'b'))
+    await bis(() => senden.mock.calls.length === 2 && staende.at(-1) === 'gesendet')
+    a = await oeffneAbgabe(schluessel, { iv: senden.mock.calls[1][4], daten: senden.mock.calls[1][5] }, 'p1')
+    expect(a?.meldung).toBe('hilfe')
+    expect(a?.seite.elemente).toHaveLength(2)
+    speicher.setzeMeldung(undefined)
+    await bis(() => senden.mock.calls.length === 3 && staende.at(-1) === 'gesendet')
+    a = await oeffneAbgabe(schluessel, { iv: senden.mock.calls[2][4], daten: senden.mock.calls[2][5] }, 'p1')
+    expect(a?.meldung).toBeUndefined()
+    expect(senden.mock.calls[2][3]).toBeGreaterThan(senden.mock.calls[1][3])
+  })
+
   it('bündelt schnelle Änderungen und sendet nur die letzte, verschlüsselt', async () => {
     senden.mockImplementation(async (_c, _p, _h, stand) => stand)
     const { schluessel, staende, speicher } = await aufbauen()
