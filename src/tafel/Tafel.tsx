@@ -1397,7 +1397,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           </div>
         </header>
       ) : (
-      <header className={schueler ? 'tafel-kopf schueler-kopf' : 'tafel-kopf'}>
+      <header className={schueler ? 'tafel-kopf schueler-kopf' : 'tafel-kopf lehrkraft-kopf'}>
         <div className="kopf-seite links">
           <div className="zoom" role="group" aria-label="Navigation">
             <button type="button" className="kopf-knopf" aria-label={leistenZu.links ? 'Linke Werkzeugleiste einblenden' : 'Linke Werkzeugleiste einklappen'} aria-pressed={!leistenZu.links} title={leistenZu.links ? 'Werkzeugleiste links einblenden' : 'Werkzeugleiste links einklappen – mehr Platz zum Schreiben'} onClick={() => schalteLeiste('links')}>

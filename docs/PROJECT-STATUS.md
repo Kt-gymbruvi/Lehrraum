@@ -8,6 +8,24 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Kopfzeile der Lehrkraft-Tafel auf Handy und iPad hochkant – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
+
+- **Problem (schon vorher vorhanden):** Die Kopfzeile braucht rund 860 px.
+  - Handy: 8–9 Knöpfe lagen außerhalb (PDF, Format, Zoom, Präsentieren, Mitmachen, rechte Leiste).
+  - iPad hochkant: bei 768 px zwei Knöpfe, bei 834 px einer.
+  - Titel und Speicherstand waren unter 1024 px 0 px breit, auch Fehlermeldungen waren unsichtbar.
+- **Lösung (Entscheidung der Lehrkraft: „Umbrechen, alles sichtbar“):** Die Kopfzeile trägt `lehrkraft-kopf` (`Tafel.tsx`); die Regeln stehen in `index.css`.
+  - Bis 60 rem: engere Abstände, kein Klassenname. Bei 834 px passt damit alles in eine Zeile.
+  - Bis 51 rem (iPad 768 px, Handy): Die Zeile bricht um. Oben Navigation und Speicherstand (wieder lesbar), darunter rechtsbündig Datei, Format, Ansicht, Präsentieren, Mitmachen und rechte Leiste.
+  - Höhe der Kopfzeile: 128 px bei 768 px, 186 px bei 375 px, 271 px bei 320 px.
+  - Ab 1024 px unverändert. „Präsentieren“ hat seine eigene Kopfzeile.
+- **Getestet:** `npm test` (640 grün; im Bühnen-Test wird die Klasse mitgeprüft) und `npm run build`. **Im Browser (Chromium)** an der Tafel einer Klasse (Name erfunden, nur im Prüfbrowser) bei 320, 375, 390, 768, 834, 1024 und 1180 px, hell und dunkel:
+  - Kein Knopf liegt außerhalb, keine Überdeckung, kein seitlicher Überlauf (vorher 856 px).
+- **Nicht geprüft:**
+  - Echte Geräte.
+  - Freie Tafel und Gast ohne Mitmachen auf dem Handy; nur plausibel, dieselben Regeln mit weniger Knöpfen.
+  - Auf dem Handy wird ein langer Speicherstand abgeschnitten („Wird g…“); der farbige Punkt bleibt.
+
 ## Kapsel über der Tafel auf Handy und iPad hochkant – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
 
 - **Problem (schon vorher vorhanden):** Die Kapsel mit Varianten, Farben, Stärken, Einfügen und Leeren rollte seitlich, ohne dass man es sah.

@@ -2562,3 +2562,54 @@ input {
     display: none;
   }
 }
+
+/* Kopfzeile der Lehrkraft auf schmalen Bildschirmen. iPad hochkant: enger, ohne Titel (der Speicherstand bleibt als
+   Punkt), damit alles in eine Zeile passt (ab 834 px). Darunter (iPad 768 px, Handy) bricht die Zeile um – oben
+   Navigation und Speicherstand, darunter rechtsbündig Datei, Format, Ansicht, Präsentieren, Mitmachen und rechte
+   Leiste; jeder Knopf bleibt direkt erreichbar. */
+@media (max-width: 60rem) {
+  .lehrkraft-kopf {
+    gap: 0.375rem;
+  }
+  .lehrkraft-kopf .kopf-seite {
+    gap: 0.25rem;
+  }
+  .lehrkraft-kopf .kopf-titel h1 {
+    display: none;
+  }
+}
+@media (max-width: 51rem) {
+  .tafel-kopf.lehrkraft-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 0.375rem;
+  }
+  .lehrkraft-kopf .kopf-seite.rechts {
+    display: contents;
+  }
+  .lehrkraft-kopf .kopf-seite.links {
+    order: 0;
+  }
+  .lehrkraft-kopf .kopf-titel {
+    order: 1;
+    flex: 1 1 0;
+    min-width: 0;
+    align-items: flex-start;
+  }
+  .lehrkraft-kopf .speicherstand {
+    visibility: visible;
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .lehrkraft-kopf .kopf-seite.rechts > * {
+    order: 2;
+  }
+  /* Umbruch nach dem Speicherstand: die Knöpfe stehen immer darunter, rechtsbündig */
+  .tafel-kopf.lehrkraft-kopf::after {
+    content: '';
+    order: 1;
+    flex-basis: 100%;
+  }
+}

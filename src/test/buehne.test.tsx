@@ -31,8 +31,11 @@ describe('Bühne – Bedienung', () => {
     const nutzer = userEvent.setup()
     render(<Tafel />)
     await bereit()
+    // Kopfzeile der Lehrkraft (bricht auf Handy und iPad hochkant um, index.css); die Bühne hat ihre eigene
+    expect(screen.getByRole('banner')).toHaveClass('lehrkraft-kopf')
     await nutzer.click(knopf('Präsentieren'))
     expect(document.querySelector('.tafel')).toHaveClass('buehne')
+    expect(document.querySelector('.lehrkraft-kopf')).toBeNull()
     expect(screen.getByText('Seite 1 von 1')).toBeInTheDocument()
     for (const name of ['Auswahl', 'Stift', 'Text', 'Rechteck', 'Zettel', 'Radierer', 'Laserpointer']) expect(knopf(name)).toBeInTheDocument()
     for (const name of ['Mehr Farben und Stärken', 'Seitenübersicht', 'Präsentieren', 'Füllen']) fehlt(name)
