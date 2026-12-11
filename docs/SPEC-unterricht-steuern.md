@@ -1,0 +1,76 @@
+# SPEC – Unterricht von der Tafel aus steuern
+
+Stand: 11.12.2026 · **Entwurf, noch nicht freigegeben** · nichts gebaut
+
+## Wunsch der Lehrkraft (11.12.2026)
+- Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
+  Klassenfunk zur Wissensaktivierung öffnen, Arbeitsblätter über Mitmachen verteilen und **während** die Schüler an
+  einem PDF arbeiten, ihnen schnell **Lernangebote** zugänglich machen.
+
+## Entscheidungen der Lehrkraft (11.12.2026)
+1. **Reihenfolge:** erst Etappe M (Material freigeben), dann Etappe S (Startrampe „Unterricht“ mit Klassenfunk).
+   Ein vorbereiteter Stundenablauf (Roadmap Phase 7) folgt später und baut auf beiden auf.
+2. **Klassenfunk:** startet aus der Tafel in einem **neuen Tab** (Beamer); die Schüler brauchen **keinen zweiten
+   QR-Code** – ihre Mitmachen-Seite zeigt „Klassenfunk beitreten“. Keine Einbettung als Fenster in der Tafel
+   (Entscheidung vom 18.11.2026 bleibt).
+3. **Empfänger von Material:** standardmäßig **alle** in der Freigabe; bei „Seiten verteilen“ wahlweise **nur eine Gruppe**.
+
+## Leitidee: ein QR-Code pro Stunde
+Die Schüler scannen zu Beginn einmal den Mitmachen-Code. Alles Weitere schiebt die Lehrkraft von der Klassentafel aus
+nach. Transportweg ist der kleine Stand, den die Schülergeräte ohnehin alle 5 s abrufen (`lr_mitmachen_stand`,
+Migration 022 – **muss vorher ausgeführt und veröffentlicht sein**).
+
+## Etappe M – Material freigeben
+### Lehrkraft (Freigabefenster „Mitmachen“, solange die Zeit läuft, bei allen Arten)
+- Knopf **„Material“** öffnet eine Auswahl der Lernangebote: Filter Fach und Jahrgang (Vorbelegung aus dem Jahrgang
+  der Klasse, falls erkennbar), Suche im Titel. Antippen → „Freigeben“ (bei „Seiten verteilen“ zusätzlich: „Alle“
+  oder eine Gruppe).
+- Darunter die Liste des freigegebenen Materials mit „Zurücknehmen“. Höchstens 10 Einträge je Freigabe.
+- Quelle der Liste: `lernen/angebote.js` der Startseite (gleiche Adresse, als Skript geladen – wie Entscheidung
+  vom 11.11.2026). Offen: ausgeblendete Angebote aus der Tabelle `lernangebote` berücksichtigen (Vorschlag: ja,
+  nur lesend über den vorhandenen öffentlichen Abruf).
+
+### Schüler (Mitmachen-Seite)
+- In der Kopfzeile Knopf **„Material“** (56 px), nur wenn etwas freigegeben ist; neuer Eintrag → kleiner Punkt und
+  einmal kurz hervorgehoben (mit „Bewegung reduzieren“ ohne Bewegung).
+- Antippen öffnet eine Liste (ein Eintrag → sofort das Angebot). Das Angebot erscheint **als Blatt über der
+  Arbeitsseite** (iframe derselben Adresse, `/lernen/<ordner>/`), oben „‹ Zurück zum Blatt“. Die Arbeitsseite bleibt
+  darunter unverändert; was geschrieben ist, wird weiter gespeichert.
+- Hochkant auf dem Handy füllt das Blatt den Bildschirm; „Zurück“ wechselt.
+- Während „Alle Augen nach vorn“ ist auch das Material verdeckt.
+
+### Daten und Server
+- **Migration 023** (Quizzo-Repo): Spalte `material jsonb` an `lr_sitzungen`, Funktion `lr_sitzung_material(code,
+  material)` nur für die Lehrkraft der Sitzung; `lr_mitmachen_stand` liefert `material` mit.
+- Format: `[{ ordner: string, gruppe?: string }]`, höchstens 10. Der Server prüft `ordner` gegen `^[a-z0-9-]{1,60}$`
+  und `gruppe` gegen das Muster der Gruppenkennungen. Unverschlüsselt, weil Lernangebote öffentlich sind; die
+  Gruppenkennung ist zufällig und verrät keine Namen. **Keine Namen, keine Schülerdaten.**
+- Der Schüler sieht Einträge ohne `gruppe` und die seiner Gruppe. Die Schülerseite baut die Adresse selbst aus
+  `ordner` (`/lernen/<ordner>/`) – nie eine Adresse vom Server übernehmen.
+- Logik (Prüfung, Filter nach Gruppe, Liste der Angebote filtern) in neu `kern/material.ts`, ohne Browser getestet;
+  Server nur über `speicher/server.ts`.
+
+### Offene Punkte
+- Die Leiste „‹ Lernangebote“ im Angebot führt im iframe von der Seite weg. Vorschlag: im Blatt ausblenden
+  (Adresszusatz `?blatt`, Änderung in `lernen/werkzeug/leiste.mjs` der Startseite).
+- Lernwelten speichern Fortschritt im `localStorage` des Schülergeräts – im iframe derselben Adresse unverändert.
+
+## Etappe S – Startrampe „Unterricht“ (nach M)
+- In der Klassentafel ein Knopf **„Unterricht“**: Mitmachen (wie bisher), **Klassenfunk starten**, **Quizzo starten**,
+  **Lernangebot am Beamer** (neuer Tab, dazu optional „auch auf die Schülergeräte“ = Etappe M).
+- Klassenfunk: Liste der eigenen Präsentationen, Start im neuen Tab. Läuft eine Mitmachen-Freigabe, bekommt sie die
+  PIN (Migration, Feld wie `material`), die Schülerseite zeigt „Klassenfunk beitreten“ und öffnet ihn mit der PIN.
+- **Vorher zu klären (Klassenfunk-Repo, hier nicht verfügbar):** wie eine Sitzung gestartet wird und ob der Beitritt
+  per Adresse mit PIN geht. Ggf. kleine Änderung im Klassenfunk als eigene Etappe dort.
+
+## Etappen (Vorschlag)
+| Etappe | Inhalt | Wo |
+|---|---|---|
+| M1 | `kern/material.ts`, Migration 023 mit SQL-Tests | Lehrraum, Quizzo |
+| M2 | Freigabefenster: Auswahl, Liste, Zurücknehmen | Lehrraum |
+| M3 | Schülerseite: Knopf, Liste, Blatt mit iframe | Lehrraum (+ `leiste.mjs` Startseite) |
+| S1 | Startrampe, Klassenfunk/Quizzo im neuen Tab | Lehrraum |
+| S2 | „Klassenfunk beitreten“ über Mitmachen | Lehrraum, ggf. Klassenfunk |
+
+## Nicht Teil davon
+- Ergebnisse des Klassenfunks auf die Tafel (Roadmap 5b.2), Material nur an einzelne Schüler, Stundenablauf.
