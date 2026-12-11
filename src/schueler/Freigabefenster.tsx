@@ -13,7 +13,7 @@ import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, t
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
-import { fehlerText, istAngemeldet, serverVorhanden } from '../speicher/server.ts'
+import { fehlerText, gibPlatzFrei, istAngemeldet, serverVorhanden } from '../speicher/server.ts'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
 
@@ -82,6 +82,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [gewaehlt, setGewaehlt] = useState<Set<string>>(new Set())
   const [gross, setGross] = useState<string | null>(null)
   const [loeschFrage, setLoeschFrage] = useState(false)
+  /** Platz, der wieder frei werden soll (Gerät gewechselt) */
+  const [freiWahl, setFreiWahl] = useState('')
 
   // Beim Öffnen: Server da? angemeldet? läuft schon eine Freigabe dieser Klasse?
   useEffect(() => {
@@ -195,6 +197,26 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     }
   }
 
+  /** Gibt einen belegten Namen wieder frei (Gerät gewechselt): Die Seite bleibt, das neue Gerät tippt den Namen an
+   *  und schreibt darauf weiter; das alte Gerät kann ab jetzt nichts mehr senden. */
+  async function gibFrei() {
+    if (!f || !freiWahl) return
+    const platz = freiWahl
+    const name = zeilen.find((z) => z.platz === platz)?.name ?? 'Der Name'
+    setArbeitet(true)
+    try {
+      await gibPlatzFrei(f.code, platz)
+      setStaende((alt) => alt.map((s) => (s.platz === platz ? { ...s, belegt: false } : s)))
+      setFreiWahl('')
+      setFehler('')
+      setMeldung(`„${name}“ ist wieder frei. Auf dem neuen Gerät den Namen antippen – die Seite ist noch da.`)
+    } catch (e) {
+      setFehler(fehlerText(e))
+    } finally {
+      setArbeitet(false)
+    }
+  }
+
   async function allesLoeschen() {
     if (!f) return
     setArbeitet(true)
@@ -235,7 +257,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const zeilen = f ? platzZeilen(f.daten.plaetze, staende, new Date()) : []
   // Gast-Plätze, die niemand benutzt, bleiben unsichtbar
   const sichtbar = zeilen.filter((z) => !z.gast || z.status !== 'frei')
-  const dabei = sichtbar.filter((z) => z.status !== 'frei').length
+  const belegte = sichtbar.filter((z) => z.status !== 'frei')
+  const dabei = belegte.length
   const mitSeite = zeilen.filter((z) => cache.current.has(z.platz))
   const wechsle = (platz: string) =>
     setGewaehlt((alt) => {
@@ -506,6 +529,24 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                   Adresse kopieren
                 </button>
               </div>
+              {offen && belegte.length > 0 && (
+                <div className="fg-wechsel">
+                  <label>
+                    <span className="klein">Gerät gewechselt? Namen freigeben – die Seite bleibt.</span>
+                    <select value={belegte.some((z) => z.platz === freiWahl) ? freiWahl : ''} onChange={(e) => setFreiWahl(e.target.value)} aria-label="Namen zum Freigeben wählen">
+                      <option value="">Name wählen …</option>
+                      {belegte.map((z) => (
+                        <option key={z.platz} value={z.platz}>
+                          {z.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button type="button" className="f-knopf" disabled={arbeitet || !belegte.some((z) => z.platz === freiWahl)} onClick={() => void gibFrei()}>
+                    Namen freigeben
+                  </button>
+                </div>
+              )}
             </div>
           </section>
 

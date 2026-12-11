@@ -212,6 +212,26 @@ describe('Schülerseite: Schreiben', () => {
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeEnabled()
   })
 
+  it('holt die Namensliste von selbst neu: ein freigegebener Name wird wieder antippbar', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ belegt: ['0'] })
+      zeige(a)
+      expect(await screen.findByRole('button', { name: /Anna Adler/ })).toBeDisabled()
+      expect(screen.getByText(/Gerät gewechselt/)).toBeInTheDocument()
+      // die Lehrkraft gibt Anna frei
+      laden.mockImplementation(async () => {
+        const box = await verschluesseleSitzung(a.key, a.daten)
+        return { ...box, beginn: new Date().toISOString(), ende: new Date(Date.now() + 20 * 60_000).toISOString(), plaetze: a.daten.plaetze.map((p) => ({ platz: p.platz, belegt: false })) }
+      })
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Anna Adler' })).toBeEnabled())
+      expect(screen.queryByText(/Gerät gewechselt/)).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('sagt, wenn der Name schon vergeben ist, und bleibt bei der Liste', async () => {
     const a = await sitzung()
     belegen.mockResolvedValue(false)

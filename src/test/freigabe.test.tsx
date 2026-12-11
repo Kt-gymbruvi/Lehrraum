@@ -27,6 +27,7 @@ vi.mock('../speicher/dateien.ts', async (original) => ({
 const lege = vi.fn()
 const setzeEnde = vi.fn()
 const loesche = vi.fn()
+const frei = vi.fn()
 vi.mock('../speicher/server.ts', async (original) => ({
   ...(await original<typeof import('../speicher/server.ts')>()),
   serverVorhanden: () => true,
@@ -54,6 +55,11 @@ vi.mock('../speicher/server.ts', async (original) => ({
   setzeSitzungEnde: async (code: string, ende: string) => {
     setzeEnde(code, ende)
     if (store.sitzung) store.sitzung.ende = ende
+  },
+  gibPlatzFrei: async (_c: string, platz: string) => {
+    frei(platz)
+    const z = store.abgaben.get(platz)
+    if (z) z.belegt = false
   },
   loescheSitzung: async (code: string) => {
     loesche(code)
@@ -103,6 +109,7 @@ beforeEach(() => {
   lege.mockReset()
   setzeEnde.mockReset()
   loesche.mockReset()
+  frei.mockReset()
   window.localStorage.clear()
 })
 
@@ -215,6 +222,29 @@ describe('Freigabefenster', () => {
     expect(screen.queryByRole('dialog', { name: 'Seite von Ben Berg' })).toBeNull()
   })
 
+  it('gibt einen belegten Namen wieder frei (Gerät gewechselt); die Seite bleibt', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    // ohne belegte Namen gibt es nichts freizugeben
+    expect(screen.queryByRole('button', { name: 'Namen freigeben' })).toBeNull()
+    const anna = await schuelerSchreibt(k.id, 0, neueSeite([strich('s1')]))
+    const wahl = await screen.findByRole('combobox', { name: 'Namen zum Freigeben wählen' })
+    const knopf = screen.getByRole('button', { name: 'Namen freigeben' })
+    expect(knopf).toBeDisabled()
+    expect(within(wahl).getAllByRole('option').map((o) => o.textContent)).toEqual(['Name wählen …', 'Anna Adler'])
+    await nutzer.selectOptions(wahl, anna.platz)
+    await nutzer.click(knopf)
+    await waitFor(() => expect(frei).toHaveBeenCalledWith(anna.platz))
+    expect(await screen.findByText(/„Anna Adler“ ist wieder frei/)).toBeInTheDocument()
+    // die Seite ist noch da und lässt sich weiter auswählen
+    expect(store.abgaben.get(anna.platz)?.daten).not.toBeNull()
+    expect(screen.getByRole('checkbox', { name: 'Anna Adler auswählen' })).toBeEnabled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Namen freigeben' })).toBeNull())
+  })
+
   it('verlängert und beendet die Zeit', async () => {
     const k = klasse()
     zeige(k)
@@ -308,7 +338,7 @@ describe('Freigabefenster: Gäste', () => {
     expect(screen.getByText('0 von 3 dabei')).toBeInTheDocument()
     expect(screen.queryByText('Gast 1')).toBeNull()
     await schuelerSchreibt(k.id, 3, neueSeite([strich('g1')]))
-    expect(await screen.findByText('Gast 1')).toBeInTheDocument()
+    expect(await screen.findByText('Gast 1', { selector: 'strong' })).toBeInTheDocument()
     expect(await screen.findByText('1 von 4 dabei')).toBeInTheDocument()
     expect(screen.queryByText('Gast 2')).toBeNull()
   })

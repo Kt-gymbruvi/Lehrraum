@@ -396,3 +396,7 @@ Einzelheiten und Abnahmekriterien in `docs/SPEC-zeichenwerkzeuge-und-auswahl.md`
 - **Ein eigenes Menü statt direkt einfügen:** Safari erlaubt das Lesen der Zwischenablage nur direkt in einem Antippen, und das Menü bietet zugleich die Dateiwahl (für PDFs, die die Browser aus der Zwischenablage nicht herausgeben) und „Tabelle hier“.
 - **Text schlägt Bild:** Word und Excel legen zum kopierten Text ein Bild der Auswahl in die Zwischenablage; eingefügt werden soll der Text. Ein Bild mit bloßer Adresse daneben bleibt ein Bild.
 - **Text ohne Formatierung, ohne neues Datenformat:** Der Text auf der Tafel hat keine feste Breite; lange Zeilen werden beim Einfügen nach 60 Zeichen umbrochen. Excel-Zellen werden (noch) keine Tabelle.
+
+## 2026-12-11 – Mitmachen: Namen freigeben
+- **Eine Auswahl im Kopf des Fensters statt eines Knopfs an jeder Kachel:** So geht es bei allen Arten gleich, auch beim Abstimmen, das bewusst keine Kacheln je Schüler zeigt. Die Wahl des Namens ist der bewusste Schritt; eine zweite Rückfrage gibt es nicht, weil nichts verloren geht (die Seite bleibt, nur das Gerät wird getrennt).
+- **Schülerliste fragt alle 5 Sekunden neu** statt eines Knopfs „Neu laden“: Der Schüler, der gewartet hat, muss nichts tun. Abgefragt wird nur, solange die Liste offen und die Seite sichtbar ist.

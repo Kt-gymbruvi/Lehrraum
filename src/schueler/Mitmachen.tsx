@@ -93,6 +93,9 @@ function startSeite(daten: Sitzungsdaten): Seite {
   return { ...v, id: neueId(), elemente: kopiere(v.elemente) }
 }
 
+/** Wie oft die Namensliste neu geholt wird, solange sie offen ist */
+const LISTE_MS = 5000
+
 const minutenSekunden = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
 export default function Mitmachen() {
@@ -173,13 +176,34 @@ export default function Mitmachen() {
     }
   }, [gueltig, code, schluessel, ladeNeu, beginne])
 
+  // Namensliste aktuell halten: Gibt die Lehrkraft einen Namen frei (Gerät gewechselt), wird er hier von selbst antippbar
+  const schluesselJetzt = kontext?.schluessel
+  const listeOffen = !!schluesselJetzt && !start && !frage
+  useEffect(() => {
+    if (!listeOffen || !schluesselJetzt) return
+    let weg = false
+    const uhr = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') return
+      void ladeNeu(schluesselJetzt).then(
+        (k) => {
+          if (!weg) setKontext(k)
+        },
+        () => undefined, // nächster Versuch beim nächsten Mal; „Zeit ist um“ zeigt das Antippen
+      )
+    }, LISTE_MS)
+    return () => {
+      weg = true
+      window.clearInterval(uhr)
+    }
+  }, [listeOffen, schluesselJetzt, ladeNeu])
+
   const bestaetige = async () => {
     if (!kontext || !frage) return
     setArbeitet(true)
     setHinweis('')
     try {
       if (!(await beginne(kontext, frage, neuesPlatzGeheimnis()))) {
-        setHinweis(`„${platzName(frage)}“ ist schon vergeben. Bist du es doch und hast das Gerät gewechselt? Dann sag der Lehrkraft Bescheid.`)
+        setHinweis(`„${platzName(frage)}“ ist schon vergeben. Bist du es doch und hast das Gerät gewechselt? Dann sag der Lehrkraft Bescheid – sie kann den Namen freigeben.`)
         setKontext(await ladeNeu(kontext.schluessel))
       }
     } catch (e) {
@@ -243,6 +267,9 @@ export default function Mitmachen() {
               )
             })}
           </ul>
+          {kontext.daten.plaetze.some((p) => !p.gast && kontext.belegt.has(p.platz)) && (
+            <p className="schueler-klein">Du hast das Gerät gewechselt und dein Name ist gesperrt? Sag der Lehrkraft Bescheid. Sobald sie ihn freigibt, kannst du ihn hier antippen und auf deiner Seite weiterschreiben.</p>
+          )}
           {gaeste.length > 0 && (
             <section className="schueler-gast">
               <p>Dein Name steht nicht in der Liste?</p>

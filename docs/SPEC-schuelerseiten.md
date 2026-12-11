@@ -17,7 +17,7 @@ Stand: 20.11.2026 · Entwurf, Entscheidungen der Lehrkraft eingetragen · Etappe
 
 ## Ablauf
 1. **Lehrkraft:** In der Tafel einer Klasse „Mitmachen freigeben“ → Dauer wählen (z. B. 10 / 20 / 45 Minuten) und Startvorlage (leere Seite oder aktuelle Tafelseite als Aufgabenblatt, Muster wie bei der Klasse). Es entsteht ein Fenster mit QR-Code, Restzeit und Zahl der angemeldeten Schüler.
-2. **Schüler:** scannt, sieht die Namensliste der Klasse, tippt seinen Namen. Ein gewählter Name ist **belegt** (zweites Gerät fragt nach); die Lehrkraft kann einen Namen freigeben, wenn ein Gerät wechselt.
+2. **Schüler:** scannt, sieht die Namensliste der Klasse, tippt seinen Namen. Ein gewählter Name ist **belegt** (zweites Gerät fragt nach); die Lehrkraft kann einen Namen freigeben, wenn ein Gerät wechselt. (Gebaut 11.12.2026: Auswahl „Namen freigeben“ im Freigabefenster; die Namensliste der Schüler aktualisiert sich von selbst.)
 3. **Schreiben:** Zeichenfläche mit Stift, Radierer, Farben, Text, Formen, Rückgängig; die Seite wird laufend verschlüsselt gespeichert (kleine Pakete, ca. alle paar Sekunden), auch bei kurzem Netzverlust zwischengespeichert.
 4. **Ende:** Läuft die Zeit ab, wird die Seite gesperrt („Zeit ist um“); die Lehrkraft kann vorher verlängern oder vorzeitig beenden.
 5. **Lehrkraft prüft:** Übersicht aller Schüler (Kachelraster, nach Namen), Einzelansicht beliebig wählbar, schon während der Phase.
