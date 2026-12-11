@@ -201,3 +201,20 @@ export function pruefeVerteilen(roh: unknown, pruefeSeite: (roh: unknown) => Sei
   const benutzt = new Set(gruppen.flatMap((g) => g.seiten))
   return { zuteilung, seiten: seiten.filter((s) => benutzt.has(s.id)), gruppen }
 }
+
+/**
+ * Übersicht der Lehrkraft: Plätze nach Gruppen geordnet, in der Reihenfolge der Gruppen. Es gilt die Gruppe der
+ * Abgabe (`gewaehlt`, z. B. bei Selbstwahl), sonst die Zuteilung der Lehrkraft; wer noch keine hat, steht am Ende
+ * unter `gruppe: null`. Gruppen ohne Plätze bleiben mit leerer Liste stehen (die Lehrkraft sieht, dass dort niemand ist).
+ */
+export function nachGruppen<T extends { platz: string }>(v: Verteilen, zeilen: readonly T[], gewaehlt: ReadonlyMap<string, string>): { gruppe: Gruppe | null; zeilen: T[] }[] {
+  const ids = new Set(v.gruppen.map((g) => g.id))
+  const gruppeVon = (platz: string): string | null => {
+    const g = gewaehlt.get(platz)
+    if (g && ids.has(g)) return g
+    return gruppeVonPlatz(v, platz)?.id ?? null
+  }
+  const teile = v.gruppen.map((g) => ({ gruppe: g as Gruppe | null, zeilen: zeilen.filter((z) => gruppeVon(z.platz) === g.id) }))
+  const ohne = zeilen.filter((z) => gruppeVon(z.platz) === null)
+  return ohne.length ? [...teile, { gruppe: null, zeilen: ohne }] : teile
+}

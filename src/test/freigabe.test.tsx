@@ -698,22 +698,23 @@ describe('Freigabefenster: Seiten verteilen (G3)', () => {
   })
 
   it('schickt die Bilder der verteilten Seiten mit und warnt bei zu vielen', async () => {
-    const mitBild = (i: number): Seite => ({ ...neueSeite([{ art: 'bild', id: `b${i}`, x: 0, y: 0, b: 80, h: 60, dateiId: `abcdef${String(i).padStart(4, '0')}` } as Bild]), id: `q${i}` })
-    const viele = Array.from({ length: 14 }, (_, i) => mitBild(i))
+    const bild = (i: number, j: number) => ({ art: 'bild', id: `b${i}-${j}`, x: 0, y: 0, b: 80, h: 60, dateiId: `abcdef${String(i * 2 + j).padStart(4, '0')}` }) as Bild
+    // 20 Seiten mit je zwei Bildern: 40 Bilder
+    const viele: Seite[] = Array.from({ length: 20 }, (_, i) => ({ ...neueSeite([bild(i, 0), bild(i, 1)]), id: `q${i}` }))
     for (const s of viele) for (const e of s.elemente) if (e.art === 'bild') dateien.set(e.dateiId, new Blob([new Uint8Array([1, 2])], { type: 'image/jpeg' }))
     const k = klasse()
     zeige(k, { seiten: viele })
     const nutzer = userEvent.setup()
     await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
     await nutzer.click(screen.getByRole('button', { name: 'Der Reihe nach aufteilen' }))
-    expect(screen.getByRole('alert')).toHaveTextContent(/14 Bilder und PDF-Seiten, höchstens 12/)
-    // Gruppe 1 gibt ihre vier Seiten ab: 10 Seiten bleiben
+    expect(screen.getByRole('alert')).toHaveTextContent(/40 Bilder und PDF-Seiten, höchstens 30/)
+    // Gruppe 1 gibt ihre fünf Seiten ab: 15 Seiten mit 30 Bildern bleiben
     const g1 = screen.getByRole('group', { name: 'Seiten für Gruppe 1' })
-    for (const n of [1, 2, 3, 4]) await nutzer.click(within(g1).getByRole('button', { name: `Seite ${n}` }))
+    for (const n of [1, 2, 3, 4, 5]) await nutzer.click(within(g1).getByRole('button', { name: `Seite ${n}` }))
     expect(screen.queryByRole('alert')).toBeNull()
     await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
     await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
-    expect(store.vorlage.size).toBe(10)
+    expect(store.vorlage.size).toBe(30)
   })
 
   it('kopiert alle Seiten eines Schülers mit Gruppe und Seitennummer, fremde Seiten nicht', async () => {
@@ -731,9 +732,9 @@ describe('Freigabefenster: Seiten verteilen (G3)', () => {
     const platz = daten.plaetze[0].platz // Anna
     const box = await verschluesseleGruppenAbgabe(key, platz, 'g2', [{ ...pdf[2], elemente: [strich('a'), strich('b')] }, pdf[3], pdf[0]], 5)
     store.abgaben.set(platz, { stand: 5, belegt: true, iv: box.iv, daten: box.daten, geaendert_am: new Date().toISOString() })
-    const wahl = await screen.findByRole('checkbox', { name: 'Anna Adler auswählen' })
-    await waitFor(() => expect(wahl).toBeEnabled())
-    await nutzer.click(wahl)
+    // nach der Abgabe steht Anna unter ihrer Gruppe (neues Element): jedes Mal neu suchen
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: 'Anna Adler auswählen' })).toBeEnabled())
+    await nutzer.click(screen.getByRole('checkbox', { name: 'Anna Adler auswählen' }))
     await nutzer.click(screen.getByRole('button', { name: /Auf die Klassentafel kopieren/ }))
     const [seiten] = beiUebernehmen.mock.calls[0] as [Seite[]]
     expect(seiten).toHaveLength(2) // p1 gehört nicht zu Gruppe 2
@@ -741,4 +742,36 @@ describe('Freigabefenster: Seiten verteilen (G3)', () => {
     expect(seiten[0].elemente).toHaveLength(3)
     expect((seiten[1].elemente.at(-1) as Text).text).toMatch(/^Anna Adler – Gruppe 2, S\. 2, /)
   })
+
+  it('zeigt die Seiten nach Gruppen, alle Seiten je Schüler, und wählt eine ganze Gruppe aus', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Der Reihe nach aufteilen' }))
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: /Ben Berg/ }), 'Gruppe 1')
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const daten = await oeffneDaten(k)
+    const key = await sitzungsSchluessel(gemerkteFreigabe(k.id)!.schluessel)
+    const anna = daten.plaetze[0].platz
+    const box = await verschluesseleGruppenAbgabe(key, anna, 'g2', [pdf[2], pdf[3]], 5)
+    store.abgaben.set(anna, { stand: 5, belegt: true, iv: box.iv, daten: box.daten, geaendert_am: new Date().toISOString() })
+    const g2 = await screen.findByRole('region', { name: 'Gruppe 2' })
+    await waitFor(() => expect(within(g2).getByRole('button', { name: '2 Seiten von Anna Adler groß ansehen' })).toBeInTheDocument())
+    expect(within(g2).getByText(/Seiten 3, 4 · 1 Schüler/)).toBeInTheDocument()
+    // Ben ist zugeteilt, hat aber noch nichts geschrieben; Clara hat keine Gruppe
+    const g1 = screen.getByRole('region', { name: 'Gruppe 1' })
+    expect(within(g1).getByText('Ben Berg')).toBeInTheDocument()
+    expect(within(g1).queryByRole('button', { name: 'Gruppe auswählen' })).toBeNull()
+    expect(within(screen.getByRole('region', { name: 'Noch ohne Gruppe' })).getByText('Clara Chen')).toBeInTheDocument()
+    await nutzer.click(within(g2).getByRole('button', { name: 'Gruppe auswählen' }))
+    expect(screen.getByRole('button', { name: /Auf die Klassentafel kopieren \(1\)/ })).toBeEnabled()
+    // groß: beide Seiten untereinander
+    await nutzer.click(within(g2).getByRole('button', { name: '2 Seiten von Anna Adler groß ansehen' }))
+    expect(screen.getByText('Seite 2 von 2')).toBeInTheDocument()
+  })
 })
+

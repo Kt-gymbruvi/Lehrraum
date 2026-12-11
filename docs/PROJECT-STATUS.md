@@ -1,12 +1,17 @@
 # Projektstand – Lehrraum
 
 Stand: 10.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W5 und den Nachbesserungen, Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 45 Testdateien, 602 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 45 Testdateien, 604 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Seiten an Gruppen verteilen, Etappe G4: Übersicht nach Gruppen, 30 Bilder – 11.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+- **Übersicht nach Gruppen:** Bei „Seiten verteilen“ zeigt das Fenster die Schüler nach Gruppen (gewählte Gruppe aus der Abgabe, sonst die Zuteilung der Lehrkraft; übrige unter „Noch ohne Gruppe“), je Gruppe Seiten und Zahl der Schüler und den Knopf „Gruppe auswählen“ (wählt alle mit Abgabe). Kacheln zeigen alle Seiten eines Schülers klein, die große Ansicht alle Seiten untereinander („Seite i von n“). Logik `nachGruppen` in `kern/verteilen.ts`.
+- **Bis zu 30 Bilder und PDF-Seiten je Freigabe** (`MAX_VORLAGE_BILDER` 12 → 30). Dazu Migration `021_schuelerseiten_mehr_vorlagebilder.sql` im Quizzo-Repo (Zweig `claude/relaxed-hypatia-db6rwd`, SQL-Tests dort grün). **Vor dem Veröffentlichen muss die Lehrkraft 021 im SQL-Editor von Supabase ausführen** – sonst lehnt der Server ab dem 13. Bild ab und die Freigabe startet nicht.
+- Tests: 1 neuer in `freigabe.test.tsx` (Gruppen, alle Seiten, Gruppe auswählen), neue in `verteilen.test.ts`, Bildgrenzen-Test auf 30 umgestellt. 604 Tests grün; Build grün. **Nicht geprüft:** Browser-Ansicht der Gruppenübersicht, echter Server, iPad/SMART Board.
 
 ## Seiten an Gruppen verteilen, Etappe G3: Freigabefenster – 11.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
 - **Neue Art „Seiten verteilen“** im Fenster „Mitmachen“ (neu `schueler/Verteilenwahl.tsx`): Vorschau aller Seiten der Tafel mit Nummern; „Ich teile zu“ oder „Schüler wählen selbst“; Zahl der Gruppen mit − / + (2–12, Start 4), „Der Reihe nach aufteilen“; je Gruppe ein Namensfeld und Knöpfe „1, 2, 3 …“ zum An- und Abwählen der Seiten (eine Seite darf mehreren Gruppen gehören, höchstens 10 je Gruppe).

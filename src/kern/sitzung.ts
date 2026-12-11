@@ -276,8 +276,8 @@ export async function oeffneAbgabe(schluessel: CryptoKey, box: Box, platz: strin
 /** Obergrenze für ein verschlüsseltes Foto (Zeichen Base64); der Server prüft dasselbe */
 export const MAX_BILD_ZEICHEN = 2_500_000
 
-/** Bilder des Aufgabenblatts: höchstens so viele je Freigabe, der Server prüft dasselbe (Migration 019) */
-export const MAX_VORLAGE_BILDER = 12
+/** Bilder des Aufgabenblatts bzw. der verteilten Seiten: höchstens so viele je Freigabe, der Server prüft dasselbe (Migration 019: 12, Migration 021: 30) */
+export const MAX_VORLAGE_BILDER = 30
 /** Die Bilder des Aufgabenblatts sind an diesen festen „Platz“ gebunden (statt an den Platz eines Schülers) */
 export const VORLAGE_PLATZ = 'vorlage'
 

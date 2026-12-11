@@ -546,3 +546,27 @@
 .fg-zuteilung select {
   min-width: 9rem;
 }
+/* Übersicht nach Gruppen (Seiten an Gruppen verteilt) */
+.fg-gruppenteil {
+  margin: 0 0 1.25rem;
+}
+.fg-gruppenteil h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.fg-bild.mehrere {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 2px;
+  background: var(--linie);
+}
+.fg-bild.mehrere .vorschau-bild {
+  background: #ffffff;
+}
+.fg-gross-seite {
+  margin: 0 0 1rem;
+}
+.fg-gross-seite figcaption {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}

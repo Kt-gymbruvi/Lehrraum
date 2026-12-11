@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { neueSeite, type Bild, type Strich } from '../kern/modell.ts'
 import {
-  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, mitAnzahl, neuAufteilen, umbenennen, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
+  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, mitAnzahl, nachGruppen, neuAufteilen, umbenennen, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
   neueGruppen, neueVerteilung, platzZuteilen, pruefeVerteilen, seiteUmschalten, seitenDerGruppe, startSeitenDerGruppe,
   zufaelligZuteilen, type Gruppe, type Verteilen,
 } from '../kern/verteilen.ts'
@@ -174,6 +174,16 @@ describe('Seiten eines Schülers', () => {
     const b = bereinigeGruppenSeiten(r, 'g2', [seiten[3], fremd, seiten[2], seiten[3]])
     expect(b.map((s) => s.id)).toEqual(['p3', 'p4'])
     expect(bereinigeGruppenSeiten(r, 'gibtsnicht', seiten)).toEqual([])
+  })
+})
+
+describe('Übersicht nach Gruppen', () => {
+  it('ordnet nach gewählter Gruppe, sonst nach Zuteilung, Rest am Ende', () => {
+    const v = neueVerteilung('lehrkraft', seiten, platzZuteilen(neueGruppen(3, ids), 'a', 'g1'))!
+    const zeilen = ['a', 'b', 'c', 'd'].map((platz) => ({ platz }))
+    const t = nachGruppen(v, zeilen, new Map([['b', 'g3'], ['c', 'gibtsnicht']]))
+    expect(t.map((x) => [x.gruppe?.id ?? null, x.zeilen.map((z) => z.platz)])).toEqual([['g1', ['a']], ['g2', []], ['g3', ['b']], [null, ['c', 'd']]])
+    expect(nachGruppen(v, [{ platz: 'a' }], new Map())).toHaveLength(3) // ohne Rest kein Teil „ohne Gruppe“
   })
 })
 

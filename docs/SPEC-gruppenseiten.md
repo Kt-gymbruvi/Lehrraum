@@ -1,6 +1,6 @@
 # SPEC – Seiten an Gruppen verteilen (Mitmachen)
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bis G3 gebaut, nicht veröffentlicht
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bis G4 gebaut, nicht veröffentlicht
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Aus einer Tafel (z. B. einem eingefügten PDF mit 10 Seiten) **einzelne Seiten bestimmten Schülern freigeben**: Gruppe A bekommt Seite 1–2, Gruppe B Seite 3–4 usw. – für eine gute Gruppenarbeit.
@@ -35,7 +35,7 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bi
 
 ## Bilder und PDF-Seiten
 - PDF-Seiten sind Bilder. Heute gehen **höchstens 12 Bilder** je Freigabe mit (`MAX_VORLAGE_BILDER`, der Server prüft dasselbe, Migration 019). Ein PDF mit 10 Seiten passt, 20 Seiten nicht.
-- **Entscheidung der Lehrkraft (11.12.2026): auf 30 anheben.** Dafür eine **neue Migration** in `../Quizzo/supabase/migrations/` (Etappe G4), die die Lehrkraft auf dem Server ausführt; erst danach wird `MAX_VORLAGE_BILDER` in der App erhöht. Bis dahin: Hinweis im Fenster „höchstens 12 Bilder – weniger Seiten wählen“.
+- **Entscheidung der Lehrkraft (11.12.2026): auf 30 anheben.** Dafür eine **neue Migration** in `../Quizzo/supabase/migrations/` (Etappe G4), die die Lehrkraft auf dem Server ausführt; `MAX_VORLAGE_BILDER` ist in G4 auf 30 erhöht; **021 muss vor dem Veröffentlichen ausgeführt sein.**
 
 ## Etappen
 | Etappe | Inhalt |
@@ -43,7 +43,7 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bi
 | G1 ✓ | Kern: Formate Version 2, Prüfung, Aufteilen, Seiten je Platz, Abgabe bereinigen; Tests (gebaut 11.12.2026) |
 | G2 ✓ | Schülerseite: mehrere Seiten mit Blättern, Gruppenwahl bei „selbst“; Abgabe mit mehreren Seiten |
 | G3 ✓ | Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl mit Vorschau, Zuordnung per Hand/zufällig |
-| G4 | Übersicht nach Gruppen, Übernehmen; ggf. Migration für mehr Bilder |
+| G4 ✓ | Übersicht nach Gruppen, Übernehmen; Migration 021 für 30 Bilder (Quizzo) |
 
 ## Nicht in dieser Etappe
 - Gemeinsames Blatt einer Gruppe (Echtzeit-Zusammenarbeit).

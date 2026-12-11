@@ -9,7 +9,7 @@ import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, ze
 import type { Zettel } from '../kern/modell.ts'
 import { PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
 import type { Format, Seite } from '../kern/modell.ts'
-import { START_GRUPPEN, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
+import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
@@ -277,6 +277,36 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     if (!abstimmen || !beiPunkte) return
     const n = beiPunkte(summen, ordnen)
     setMeldung(n ? `Punkte stehen an ${n === 1 ? '1 Zettel' : `${n} Zetteln`}${ordnen ? ', nach Punkten geordnet' : ''}.` : 'Die Zettel der Abstimmung liegen nicht auf der gezeigten Seite. Schließe das Fenster, wechsle zur Seite mit den Zetteln und öffne „Mitmachen“ wieder.')
+  }
+
+  // Seiten an Gruppen verteilt: Übersicht nach Gruppen, je Schüler alle Seiten klein
+  const verteilt = f?.daten.verteilen
+  const verteiltNr = new Map((verteilt?.seiten ?? []).map((x, i) => [x.id, i]))
+  const gewaehlteGruppen = new Map<string, string>()
+  for (const [platz, e] of cache.current) if (e.gruppe) gewaehlteGruppen.set(platz, e.gruppe)
+  const kachel = (z: (typeof sichtbar)[number]) => {
+    const e = cache.current.get(z.platz)
+    const liste = e ? (e.seiten ?? [e.seite]) : []
+    return (
+      <li key={z.platz} className={'fg-kachel ' + z.status}>
+        <label className="fg-wahl">
+          <input type="checkbox" disabled={!e} checked={gewaehlt.has(z.platz)} onChange={() => wechsle(z.platz)} aria-label={`${z.name} auswählen`} />
+          <span>
+            <strong>{z.name}</strong>
+            <small className="schueler-vergeben">{STATUS_TEXT[z.status]}</small>
+          </span>
+        </label>
+        {e ? (
+          <button type="button" className={liste.length > 1 ? 'fg-bild mehrere' : 'fg-bild'} aria-label={liste.length > 1 ? `${liste.length} Seiten von ${z.name} groß ansehen` : `Seite von ${z.name} groß ansehen`} onClick={() => setGross(z.platz)}>
+            {liste.map((x) => (
+              <Vorschau key={x.id} seite={x} format="a4-quer" breite={liste.length > 1 ? 124 : 260} />
+            ))}
+          </button>
+        ) : (
+          <div className="fg-leer">noch nichts</div>
+        )}
+      </li>
+    )
   }
 
   return (
@@ -553,29 +583,31 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 Auf die Klassentafel kopieren ({[...gewaehlt].filter((p) => cache.current.has(p)).length})
               </button>
             </div>
-            <ul className="fg-raster">
-              {sichtbar.map((z) => {
-                const e = cache.current.get(z.platz)
+            {verteilt ? (
+              nachGruppen(verteilt, sichtbar, gewaehlteGruppen).map(({ gruppe, zeilen: gz }) => {
+                const mitAbgabe = gz.filter((z) => cache.current.has(z.platz))
+                const titel = gruppe ? gruppe.name : 'Noch ohne Gruppe'
                 return (
-                  <li key={z.platz} className={'fg-kachel ' + z.status}>
-                    <label className="fg-wahl">
-                      <input type="checkbox" disabled={!e} checked={gewaehlt.has(z.platz)} onChange={() => wechsle(z.platz)} aria-label={`${z.name} auswählen`} />
-                      <span>
-                        <strong>{z.name}</strong>
-                        <small className="schueler-vergeben">{STATUS_TEXT[z.status]}</small>
+                  <section key={gruppe?.id ?? 'ohne'} className="fg-gruppenteil" aria-label={titel}>
+                    <div className="fg-leiste">
+                      <h3>{titel}</h3>
+                      <span className="klein">
+                        {gruppe ? `Seiten ${gruppe.seiten.map((id) => (verteiltNr.get(id) ?? 0) + 1).join(', ')} · ` : ''}
+                        {gz.length === 1 ? '1 Schüler' : `${gz.length} Schüler`}
                       </span>
-                    </label>
-                    {e ? (
-                      <button type="button" className="fg-bild" aria-label={`Seite von ${z.name} groß ansehen`} onClick={() => setGross(z.platz)}>
-                        <Vorschau seite={e.seite} format="a4-quer" breite={260} />
-                      </button>
-                    ) : (
-                      <div className="fg-leer">noch nichts</div>
-                    )}
-                  </li>
+                      {gruppe && mitAbgabe.length > 0 && (
+                        <button type="button" className="f-knopf" onClick={() => setGewaehlt((alt) => new Set([...alt, ...mitAbgabe.map((z) => z.platz)]))}>
+                          Gruppe auswählen
+                        </button>
+                      )}
+                    </div>
+                    {gz.length ? <ul className="fg-raster">{gz.map(kachel)}</ul> : <p className="klein">Noch niemand.</p>}
+                  </section>
                 )
-              })}
-            </ul>
+              })
+            ) : (
+              <ul className="fg-raster">{sichtbar.map(kachel)}</ul>
+            )}
           </section>
           )}
 
@@ -612,7 +644,12 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
               Zurück
             </button>
           </header>
-          <Vorschau seite={grossSeite} format="a4-quer" breite={Math.min(1100, Math.max(320, window.innerWidth - 48))} />
+          {(cache.current.get(grossZeile.platz)?.seiten ?? [grossSeite]).map((x, i, alle) => (
+            <figure key={x.id} className="fg-gross-seite">
+              {alle.length > 1 && <figcaption>Seite {i + 1} von {alle.length}</figcaption>}
+              <Vorschau seite={x} format="a4-quer" breite={Math.min(1100, Math.max(320, window.innerWidth - 48))} />
+            </figure>
+          ))}
         </div>
       )}
     </div>
