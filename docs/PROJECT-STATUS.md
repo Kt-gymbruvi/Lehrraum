@@ -8,7 +8,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Tabelle mit Namen der Klasse – 11.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+## Tabelle mit Namen der Klasse – veröffentlicht am 11.12.2026 (am Gerät ungeprüft)
 - **In der Tafel einer Klasse** hat das Feld „Tabelle einfügen“ (Tabellenwerkzeug oder langes Drücken → Tabelle) einen Knopf **„Mit Namen (n)“**: Kopfzeile „Name“, darunter je Schüler eine Zeile („Nachname, Vorname“, sortiert wie in „Meine Klassen“), dazu so viele leere Spalten, wie unter „Spalten“ gewählt sind, minus eins. Die erste leere Zelle wird gleich beschrieben. Ein Schritt, rücknehmbar. In der freien Tafel und auf der Schülerseite gibt es den Knopf nicht.
 - **Auf einem Blatt fester Größe** wird die Tabelle so verkleinert (Schrift nicht unter 8) und verschoben, dass sie ganz aufs Blatt passt (`tabelleAufsBlatt`).
 - **Tabellen haben jetzt bis 61 Zeilen** (vorher 20; Kopfzeile + höchstens 60 Schüler). Kein neues Datenformat. **Nach dem Veröffentlichen auf jedem Gerät einmal neu laden** – ein Gerät mit altem Stand würde längere Tabellen beim Laden auf 20 Zeilen kürzen.
