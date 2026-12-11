@@ -1,6 +1,6 @@
 # SPEC – Seiten an Gruppen verteilen (Mitmachen)
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bis G4 gebaut, nicht veröffentlicht
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bis G4 gebaut, veröffentlicht am 11.12.2026 (Migration 021 ausgeführt)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Aus einer Tafel (z. B. einem eingefügten PDF mit 10 Seiten) **einzelne Seiten bestimmten Schülern freigeben**: Gruppe A bekommt Seite 1–2, Gruppe B Seite 3–4 usw. – für eine gute Gruppenarbeit.
