@@ -626,6 +626,68 @@ input {
     padding: 0 0.5rem;
   }
 }
+/* Handy hochkant: die Kapsel bekommt eine eigene Zeile über die ganze Breite (über linker Leiste und Fläche) –
+   neben der linken Leiste blieben nur rund 280 px. Bei der unendlichen Tafel schweben die Leisten (dort nicht). */
+@media (max-width: 30rem) {
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-rows: minmax(6rem, auto) minmax(0, 1fr) auto; /* Platz für zwei Zeilen: das Blatt springt beim Werkzeugwechsel nicht */
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) > .tafel-spalte {
+    display: contents;
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) .kontextkapsel {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    justify-self: start;
+    align-self: start;
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) > .werkzeugleiste.links {
+    grid-column: 1;
+    grid-row: 2 / 4;
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) .tafel-flaeche {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) .seitenleiste {
+    grid-column: 2;
+    grid-row: 3;
+  }
+  .tafel:not(.buehne) .tafel-mitte:not(.unendlich):not(.links-zu) > .werkzeugleiste.rechts {
+    grid-column: 3;
+    grid-row: 2 / 4;
+  }
+}
+/* Handy und iPad hochkant: die Kapsel bricht in Zeilen um, statt seitlich zu rollen – so sind alle Farben, Stärken
+   und Befehle zu sehen. Gruppen bleiben beisammen; Varianten nur als Symbol (der Name steht im Hinweis). */
+@media (max-width: 60rem) {
+  .kontextkapsel {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+    overflow: visible;
+    border-radius: 1.5rem;
+  }
+  .kontextkapsel .kapsel-gruppe {
+    flex-wrap: wrap;
+  }
+  .kontextkapsel .variante span {
+    display: none;
+  }
+  .kontextkapsel .kapsel-hinweis {
+    white-space: normal;
+  }
+}
+/* Handy: Farben als eigene Zeile ans Ende, davor passen Art, Stärke und Befehle in eine Zeile; ohne Trenner */
+@media (max-width: 30rem) {
+  .kontextkapsel .kapsel-gruppe[aria-label='Farbe'] {
+    order: 1;
+  }
+  .kontextkapsel .trenner {
+    display: none;
+  }
+}
 /* Geometrie liegt auf der Tafel: kleiner oranger Punkt am Knopf (wie offene Fenster rechts) */
 .werkzeugleiste.links .leisten-knopf.liegt {
   position: relative;

@@ -8,6 +8,27 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Kapsel über der Tafel auf Handy und iPad hochkant – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
+
+- **Problem (schon vorher vorhanden):** Die Kapsel mit Varianten, Farben, Stärken, Einfügen und Leeren rollte seitlich, ohne dass man es sah.
+  - 375 px: Platz 285 px, Bedarf 390–890 px. Beim Stift waren 6 von 7 Farben, alle Stärken sowie Einfügen und Leeren nicht zu sehen.
+  - iPad hochkant (768 px): Stärken, Einfügen und Leeren lagen außerhalb.
+- **Lösung (nur CSS, `index.css`):**
+  - Bis 60 rem bricht die Kapsel in Zeilen um, statt zu rollen. Gruppen bleiben zusammen, Varianten zeigen nur ihr Symbol.
+  - Bis 30 rem (Handy) bekommt die Kapsel eine eigene Zeile über die volle Breite, über linker Leiste und Fläche (Raster statt Spalte; nicht bei der unendlichen Tafel, eingeklappter Leiste und „Präsentieren“). Die Farben stehen in einer eigenen Zeile am Ende, ohne Trenner.
+  - Es ist eine Höhe von 6 rem reserviert, damit das Blatt beim Werkzeugwechsel nicht springt.
+  - Ab 1024 px ist alles unverändert.
+- **Getestet:** `npm test` (640 grün; keine neuen Tests, weil jsdom keine Anordnung berechnet) und `npm run build`. **Im Browser (Chromium)** auf der Schülerseite für alle Werkzeuge bei 320, 375, 390, 768 und 1024 px, hell und dunkel:
+  - Kein Knopf liegt außerhalb der Kapsel oder des Bildschirms, kein seitlicher Überlauf.
+  - Höhe der Kapsel bei 375 px: meist 2 Zeilen (96 px), Formen 3 Zeilen (140 px); bei 320 px 3–4 Zeilen.
+  - Die Fläche bleibt beim Wechsel zwischen Auswahl, Stift, Radierer, Text und Laser stehen; nur bei Formen rückt sie 44 px nach unten.
+  - Lehrkraft-Tafel bei 375, 768 und 1180 px: rechte Leiste, Seitenleiste und das Feld „Mehr Farben“ sitzen richtig; bei 1180 px ist alles unverändert.
+- **Nicht geprüft:**
+  - Echte Geräte (Safari, iPad, Handy).
+  - Schreiben mit Finger oder Stift.
+  - Unendliche Tafel auf dem Handy (dort schweben die Leisten, unverändert).
+- **Weiter offen (schon vorher vorhanden):** Die Kopfzeile der Lehrkraft-Tafel ist bei 375 und 768 px zu breit (Seite 796 px).
+
 ## Handy-Kopfzeile der Schülerseite – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
 
 - **Problem (schon vorher vorhanden):** Auf dem Handy hochkant (375 px) war die Kopfzeile der Schreibseite rund 350 px zu breit – „Material“, „Fertig“, „Hilfe“ und der Zoom lagen außerhalb des Bildschirms. Mit langen Namen lief sie auch bei 768 und 1024 px über.
