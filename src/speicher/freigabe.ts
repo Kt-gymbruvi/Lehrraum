@@ -7,6 +7,7 @@ import {
 import type { Schueler } from '../kern/klassen.ts'
 import type { Sammeln } from '../kern/sammeln.ts'
 import type { Abstimmen } from '../kern/abstimmen.ts'
+import { bereinigeGruppenSeiten, dateienVonVerteilen, type Verteilen } from '../kern/verteilen.ts'
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
 import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
@@ -47,15 +48,17 @@ export const freigabeAdresse = (f: Pick<Freigabe, 'code' | 'schluesselText'>): s
 /** gaeste: zusätzliche Plätze „Gast 1“, „Gast 2“ … für Schüler, die nicht in der Liste stehen */
 /** sammeln: statt einer Seite zum Bearbeiten schicken die Schüler Zettel zu einer Frage ein (dann ohne Aufgabenblatt) */
 /** abstimmen: die Schüler verteilen Punkte auf Zettel der Tafel (dann ohne Aufgabenblatt) */
-export async function starteFreigabe(klasseId: string, klasse: string, schueler: Schueler[], minuten: number, vorlage?: Seite, gaeste = 0, sammeln?: Sammeln, abstimmen?: Abstimmen): Promise<Freigabe> {
+/** verteilen: einzelne Seiten an Gruppen (Zuteilung mit Schüler-Kennungen; dann ohne einzelnes Aufgabenblatt) */
+export async function starteFreigabe(klasseId: string, klasse: string, schueler: Schueler[], minuten: number, vorlage?: Seite, gaeste = 0, sammeln?: Sammeln, abstimmen?: Abstimmen, verteilen?: Verteilen): Promise<Freigabe> {
   const code = neuerSitzungsCode()
   const schluesselText = neuerSitzungsSchluessel()
   const schluessel = await sitzungsSchluessel(schluesselText)
-  const daten = neueSitzungsdaten(klasse, schueler, vorlage, gaeste, sammeln, abstimmen)
+  const daten = neueSitzungsdaten(klasse, schueler, vorlage, gaeste, sammeln, abstimmen, verteilen)
   if (!daten.plaetze.length) throw new Error('Die Klasse hat noch keine Namen.')
-  // Bilder und PDF-Seiten des Aufgabenblatts: zuerst alle verschlüsseln (so scheitert zu Große schon vor dem Anlegen)
-  const dateiIds = daten.vorlage ? [...benutzteDateien([daten.vorlage])] : []
-  if (dateiIds.length > MAX_VORLAGE_BILDER) throw new Error(`Das Aufgabenblatt hat zu viele Bilder (höchstens ${MAX_VORLAGE_BILDER}).`)
+  if (verteilen && !daten.verteilen) throw new Error('Keine Gruppe hat eine Seite.')
+  // Bilder und PDF-Seiten des Aufgabenblatts bzw. der verteilten Seiten: zuerst alle verschlüsseln (so scheitert zu Große schon vor dem Anlegen)
+  const dateiIds = daten.vorlage ? [...benutzteDateien([daten.vorlage])] : daten.verteilen ? [...dateienVonVerteilen(daten.verteilen)] : []
+  if (dateiIds.length > MAX_VORLAGE_BILDER) throw new Error(`Zu viele Bilder und PDF-Seiten (höchstens ${MAX_VORLAGE_BILDER} je Freigabe). Wähle weniger Seiten.`)
   const bilder: { id: string; iv: string; daten: string }[] = []
   for (const id of dateiIds) {
     const blob = await ladeDatei(id)
@@ -99,14 +102,17 @@ export async function beendeUndLoesche(klasseId: string, f: Freigabe): Promise<v
 }
 
 // ---------- Abrufen ----------
-/** Zuletzt entschlüsselte Seiten je Platz mit ihrem Stand – nur neuere Stände werden noch einmal geholt */
-export type AbgabeCache = Map<string, { stand: number; seite: Seite }>
+/**
+ * Zuletzt entschlüsselte Seiten je Platz mit ihrem Stand – nur neuere Stände werden noch einmal geholt. Bei
+ * verteilten Seiten dazu die Gruppe und alle Seiten (nur die der Gruppe); `seite` ist dann die erste.
+ */
+export type AbgabeCache = Map<string, { stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string }>
 
 /** Legt die Fotos einer Schülerseite im Gerätespeicher ab (entschlüsselt). true, wenn noch eines fehlt. */
-async function holeFotos(f: Freigabe, platz: string, seite: Seite): Promise<boolean> {
+async function holeFotos(f: Freigabe, platz: string, seiten: Seite[]): Promise<boolean> {
   let fehlt = false
-  const vorlageIds = f.daten.vorlage ? benutzteDateien([f.daten.vorlage]) : new Set<string>()
-  for (const id of benutzteDateien([seite])) {
+  const vorlageIds = f.daten.vorlage ? benutzteDateien([f.daten.vorlage]) : f.daten.verteilen ? dateienVonVerteilen(f.daten.verteilen) : new Set<string>()
+  for (const id of benutzteDateien(seiten)) {
     if (await ladeDateiEintrag(id)) continue
     // Bild des Aufgabenblatts, das hier nicht mehr liegt (etwa weil die Seite inzwischen gelöscht wurde): vom Server
     const vorlage = vorlageIds.has(id)
@@ -130,9 +136,13 @@ export async function aktualisiereAbgaben(f: Freigabe, cache: AbgabeCache): Prom
     if (!zeile?.iv || !zeile.daten) continue
     const a = await oeffneAbgabe(f.schluessel, { iv: zeile.iv, daten: zeile.daten }, s.platz)
     if (!a) continue
-    // Fotos der Seite zuerst auf dieses Gerät holen (sonst zeigt die Vorschau Lücken); fehlt eines, später noch einmal
-    if (await holeFotos(f, s.platz, a.seite)) continue
-    cache.set(s.platz, { stand: a.stand, seite: a.seite })
+    // Verteilte Seiten: nur Seiten der Gruppe gelten (eine Abgabe kann keine fremden Seiten unterschieben)
+    const v = f.daten.verteilen
+    const seiten = v && a.gruppe ? bereinigeGruppenSeiten(v, a.gruppe, a.seiten ?? []) : [a.seite]
+    if (!seiten.length) continue
+    // Fotos der Seiten zuerst auf dieses Gerät holen (sonst zeigt die Vorschau Lücken); fehlt eines, später noch einmal
+    if (await holeFotos(f, s.platz, seiten)) continue
+    cache.set(s.platz, v && a.gruppe ? { stand: a.stand, seite: seiten[0], seiten, gruppe: a.gruppe } : { stand: a.stand, seite: a.seite })
   }
   return staende
 }

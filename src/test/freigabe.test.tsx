@@ -1,10 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { namenAusText, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import { neueSeite, type Bild, type Seite, type Strich, type Text } from '../kern/modell.ts'
-import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, type Sitzungsdaten } from '../kern/sitzung.ts'
+import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleGruppenAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, type Sitzungsdaten } from '../kern/sitzung.ts'
 import { gemerkteFreigabe } from '../speicher/freigabe.ts'
 import { schuelerZettel, zettelSeite } from '../kern/sammeln.ts'
 import { stimmSeite, type Option } from '../kern/abstimmen.ts'
@@ -289,6 +289,9 @@ describe('Tafel: Knopf „Mitmachen“', () => {
     await nutzer.click(await screen.findByRole('button', { name: 'Mitmachen freigeben' }))
     expect(await screen.findByRole('dialog', { name: 'Mitmachen freigeben' })).toBeInTheDocument()
     expect(await screen.findByRole('button', { name: 'QR-Code erzeugen' })).toBeInTheDocument()
+    // die Seiten der Tafel stehen zum Verteilen bereit
+    await nutzer.click(screen.getByRole('button', { name: 'Seiten verteilen' }))
+    expect(screen.getByRole('list', { name: 'Seiten der Tafel' }).children).toHaveLength(1)
     await nutzer.click(screen.getByRole('button', { name: 'Schließen' }))
     expect(screen.queryByRole('dialog', { name: 'Mitmachen freigeben' })).toBeNull()
   })
@@ -622,4 +625,120 @@ describe('Freigabefenster: Abstimmen (W5)', () => {
     expect(await screen.findByRole('button', { name: 'Ausschneiden' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Punkte entfernen' })).toBeNull()
   }, 30000)
+})
+
+describe('Freigabefenster: Seiten verteilen (G3)', () => {
+  const pdf: Seite[] = ['p1', 'p2', 'p3', 'p4'].map((id, i) => ({ ...neueSeite([strich(`v${i}`)]), id }))
+  const oeffneDaten = async (k: Klasse) => {
+    const merk = gemerkteFreigabe(k.id)!
+    return (await oeffneSitzung(await sitzungsSchluessel(merk.schluessel), { iv: lege.mock.calls[0][2], daten: lege.mock.calls[0][3] }))!
+  }
+
+  it('geht nur mit Seiten', async () => {
+    zeige(klasse())
+    expect(await screen.findByRole('button', { name: 'Seiten verteilen' })).toBeDisabled()
+  })
+
+  it('legt Gruppen mit Seiten, Namen und Zuteilung an und schickt nur das verschlüsselt mit', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    expect(screen.getByRole('status', { name: '4 Gruppen' })).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    expect(screen.getByRole('button', { name: 'Eine Gruppe weniger' })).toBeDisabled()
+    await nutzer.click(screen.getByRole('button', { name: 'Der Reihe nach aufteilen' }))
+    const g1 = screen.getByRole('group', { name: 'Seiten für Gruppe 1' })
+    const g2 = screen.getByRole('group', { name: 'Seiten für Gruppe 2' })
+    expect(within(g1).getByRole('button', { name: 'Seite 2' })).toHaveAttribute('aria-pressed', 'true')
+    expect(within(g1).getByRole('button', { name: 'Seite 3' })).toHaveAttribute('aria-pressed', 'false')
+    await nutzer.click(within(g1).getByRole('button', { name: 'Seite 4' })) // Seite 4 auch an Gruppe 1
+    const name = screen.getByRole('textbox', { name: 'Name von Gruppe 1' })
+    await nutzer.clear(name)
+    await nutzer.type(name, 'Zellatmung')
+    expect(within(g2).getByRole('button', { name: 'Seite 3' })).toHaveAttribute('aria-pressed', 'true')
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: /Anna Adler/ }), 'Gruppe 2')
+    expect(screen.getByText(/2 Schüler wählen selbst/)).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const daten = await oeffneDaten(k)
+    expect(daten.vorlage).toBeUndefined()
+    const v = daten.verteilen!
+    expect(v.zuteilung).toBe('lehrkraft')
+    expect(v.gruppen.map((g) => [g.name, g.seiten])).toEqual([['Zellatmung', ['p1', 'p2', 'p4']], ['Gruppe 2', ['p3', 'p4']]])
+    const anna = daten.plaetze.find((p) => p.vorname === 'Anna')!.platz
+    expect(v.gruppen[1].plaetze).toEqual([anna])
+    expect(lege.mock.calls[0][3]).not.toContain('Zellatmung')
+  })
+
+  it('verteilt zufällig und lässt die Schüler auf Wunsch selbst wählen', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Zufällig verteilen' }))
+    expect(screen.queryByText(/wählen? selbst\./)).toBeNull()
+    await nutzer.click(screen.getByRole('button', { name: 'Schüler wählen selbst' }))
+    expect(screen.queryByRole('button', { name: 'Zufällig verteilen' })).toBeNull()
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const v = (await oeffneDaten(k)).verteilen!
+    expect(v.zuteilung).toBe('selbst')
+    expect(v.gruppen.flatMap((g) => g.plaetze)).toEqual([])
+  })
+
+  it('startet nicht ohne Seiten in den Gruppen', async () => {
+    zeige(klasse(), { seiten: pdf.slice(0, 2) })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    for (const g of [1, 2]) await nutzer.click(within(screen.getByRole('group', { name: `Seiten für Gruppe ${g}` })).getByRole('button', { name: `Seite ${g}` }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Gib mindestens einer Gruppe eine Seite.')
+    expect(screen.getByRole('button', { name: 'QR-Code erzeugen' })).toBeDisabled()
+  })
+
+  it('schickt die Bilder der verteilten Seiten mit und warnt bei zu vielen', async () => {
+    const mitBild = (i: number): Seite => ({ ...neueSeite([{ art: 'bild', id: `b${i}`, x: 0, y: 0, b: 80, h: 60, dateiId: `abcdef${String(i).padStart(4, '0')}` } as Bild]), id: `q${i}` })
+    const viele = Array.from({ length: 14 }, (_, i) => mitBild(i))
+    for (const s of viele) for (const e of s.elemente) if (e.art === 'bild') dateien.set(e.dateiId, new Blob([new Uint8Array([1, 2])], { type: 'image/jpeg' }))
+    const k = klasse()
+    zeige(k, { seiten: viele })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Der Reihe nach aufteilen' }))
+    expect(screen.getByRole('alert')).toHaveTextContent(/14 Bilder und PDF-Seiten, höchstens 12/)
+    // Gruppe 1 gibt ihre vier Seiten ab: 10 Seiten bleiben
+    const g1 = screen.getByRole('group', { name: 'Seiten für Gruppe 1' })
+    for (const n of [1, 2, 3, 4]) await nutzer.click(within(g1).getByRole('button', { name: `Seite ${n}` }))
+    expect(screen.queryByRole('alert')).toBeNull()
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    expect(store.vorlage.size).toBe(10)
+  })
+
+  it('kopiert alle Seiten eines Schülers mit Gruppe und Seitennummer, fremde Seiten nicht', async () => {
+    const k = klasse()
+    const { beiUebernehmen } = zeige(k, { seiten: pdf })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Eine Gruppe weniger' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Der Reihe nach aufteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const daten = await oeffneDaten(k)
+    const key = await sitzungsSchluessel(gemerkteFreigabe(k.id)!.schluessel)
+    const platz = daten.plaetze[0].platz // Anna
+    const box = await verschluesseleGruppenAbgabe(key, platz, 'g2', [{ ...pdf[2], elemente: [strich('a'), strich('b')] }, pdf[3], pdf[0]], 5)
+    store.abgaben.set(platz, { stand: 5, belegt: true, iv: box.iv, daten: box.daten, geaendert_am: new Date().toISOString() })
+    const wahl = await screen.findByRole('checkbox', { name: 'Anna Adler auswählen' })
+    await waitFor(() => expect(wahl).toBeEnabled())
+    await nutzer.click(wahl)
+    await nutzer.click(screen.getByRole('button', { name: /Auf die Klassentafel kopieren/ }))
+    const [seiten] = beiUebernehmen.mock.calls[0] as [Seite[]]
+    expect(seiten).toHaveLength(2) // p1 gehört nicht zu Gruppe 2
+    expect((seiten[0].elemente.at(-1) as Text).text).toMatch(/^Anna Adler – Gruppe 2, S\. 1, /)
+    expect(seiten[0].elemente).toHaveLength(3)
+    expect((seiten[1].elemente.at(-1) as Text).text).toMatch(/^Anna Adler – Gruppe 2, S\. 2, /)
+  })
 })

@@ -1,12 +1,21 @@
 # Projektstand – Lehrraum
 
 Stand: 10.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W5 und den Nachbesserungen, Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 45 Testdateien, 594 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 45 Testdateien, 602 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Seiten an Gruppen verteilen, Etappe G3: Freigabefenster – 11.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
+- **Neue Art „Seiten verteilen“** im Fenster „Mitmachen“ (neu `schueler/Verteilenwahl.tsx`): Vorschau aller Seiten der Tafel mit Nummern; „Ich teile zu“ oder „Schüler wählen selbst“; Zahl der Gruppen mit − / + (2–12, Start 4), „Der Reihe nach aufteilen“; je Gruppe ein Namensfeld und Knöpfe „1, 2, 3 …“ zum An- und Abwählen der Seiten (eine Seite darf mehreren Gruppen gehören, höchstens 10 je Gruppe).
+- **Zuteilung:** „Zufällig verteilen“ (gleich groß bis auf eins), „Alle entfernen“, dazu je Schüler eine Auswahl „Gruppe … / wählt selbst“. Wer keiner Gruppe gehört, wählt nach dem Scannen selbst.
+- **Prüfung vor dem Start:** ohne Seiten oder mit mehr als 12 Bildern/PDF-Seiten ist „QR-Code erzeugen“ gesperrt, mit Hinweis. Bilder und PDF-Seiten der verteilten Seiten gehen verschlüsselt mit (`starteFreigabe` mit `verteilen`).
+- **Übernehmen:** Bei verteilten Seiten kopiert „Auf die Klassentafel“ alle Seiten eines Schülers, beschriftet „Name – Gruppe, S. 1“. Beim Abrufen gelten nur Seiten der eigenen Gruppe (`aktualisiereAbgaben`). Die Übersicht zeigt noch die erste Seite je Schüler; nach Gruppen geordnet erst in G4.
+- Neu in `kern/verteilen.ts`: `mitAnzahl`, `neuAufteilen`, `umbenennen`.
+- Tests: 6 neue in `freigabe.test.tsx` (Anlegen mit Namen und Zuteilung, Selbstwahl, Sperre ohne Seiten, Bildgrenze, Übernehmen mehrerer Seiten ohne fremde), Tafel-Test erweitert, 2 neue in `verteilen.test.ts`. 602 Tests grün; Build grün. **Im Browser (Chromium, 1180 × 820)** mit nachgestellter Anmeldung und nachgestelltem Server: Klassentafel mit vier Seiten → „Seiten verteilen“ → zufällig verteilen → QR-Code erzeugt, keine Fehler in der Konsole. **Nicht geprüft:** echter Server, iPad/SMART Board.
+- Nächster Schritt: Etappe G4 (Übersicht nach Gruppen, alle Seiten je Schüler ansehen; Migration für 30 Bilder).
 
 ## Seiten an Gruppen verteilen, Etappe G2: Schülerseite – 11.12.2026 (nicht veröffentlicht, am Gerät ungeprüft)
 - **Gruppenwahl:** Bei Selbstwahl (und für Schüler/Gäste, die die Lehrkraft keiner Gruppe gegeben hat) kommt nach der Namenswahl „In welcher Gruppe bist du?“ mit Name und Seitenzahl jeder Gruppe. Bei Zuteilung durch die Lehrkraft geht es gleich zu den Seiten.
@@ -14,7 +23,6 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 - **„Andere Gruppe“** (hochkant „Gruppe“) nur bei Selbstwahl und nur, solange noch nichts geschrieben oder gesendet ist.
 - **Neuladen:** Gruppe und eigene Seiten kommen vom Server zurück; fehlende Seiten der Gruppe werden frisch ergänzt (`seitenFuerSchueler`). Bilder/PDF-Seiten werden nur für die Seiten der eigenen Gruppe geholt.
 - Tests: 6 neue in `mitmachen.test.tsx`, 2 neue in `verteilen.test.ts`; `abgabe.test.ts` angepasst. 594 Tests grün; Build grün. **Im Browser (Chromium, 1024 × 768 und 768 × 1024)** gegen einen nachgestellten Server durchgespielt: Gruppenwahl, Blättern, Strich auf Seite 2, eine Abgabe mit beiden Seiten gesendet, keine Fehler in der Konsole. Hochkant ist die Kopfzeile vor dem ersten Strich knapp (Titel verdeckt, solange „Gruppe“ zu sehen ist). **Nicht geprüft:** echter Server, iPad/SMART Board, Schreiben mit Stift.
-- Nächster Schritt: Etappe G3 (Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl, Zuteilung).
 
 ## Seiten an Gruppen verteilen, Etappe G1: Kern – 11.12.2026 (nicht veröffentlicht, noch keine Oberfläche)
 - Wunsch der Lehrkraft: einzelne Seiten einer Tafel (z. B. PDF-Seiten 1–2, 3–4, …) bestimmten Schülergruppen über Mitmachen geben. Spezifikation `docs/SPEC-gruppenseiten.md` (freigegeben 11.12.2026): eigene Kopie je Schüler, ganze Seiten, Zuteilung durch die Lehrkraft oder Selbstwahl, Bildgrenze später auf 30.

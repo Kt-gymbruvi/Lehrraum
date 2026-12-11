@@ -462,3 +462,87 @@
     display: inline;
   }
 }
+/* Seiten an Gruppen verteilen (Freigabefenster) */
+.fg-seitenstreifen {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0 0 0.4rem;
+  display: flex;
+  gap: 0.6rem;
+  overflow-x: auto;
+}
+.fg-seitenstreifen li {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.fg-zahl {
+  align-self: center;
+  min-width: 6rem;
+  text-align: center;
+  font-weight: 600;
+}
+.fg-gruppen {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+.fg-gruppe {
+  padding: 0.75rem 0.9rem;
+  border: 1px solid var(--linie-aus);
+  border-radius: 1rem;
+}
+.fg-gruppe-kopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  margin-bottom: 0.6rem;
+}
+.fg-gruppe-kopf input,
+.fg-zuteilung select {
+  min-height: 3.5rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--leiste);
+  border: 1px solid var(--linie-aus);
+  border-radius: 0.9rem;
+}
+.fg-gruppe-kopf input {
+  flex: 1 1 14rem;
+  font-weight: 600;
+}
+.fg-seitenwahl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.fg-seitenknopf {
+  min-width: 3.5rem;
+  min-height: 3.5rem;
+  justify-content: center;
+}
+.fg-zuteilung {
+  list-style: none;
+  margin: 0.5rem 0 1rem;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.5rem;
+}
+.fg-zuteilung label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.fg-zuteilung select {
+  min-width: 9rem;
+}

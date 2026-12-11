@@ -835,6 +835,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
   const uebersichtOffen = useRef(false)
   uebersichtOffen.current = uebersicht || freigabeOffen
+  // Alle Seiten als Aufgabenblatt für „Seiten verteilen“ – nur bei offenem Fenster und nur bei neuem Inhalt neu berechnet
+  const seitenFuerFreigabe = useMemo(() => (freigabeOffen ? buch.seiten.map((x) => fuerSchueler(x, format)) : []), [freigabeOffen, buch.seiten, format])
 
   // ---------- Eingeschickte Zettel (Mitmachen „Zettel sammeln“) ----------
   /** Legt die Zettel als Raster in einem Abschnitt in die Mitte des sichtbaren Ausschnitts – ein Schritt im Verlauf */
@@ -1642,6 +1644,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         <Freigabefenster
           klasse={klasse}
           seite={fuerSchueler(seite, format)}
+          seiten={seitenFuerFreigabe}
+          format={format}
           beiUebernehmen={uebernimmSeiten}
           beiZettel={legeZettel}
           abstimmung={optionenAus(seite.elemente, auswahl)}

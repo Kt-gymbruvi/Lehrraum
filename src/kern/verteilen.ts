@@ -54,6 +54,30 @@ export function neueGruppen(anzahl: number, seitenIds: readonly string[]): Grupp
   return gleichmaessigAufteilen(seitenIds, n).map((seiten, i) => ({ id: `g${i + 1}`, name: gruppenName(i), seiten, plaetze: [] }))
 }
 
+/** Ändert die Zahl der Gruppen (2 bis 12): vorhandene bleiben mit Namen, Seiten und Plätzen, neue kommen leer dazu */
+export function mitAnzahl(gruppen: readonly Gruppe[], anzahl: number): Gruppe[] {
+  const n = Math.min(MAX_GRUPPEN, Math.max(MIN_GRUPPEN, Math.floor(Number.isFinite(anzahl) ? anzahl : START_GRUPPEN)))
+  const vorhanden = gruppen.slice(0, n)
+  const ids = new Set(vorhanden.map((g) => g.id))
+  const neu: Gruppe[] = []
+  for (let i = 1; vorhanden.length + neu.length < n; i++) {
+    const id = `g${i}`
+    if (ids.has(id)) continue
+    ids.add(id)
+    neu.push({ id, name: gruppenName(vorhanden.length + neu.length), seiten: [], plaetze: [] })
+  }
+  return [...vorhanden, ...neu]
+}
+
+/** Verteilt die Seiten neu der Reihe nach auf die Gruppen; Namen und Plätze bleiben */
+export function neuAufteilen(gruppen: readonly Gruppe[], seitenIds: readonly string[]): Gruppe[] {
+  const teile = gleichmaessigAufteilen(seitenIds, gruppen.length)
+  return gruppen.map((g, i) => ({ ...g, seiten: teile[i] ?? [] }))
+}
+
+/** Benennt eine Gruppe um (höchstens MAX_GRUPPENNAME Zeichen; leer bleibt erlaubt, bis zum Start) */
+export const umbenennen = (gruppen: readonly Gruppe[], gruppeId: string, name: string): Gruppe[] => gruppen.map((g) => (g.id === gruppeId ? { ...g, name: name.slice(0, MAX_GRUPPENNAME) } : g))
+
 /** Schaltet eine Seite in einer Gruppe an oder aus (angehängt am Ende; höchstens MAX_SEITEN_JE_GRUPPE) */
 export function seiteUmschalten(gruppen: readonly Gruppe[], gruppeId: string, seiteId: string): Gruppe[] {
   return gruppen.map((g) => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { neueSeite, type Bild, type Strich } from '../kern/modell.ts'
 import {
-  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
+  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, mitAnzahl, neuAufteilen, umbenennen, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
   neueGruppen, neueVerteilung, platzZuteilen, pruefeVerteilen, seiteUmschalten, seitenDerGruppe, startSeitenDerGruppe,
   zufaelligZuteilen, type Gruppe, type Verteilen,
 } from '../kern/verteilen.ts'
@@ -52,6 +52,25 @@ describe('Seiten aufteilen', () => {
     expect(g[1].seiten).toEqual(['p1'])
     for (let i = 0; i < 20; i++) g = seiteUmschalten(g, 'g2', `x${i}`)
     expect(g[1].seiten).toHaveLength(MAX_SEITEN_JE_GRUPPE)
+  })
+})
+
+describe('Gruppen bearbeiten', () => {
+  it('ändert die Zahl: vorhandene bleiben, neue kommen leer dazu, 2 bis 12', () => {
+    let g = platzZuteilen(umbenennen(neueGruppen(3, ids), 'g2', 'Rot'), 'x', 'g2')
+    g = mitAnzahl(g, 2)
+    expect(g.map((x) => x.id)).toEqual(['g1', 'g2'])
+    expect(g[1]).toMatchObject({ name: 'Rot', plaetze: ['x'] })
+    g = mitAnzahl(g, 4)
+    expect(g.map((x) => [x.id, x.name, x.seiten.length])).toEqual([['g1', 'Gruppe 1', 4], ['g2', 'Rot', 3], ['g3', 'Gruppe 3', 0], ['g4', 'Gruppe 4', 0]])
+    expect(mitAnzahl(g, 1)).toHaveLength(2)
+    expect(mitAnzahl(g, 50)).toHaveLength(MAX_GRUPPEN)
+  })
+
+  it('teilt neu auf und behält Namen und Plätze', () => {
+    const g = neuAufteilen(platzZuteilen(umbenennen(mitAnzahl(neueGruppen(2, []), 2), 'g1', 'Blau'), 'x', 'g1'), ids)
+    expect(g[0]).toMatchObject({ name: 'Blau', plaetze: ['x'], seiten: ['p1', 'p2', 'p3', 'p4', 'p5'] })
+    expect(umbenennen(g, 'g1', 'x'.repeat(99))[0].name).toHaveLength(40)
   })
 })
 

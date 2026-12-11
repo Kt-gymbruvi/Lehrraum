@@ -8,7 +8,9 @@ import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, zettelSchluessel, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
 import { PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
-import type { Seite } from '../kern/modell.ts'
+import type { Format, Seite } from '../kern/modell.ts'
+import { START_GRUPPEN, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
+import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
 import { fehlerText, istAngemeldet, serverVorhanden } from '../speicher/server.ts'
@@ -26,6 +28,9 @@ type Props = {
   klasse: Klasse
   /** Die gezeigte Seite der Tafel – auf Wunsch das Aufgabenblatt für die Schüler */
   seite: Seite
+  /** Alle Seiten der Tafel als Aufgabenblatt (für „Seiten verteilen“) und das Format der Tafel (für die Vorschau) */
+  seiten?: Seite[]
+  format?: Format
   /** Ausgewählte Schülerseiten (schon mit Beschriftung) – die Tafel hängt sie an */
   beiUebernehmen: (seiten: Seite[]) => void
   /** Eingeschickte Zettel auf die Tafel legen (Raster in einem Abschnitt, rücknehmbar) */
@@ -50,7 +55,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -61,7 +66,10 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
   const [mitVorlage, setMitVorlage] = useState(false)
   const [gaeste, setGaeste] = useState(2)
   // Zettel sammeln (statt Seite bearbeiten)
-  const [art, setArt] = useState<'seite' | 'zettel' | 'abstimmen'>('seite')
+  const [art, setArt] = useState<'seite' | 'zettel' | 'abstimmen' | 'verteilen'>('seite')
+  // Seiten an Gruppen verteilen: Zuteilung und Gruppen (Plätze hier noch als Schüler-Kennungen)
+  const [zuteilung, setZuteilung] = useState<Zuteilung>('lehrkraft')
+  const [gruppen, setGruppen] = useState<Gruppe[]>([])
   const [frage, setFrage] = useState('')
   const [punkte, setPunkte] = useState<number>(PUNKTE_VORGABE)
   const [anzahl, setAnzahl] = useState<number>(ZETTEL_VORGABE)
@@ -147,6 +155,7 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
     }
   }, [adresse])
 
+  const verteilenFehler = art === 'verteilen' ? verteilenProblem(seiten, gruppen) : ''
   const hatBilder = seite.hintergrund !== undefined || seite.elemente.some((e) => e.art === 'bild')
 
   async function los() {
@@ -160,7 +169,9 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
       const sammeln = art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
       const abstimmen = art === 'abstimmen' && abstimmung ? neuesAbstimmen(frage, punkte, abstimmung.optionen) : undefined
       if (art === 'abstimmen' && !abstimmen?.optionen.length) throw new Error('Es gibt keine Zettel zum Abstimmen.')
-      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, abstimmen))
+      const verteilen = art === 'verteilen' ? neueVerteilung(zuteilung, seiten, gruppen) : undefined
+      if (art === 'verteilen' && !verteilen) throw new Error(verteilenProblem(seiten, gruppen) || 'Keine Gruppe hat eine Seite.')
+      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, abstimmen, verteilen ?? undefined))
       setPhase('laeuft')
     } catch (e) {
       setFehler(fehlerText(e))
@@ -205,7 +216,16 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
 
   const uebernehme = () => {
     if (!f) return
-    const gewaehlteSeiten = zeilen.filter((z) => gewaehlt.has(z.platz) && cache.current.has(z.platz)).map((z) => ({ name: z.name, seite: cache.current.get(z.platz)!.seite }))
+    // bei verteilten Seiten alle Seiten des Schülers (Beschriftung mit Gruppe und Seitennummer)
+    const gruppenName = (id?: string) => f.daten.verteilen?.gruppen.find((g) => g.id === id)?.name
+    const gewaehlteSeiten = zeilen
+      .filter((z) => gewaehlt.has(z.platz) && cache.current.has(z.platz))
+      .flatMap((z) => {
+        const e = cache.current.get(z.platz)!
+        const g = gruppenName(e.gruppe)
+        const liste = e.seiten ?? [e.seite]
+        return liste.map((seite, i) => ({ name: g ? `${z.name} – ${g}${liste.length > 1 ? `, S. ${i + 1}` : ''}` : z.name, seite }))
+      })
     if (!gewaehlteSeiten.length) return
     beiUebernehmen(seitenFuerKlassentafel(gewaehlteSeiten, new Date()))
     setGewaehlt(new Set())
@@ -308,6 +328,18 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
                 >
                   Abstimmen
                 </button>
+                <button
+                  type="button"
+                  className="f-knopf"
+                  aria-pressed={art === 'verteilen'}
+                  disabled={!seiten.length}
+                  onClick={() => {
+                    if (!gruppen.length) setGruppen(neueGruppen(Math.min(START_GRUPPEN, Math.max(2, seiten.length)), seiten.map((x) => x.id)))
+                    setArt('verteilen')
+                  }}
+                >
+                  Seiten verteilen
+                </button>
               </div>
               {art === 'abstimmen' ? (
                 <>
@@ -341,6 +373,8 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
                     ))}
                   </div>
                 </>
+              ) : art === 'verteilen' ? (
+                <Verteilenwahl seiten={seiten} format={format} schueler={klasse.schueler} zuteilung={zuteilung} gruppen={gruppen} beiZuteilung={setZuteilung} beiGruppen={setGruppen} />
               ) : art === 'seite' ? (
                 <p>Die Schüler scannen einen QR-Code, wählen ihren Namen und schreiben auf einer eigenen Seite. Du siehst alle Seiten und kannst die besten auf die Tafel der Klasse kopieren. Alles andere wird gelöscht.</p>
               ) : (
@@ -397,7 +431,12 @@ export function Freigabefenster({ klasse, seite, beiUebernehmen, beiZettel, abst
                   {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können. Was du vorher gesperrt hast, bleibt bei ihnen fest.</p>}
                 </>
               )}
-              <button type="button" className="f-knopf haupt" disabled={arbeitet || (art === 'abstimmen' && !abstimmung?.optionen.length)} onClick={() => void los()}>
+              {verteilenFehler && (
+                <p className="schueler-hinweis" role="alert">
+                  {verteilenFehler}
+                </p>
+              )}
+              <button type="button" className="f-knopf haupt" disabled={arbeitet || (art === 'abstimmen' && !abstimmung?.optionen.length) || !!verteilenFehler} onClick={() => void los()}>
                 {arbeitet ? 'Wird angelegt …' : 'QR-Code erzeugen'}
               </button>
             </>

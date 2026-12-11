@@ -1,6 +1,6 @@
 # SPEC – Seiten an Gruppen verteilen (Mitmachen)
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 und G2 gebaut, nicht veröffentlicht
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bis G3 gebaut, nicht veröffentlicht
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Aus einer Tafel (z. B. einem eingefügten PDF mit 10 Seiten) **einzelne Seiten bestimmten Schülern freigeben**: Gruppe A bekommt Seite 1–2, Gruppe B Seite 3–4 usw. – für eine gute Gruppenarbeit.
@@ -18,7 +18,7 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 un
 1. **Lehrkraft, Freigabefenster „Mitmachen“:** neue Art **„Seiten verteilen“** neben „Seite bearbeiten“, „Zettel sammeln“, „Abstimmen“.
 2. **Gruppen anlegen:** Zahl der Gruppen (2–12, Start 4). Jede Gruppe hat einen Namen („Gruppe 1“ …, änderbar) und eine **Seitenwahl**: kleine Vorschaubilder aller Tafelseiten, antippen schaltet an/aus (dieselbe Seite darf mehreren Gruppen gehören). Kurzweg: „Der Reihe nach aufteilen“ verteilt alle Seiten gleichmäßig (10 Seiten, 5 Gruppen → je 2).
 3. **Zuordnung:**
-   - **„Ich teile zu“:** Namen den Gruppen zuweisen – per Hand (Name antippen → Gruppe) oder „Zufällig“ (gleich große Gruppen mit `bildeGruppen` aus `kern/zufall.ts`, vorher auf Abwesende verzichten durch Abwählen). Gäste wählen ihre Gruppe selbst.
+   - **„Ich teile zu“:** Namen den Gruppen zuweisen – per Hand (Auswahl „Gruppe … / wählt selbst“ je Name) oder „Zufällig“ (gleich große Gruppen mit `bildeGruppen` aus `kern/zufall.ts`, vorher auf Abwesende verzichten durch Abwählen). Gäste wählen ihre Gruppe selbst.
    - **„Schüler wählen selbst“:** Nach der Namenswahl sieht der Schüler die Gruppen (Name, Zahl der Seiten) und tippt eine an; bis zum Ende wechselbar, solange er noch nichts geschrieben hat.
 4. **Schüler:** sieht nach Namens- bzw. Gruppenwahl **nur die Seiten seiner Gruppe**, mit Blättern (Seite 1 von 2) unten, schreibt wie bisher. Andere Seiten der Tafel gehen nie an sein Gerät.
 5. **Lehrkraft prüft:** Übersicht **nach Gruppen geordnet** (Gruppe → Schüler → Seiten), Einzelansicht wie bisher.
@@ -42,7 +42,7 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 un
 |---|---|
 | G1 ✓ | Kern: Formate Version 2, Prüfung, Aufteilen, Seiten je Platz, Abgabe bereinigen; Tests (gebaut 11.12.2026) |
 | G2 ✓ | Schülerseite: mehrere Seiten mit Blättern, Gruppenwahl bei „selbst“; Abgabe mit mehreren Seiten |
-| G3 | Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl mit Vorschau, Zuordnung per Hand/zufällig |
+| G3 ✓ | Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl mit Vorschau, Zuordnung per Hand/zufällig |
 | G4 | Übersicht nach Gruppen, Übernehmen; ggf. Migration für mehr Bilder |
 
 ## Nicht in dieser Etappe
