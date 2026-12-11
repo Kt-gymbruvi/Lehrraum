@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-11 – Unterricht von der Tafel aus steuern (SPEC-unterricht-steuern)
+- **Steuern statt einbetten:** Die Tafel schiebt Material und Klassenfunk-Beitritt über die laufende Mitmachen-Freigabe auf die Schülergeräte; Klassenfunk/Quizzo laufen im neuen Tab. Die Entscheidung vom 18.11.2026 (keine eingebetteten Anwendungen in der Tafel) bleibt.
+- **Ein QR-Code je Stunde:** Transport über den kleinen Stand (`lr_mitmachen_stand`), den die Schülergeräte ohnehin alle 5 s abrufen.
+- **Material unverschlüsselt, nur Ordnernamen:** Lernangebote sind öffentlich; Gruppenkennungen sind zufällig (`g1` …). Server und Client prüfen `^[a-z0-9-]{1,60}$`; die Adresse baut die Schülerseite selbst – so kann über den Server keine fremde Adresse auf Schülergeräte gelangen.
+- **Empfänger:** alle oder eine Gruppe; einzelne Schüler vorerst nicht. „Für alle“ ersetzt Gruppeneinträge desselben Angebots.
+
 ## 2026-12-11 – Seiten an Gruppen verteilen (SPEC-gruppenseiten.md)
 - **Eigene Kopie je Schüler** statt eines gemeinsamen Gruppenblatts (Entscheidung der Lehrkraft): baut auf dem bestehenden Mitmachen auf; Echtzeit-Zusammenarbeit wäre deutlich aufwendiger und fehleranfälliger. **Ganze Seiten**, keine Bereiche. **Zuteilung je Freigabe wählbar:** durch die Lehrkraft (per Hand oder zufällig) oder Selbstwahl der Schüler.
 - **Grenze für Bilder je Freigabe auf 30 anheben** (Entscheidung der Lehrkraft; braucht eine Migration im Quizzo-Repo, Etappe G4).

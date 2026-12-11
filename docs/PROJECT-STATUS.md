@@ -8,6 +8,14 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Unterricht von der Tafel aus steuern, Etappe M1: Material freigeben (Kern) – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
+- Spezifikation `docs/SPEC-unterricht-steuern.md` (freigegeben 11.12.2026): Lernangebote während Mitmachen auf die Schülergeräte schieben (M1–M3), danach Startrampe „Unterricht“ mit Klassenfunk im neuen Tab und einem QR-Code je Stunde (S1–S2).
+- **Neu `kern/material.ts`:** Prüfung der Liste vom Server, was ein Schüler sieht (alle + eigene Gruppe), hinzufügen/entfernen (höchstens 10), Adresse nur aus dem Ordnernamen (`/lernen/<ordner>/?blatt`), Angebote aus `angebote.js` prüfen und nach Fach/Jahrgang/Suche filtern, Jahrgang aus dem Klassennamen.
+- **`speicher/server.ts`:** `setzeMaterial`; `mitmachenStand` liefert `material` (ungeprüft, Prüfung mit `pruefeMaterial`).
+- **Migration `023_schuelerseiten_material.sql`** im Quizzo-Repo (Zweig `claude/admiring-cerf-u8trke`, SQL-Tests dort grün): Spalte `material` an `lr_sitzungen`, `lr_sitzung_material` (nur eigene Lehrkraft, Server prüft Ordner/Gruppe), `lr_mitmachen_stand` mit Material. **Läuft nach 022; vor dem Veröffentlichen von M2/M3 ausführen.**
+- Tests: neuer `material.test.ts` (6). 46 Dateien, 625 Tests grün; Build grün. Noch nichts in der Oberfläche, daher nichts im Browser oder am Gerät geprüft.
+- Nächster Schritt: M2 (Freigabefenster: Knopf „Material“, Auswahl, Liste, Zurücknehmen).
+
 ## Tabelle mit Namen der Klasse – veröffentlicht am 11.12.2026 (am Gerät ungeprüft)
 - **In der Tafel einer Klasse** hat das Feld „Tabelle einfügen“ (Tabellenwerkzeug oder langes Drücken → Tabelle) einen Knopf **„Mit Namen (n)“**: Kopfzeile „Name“, darunter je Schüler eine Zeile („Nachname, Vorname“, sortiert wie in „Meine Klassen“), dazu so viele leere Spalten, wie unter „Spalten“ gewählt sind, minus eins. Die erste leere Zelle wird gleich beschrieben. Ein Schritt, rücknehmbar. In der freien Tafel und auf der Schülerseite gibt es den Knopf nicht.
 - **Auf einem Blatt fester Größe** wird die Tabelle so verkleinert (Schrift nicht unter 8) und verschoben, dass sie ganz aufs Blatt passt (`tabelleAufsBlatt`).

@@ -208,6 +208,12 @@ export async function setzePause(code: string, pause: boolean): Promise<void> {
   if (error) throw error
 }
 
+/** Material (Lernangebote) der laufenden Freigabe als Ganzes setzen (Migration 023) */
+export async function setzeMaterial(code: string, material: readonly { ordner: string; gruppe?: string }[]): Promise<void> {
+  const { error } = await db().rpc('lr_sitzung_material', { p_code: code, p_material: material })
+  if (error) throw error
+}
+
 /** Löscht die Freigabe samt aller Seiten sofort */
 export async function loescheSitzung(code: string): Promise<void> {
   const { error } = await db().from('lr_sitzungen').delete().eq('code', code)
@@ -242,7 +248,7 @@ export async function mitmachenLaden(code: string): Promise<MitmachenInfo> {
   return data as MitmachenInfo
 }
 
-export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[] }
+export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown }
 
 /** Kleiner Abruf alle paar Sekunden (Migration 022): Ende, Pause, belegte Plätze – ohne Namensliste */
 export async function mitmachenStand(code: string): Promise<MitmachenStand> {
@@ -250,7 +256,7 @@ export async function mitmachenStand(code: string): Promise<MitmachenStand> {
   if (error) throw error
   const d = data as Partial<MitmachenStand> | null
   if (!d || typeof d.ende !== 'string' || !Array.isArray(d.plaetze)) throw new Error('Ungültige Antwort')
-  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze }
+  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [] }
 }
 
 /** Belegt einen freien Platz (oder bestätigt den eigenen); false = gehört schon einem anderen Gerät */

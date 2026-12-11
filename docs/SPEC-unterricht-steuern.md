@@ -1,6 +1,6 @@
 # SPEC – Unterricht von der Tafel aus steuern
 
-Stand: 11.12.2026 · **Entwurf, noch nicht freigegeben** · nichts gebaut
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappe M1 gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
@@ -14,6 +14,7 @@ Stand: 11.12.2026 · **Entwurf, noch nicht freigegeben** · nichts gebaut
    QR-Code** – ihre Mitmachen-Seite zeigt „Klassenfunk beitreten“. Keine Einbettung als Fenster in der Tafel
    (Entscheidung vom 18.11.2026 bleibt).
 3. **Empfänger von Material:** standardmäßig **alle** in der Freigabe; bei „Seiten verteilen“ wahlweise **nur eine Gruppe**.
+4. **Leiste „‹ Lernangebote“ im Blatt ausblenden** (Adresszusatz `?blatt`, Änderung in `lernen/werkzeug/leiste.mjs` der Startseite, Etappe M3).
 
 ## Leitidee: ein QR-Code pro Stunde
 Die Schüler scannen zu Beginn einmal den Mitmachen-Code. Alles Weitere schiebt die Lehrkraft von der Klassentafel aus
@@ -51,8 +52,6 @@ Migration 022 – **muss vorher ausgeführt und veröffentlicht sein**).
   Server nur über `speicher/server.ts`.
 
 ### Offene Punkte
-- Die Leiste „‹ Lernangebote“ im Angebot führt im iframe von der Seite weg. Vorschlag: im Blatt ausblenden
-  (Adresszusatz `?blatt`, Änderung in `lernen/werkzeug/leiste.mjs` der Startseite).
 - Lernwelten speichern Fortschritt im `localStorage` des Schülergeräts – im iframe derselben Adresse unverändert.
 
 ## Etappe S – Startrampe „Unterricht“ (nach M)
