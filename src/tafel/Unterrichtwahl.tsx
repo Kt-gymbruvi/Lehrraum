@@ -1,5 +1,5 @@
 // Knopf „Unterricht“ in der Kopfzeile der Tafel (SPEC-unterricht-steuern, Etappe S2): von der Tafel aus die anderen
-// Anwendungen der Plattform starten – Mitmachen (nur in der Tafel einer Klasse), Klassenfunk, Quizzo und ein Lernangebot
+// Anwendungen der Plattform starten – Klassenfunk (in der Tafel einer Klasse auch über Mitmachen), Quizzo und ein Lernangebot
 // am Beamer. Alles öffnet sich in einem neuen Tab derselben Adresse; nichts wird in die Tafel eingebettet
 // (Entscheidung vom 18.11.2026). Schüler ohne zweiten QR-Code: Klassenfunk im Fenster „Mitmachen“ starten.
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -67,7 +67,7 @@ export function Unterrichtwahl({ klassenName, beiMitmachen }: Props) {
 
   return (
     <>
-      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Mitmachen, Klassenfunk, Quizzo, Lernangebot am Beamer" onClick={umschalten}>
+      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Klassenfunk, Quizzo, Lernangebot am Beamer" onClick={umschalten}>
         <Symbol name="funk" />
       </button>
       {lage && (
@@ -75,15 +75,6 @@ export function Unterrichtwahl({ klassenName, beiMitmachen }: Props) {
           {ansicht === 'start' ? (
             <>
               <p className="feld-titel">Unterricht</p>
-              {beiMitmachen && (
-                <button type="button" className="unterricht-eintrag" onClick={tippe(beiMitmachen)}>
-                  <Symbol name="mitmachen" />
-                  <span>
-                    <strong>Mitmachen</strong>
-                    <small>Seiten, Zettel, Abstimmen, Material – ein QR-Code für die Stunde</small>
-                  </span>
-                </button>
-              )}
               {beiMitmachen && (
                 <button type="button" className="unterricht-eintrag" onClick={tippe(beiMitmachen)}>
                   <Symbol name="funk" />

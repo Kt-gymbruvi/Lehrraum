@@ -414,3 +414,6 @@ Einzelheiten und Abnahmekriterien in `docs/SPEC-zeichenwerkzeuge-und-auswahl.md`
 - **Pause sperrt nur die Anzeige:** Gespeichert wird weiter, damit nichts verloren geht, wenn die Lehrkraft mitten im Strich pausiert.
 - **Fallback ohne Migration 022:** Die App läuft auch, bevor 022 ausgeführt ist (Namensliste über den großen Abruf), damit Veröffentlichen und Migration nicht auf die Minute zusammenfallen müssen.
 
+
+## 11.12.2026 – „Mitmachen“ nur einmal in der Kopfzeile
+Das Feld „Unterricht“ zeigt keinen eigenen Eintrag „Mitmachen“ mehr; dafür gibt es den orangen Knopf daneben (Entscheidung der Lehrkraft, doppelt war verwirrend). „Klassenfunk mit Mitmachen“ bleibt als Hinweis, wie Schüler ohne zweiten QR-Code in den Klassenfunk kommen.

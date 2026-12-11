@@ -20,12 +20,13 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
   })
   afterEach(() => oeffne.mockRestore())
 
-  it('in der Klassentafel: Mitmachen, Klassenfunk mit und ohne Mitmachen, Quizzo – alles im neuen Tab', async () => {
+  it('in der Klassentafel: Klassenfunk mit und ohne Mitmachen, Quizzo – kein doppeltes „Mitmachen“ (dafür gibt es den Knopf)', async () => {
     const mitmachen = vi.fn()
     render(<Unterrichtwahl klassenName="10G1" beiMitmachen={mitmachen} />)
     const nutzer = userEvent.setup()
     await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
     const feld = screen.getByRole('dialog', { name: 'Unterricht' })
+    expect(within(feld).queryByRole('button', { name: /^Mitmachen/ })).toBeNull()
     await nutzer.click(within(feld).getByRole('button', { name: /Klassenfunk mit Mitmachen/ }))
     expect(mitmachen).toHaveBeenCalledTimes(1)
     expect(screen.queryByRole('dialog')).toBeNull()
