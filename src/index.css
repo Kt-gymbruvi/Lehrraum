@@ -2412,3 +2412,91 @@ input {
     --text-2: #e3f0ea;
   }
 }
+
+/* ---------- Unterricht (Knopf in der Kopfzeile: Mitmachen, Klassenfunk, Quizzo, Lernangebot am Beamer) ---------- */
+.unterrichtfeld {
+  width: min(24rem, calc(100vw - 1rem));
+  max-height: calc(100dvh - 5rem);
+  overflow-y: auto;
+  transform-origin: right top;
+}
+.unterricht-eintrag {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.5rem;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-radius: 0.9rem;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.unterricht-eintrag:hover {
+  background: var(--leiste-2);
+}
+.unterricht-eintrag:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 1px;
+}
+.unterricht-eintrag > .symbol {
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.unterricht-eintrag > span {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.unterricht-eintrag small {
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.unterricht-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.unterricht-suche {
+  min-height: 3rem;
+  padding: 0 0.9rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+  border-radius: 0.9rem;
+}
+.unterricht-schalter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+}
+.unterricht-schalter input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--gewaehlt);
+}
+.unterricht-liste {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.unterricht-hinweis {
+  margin: 0.25rem 0.5rem;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+/* Hochkant (iPad, Handy) ist die Kopfzeile schon voll: „Unterricht“ nur ab 56 rem Breite – Mitmachen bleibt */
+@media (max-width: 56rem) {
+  .kopf-unterricht {
+    display: none;
+  }
+}

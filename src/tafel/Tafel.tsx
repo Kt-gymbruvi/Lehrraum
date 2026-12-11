@@ -15,7 +15,7 @@ import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl,
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, weichBegrenzt, type Blatt } from '../kern/blatt.ts'
-import { geaendert, vorlageAus, type Klasse } from '../kern/klassen.ts'
+import { geaendert, klassenName, vorlageAus, type Klasse } from '../kern/klassen.ts'
 import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
 import type { Radierer } from '../kern/radieren.ts'
@@ -41,6 +41,7 @@ import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
+import { Unterrichtwahl } from './Unterrichtwahl.tsx'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
@@ -1499,6 +1500,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               <Symbol name="praesentieren" />
             </button>
           )}
+          {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} beiMitmachen={klasseId && klasse ? () => setFreigabeOffen(true) : undefined} />}
           {!schueler && klasseId && klasse && (
             <button type="button" className="kopf-haupt" aria-label="Mitmachen freigeben" title="Die Klasse schreibt auf eigenen Seiten mit: QR-Code zeigen, Seiten ansehen und übernehmen" onClick={() => setFreigabeOffen(true)}>
               <Symbol name="mitmachen" />
