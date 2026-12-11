@@ -126,7 +126,8 @@ describe('Seite „Meine Klassen“', () => {
   it('öffnet mit ?neu=1 gleich das Formular', async () => {
     zeige('/klassen?neu=1')
     expect(await screen.findByRole('form', { name: 'Neue Klasse' })).toBeInTheDocument()
-    expect(screen.getByLabelText('Bezeichnung')).toHaveFocus()
+    // der Fokus kommt im Effekt nach dem Zeichnen – auf langsamen Rechnern (GitHub) einen Moment später
+    await waitFor(() => expect(screen.getByLabelText('Bezeichnung')).toHaveFocus())
   })
 
   it('bearbeitet, kopiert, archiviert und stellt wieder her', async () => {
