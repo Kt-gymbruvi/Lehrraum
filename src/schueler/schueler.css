@@ -836,3 +836,67 @@
 .schueler-funkhinweis .f-knopf {
   min-height: 3.5rem;
 }
+
+/* Name und Restzeit in der Kopfzeile der Tafel: ein langer Name wird gekürzt, die Restzeit bleibt immer sichtbar */
+.schueler-kopf .schueler-kopfzeile {
+  display: flex;
+  min-width: 0;
+  max-width: 16rem;
+}
+.schueler-kopf .schueler-kopfzeile strong {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.schueler-kopf .schueler-kopfzeile > span {
+  flex-shrink: 0;
+  white-space: pre;
+}
+@media (max-width: 60rem) {
+  .schueler-kopf .schueler-kopfzeile {
+    max-width: 12rem;
+  }
+  /* für den Klassennamen bleibt kein Platz; der Speicherstand (Punkt) bleibt */
+  .schueler-kopf .kopf-titel h1 {
+    display: none;
+  }
+}
+/* Handy hochkant: die Kopfzeile der Schülerseite bricht um. Oben Navigation und Ansicht, darunter Blättern, Material,
+   Fertig und Hilfe (Knöpfe bleiben 56 px groß), unten klein Name, Restzeit und Speicherstand. Der Titel (Klasse) entfällt. */
+@media (max-width: 30rem) {
+  .tafel-kopf.schueler-kopf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.5rem;
+  }
+  .schueler-kopf .kopf-seite.rechts {
+    display: contents;
+  }
+  .schueler-kopf .kopf-seite.rechts > * {
+    order: 2;
+  }
+  .schueler-kopf .kopf-seite.links {
+    order: 0;
+  }
+  .schueler-kopf .kopf-seite.rechts > .zoom {
+    order: 1;
+    margin-left: auto;
+  }
+  .schueler-kopf .schueler-blaettern {
+    margin-right: 0;
+  }
+  .schueler-kopf .kopf-seite.rechts > .schueler-kopfzeile {
+    order: 3;
+    flex: 1 1 12rem; /* eigene Zeile unter den Knöpfen, damit der Name Platz hat */
+    max-width: none;
+    font-size: 0.8rem;
+  }
+  .schueler-kopf .kopf-titel {
+    order: 4;
+    flex: 0 0 auto;
+  }
+  .schueler-kopf .speicherstand {
+    visibility: visible;
+  }
+}

@@ -176,6 +176,8 @@ describe('Schülerseite: Schreiben', () => {
     expect(screen.queryByRole('link', { name: 'Meine Klassen' })).toBeNull()
     expect(screen.queryByRole('group', { name: 'Seiten' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Stift' })).toBeInTheDocument()
+    // eigene Kopfzeile der Schülerseite (bricht auf dem Handy um, schueler.css)
+    expect(screen.getByRole('banner')).toHaveClass('schueler-kopf')
   })
 
   it('schickt einen gezeichneten Strich verschlüsselt an den Server', async () => {

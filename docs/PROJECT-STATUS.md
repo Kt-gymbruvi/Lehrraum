@@ -8,6 +8,22 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Handy-Kopfzeile der Schülerseite – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
+
+- **Problem (schon vorher vorhanden):** Auf dem Handy hochkant (375 px) war die Kopfzeile der Schreibseite rund 350 px zu breit – „Material“, „Fertig“, „Hilfe“ und der Zoom lagen außerhalb des Bildschirms. Mit langen Namen lief sie auch bei 768 und 1024 px über.
+- **Lösung:** Im Schülermodus trägt die Kopfzeile die Klasse `schueler-kopf` (`Tafel.tsx`); Regeln nur in `schueler/schueler.css`, die Tafel der Lehrkraft bleibt unverändert.
+  - Unter 30 rem bricht die Kopfzeile um. Oben stehen Navigation (Leiste, Rückgängig, Wiederholen) und Zoom, darunter Blättern, Material, Fertig und Hilfe (alle Knöpfe weiter 56 px), unten klein Name · Restzeit · Speicherstand. Der Klassenname entfällt dort.
+  - Überall gilt: Ein langer Name wird mit „…“ gekürzt, die Restzeit bleibt immer sichtbar. Der Klassenname in der Mitte entfällt bis 60 rem, weil er dort nur noch abgeschnitten („1.“) erschien.
+- **Getestet:** `npm test` (48 Dateien, 640 grün, dazu eine neue Prüfung der Klasse) und `npm run build`. **Im Browser (Chromium)** mit nachgestelltem Server und langem Namen („Anna-Katharina Schmidt-Westerholt“):
+  - 320 × 640, 375 × 812 hell, 390 × 844 dunkel, 768 × 1024 dunkel, 1024 × 768 hell.
+  - Kein seitlicher Überlauf, kein Knopf außerhalb des Bildschirms, keine Überdeckung, kein Knopf unter 44 px, keine Konsolenfehler.
+  - Höhe der Kopfzeile: 150 px bei 375 px, 210 px bei 320 px (dort steht der Zoom in der zweiten Zeile), 64 px ab 768 px.
+- **Nicht geprüft:**
+  - Kopfzeile mit Blättern (verteilte Seiten) und „Andere Gruppe“ auf dem Handy; nur plausibel, die Elemente brechen ebenfalls um.
+  - Echte Handys (Safari, Notch-Abstände).
+  - Schreiben mit Finger am Handy.
+- **Weiter offen (schon vorher vorhanden):** Die Kapsel über der Tafel (Farben, Stärke) ist auf dem Handy breiter als der Bildschirm. Die hinteren Farben sind dort nicht zu sehen.
+
 ## Unterricht von der Tafel aus steuern, Etappe S2: Knopf „Unterricht“ in der Kopfzeile – 11.12.2026 (nicht veröffentlicht, Zweig `claude/admiring-cerf-u8trke`)
 - **Neu in der Kopfzeile jeder Tafel der Lehrkraft** (zwischen „Präsentieren“ und „Mitmachen“, Symbol Funkwellen): Feld **„Unterricht“** mit **Mitmachen** und **Klassenfunk mit Mitmachen** (beide öffnen das Fenster „Mitmachen“, nur in der Tafel einer Klasse), **Klassenfunk allein** (`/Klassenfunk/#/leiten` im neuen Tab, eigene PIN), **Quizzo** (`/Quizzo/#/leiten` im neuen Tab), **Lernangebot am Beamer** (Suche, auf Wunsch nur passend zum Jahrgang der Klasse; öffnet `/lernen/<ordner>/` im neuen Tab). Nichts wird eingebettet.
 - **Erst ab 56 rem Breite:** Hochkant (iPad 768/834 px) ist die Kopfzeile schon voll – dort bleibt nur „Mitmachen“. Gemessen: bei 834 px hätte der Knopf die rechte Leiste aus dem Bild geschoben; bei 1024 px bleiben rund 160 px Luft. **Schon vorher vorhanden:** bei 768 px liegt „Rechte Werkzeugleiste einklappen“ außerhalb des Bildschirms.
