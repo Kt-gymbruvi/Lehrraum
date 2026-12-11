@@ -92,3 +92,37 @@ export function filtereAngebote(angebote: readonly Lernangebot[], f: { fach?: st
     (!f.stufe || a.stufen.length === 0 || a.stufen.includes(f.stufe)) &&
     (!q || a.titel.toLowerCase().includes(q) || (a.text ?? '').toLowerCase().includes(q)))
 }
+
+/** Zeile der Tabelle `lernangebote` (Ordnung, die die Lehrkraft auf der Startseite ändert) */
+export type AngebotOrdnung = { ordner: string; titel?: string | null; text?: string | null; fach?: string | null; stufen?: string[] | null; thema?: string | null; sichtbar?: boolean | null }
+
+/** Übernimmt die Ordnung aus der Datenbank wie die Startseite: Felder ersetzen, Ausgeblendetes fällt weg.
+ *  Ein Angebot gibt es nur, wenn es in `angebote.js` steht (die Dateien müssen existieren). */
+export function mitOrdnung(angebote: readonly Lernangebot[], ordnung: readonly AngebotOrdnung[]): Lernangebot[] {
+  const nach = new Map(ordnung.map((o) => [o.ordner, o]))
+  const aus: Lernangebot[] = []
+  for (const a of angebote) {
+    const o = nach.get(a.ordner)
+    if (!o) {
+      aus.push(a)
+      continue
+    }
+    if (o.sichtbar === false) continue
+    aus.push({
+      ...a,
+      ...(typeof o.titel === 'string' && o.titel ? { titel: o.titel.slice(0, 120) } : {}),
+      ...(typeof o.text === 'string' ? { text: o.text.slice(0, 300) } : {}),
+      ...(typeof o.fach === 'string' && o.fach ? { fach: o.fach } : {}),
+      ...(Array.isArray(o.stufen) ? { stufen: o.stufen.filter((s): s is string => typeof s === 'string') } : {}),
+      ...(typeof o.thema === 'string' ? { thema: o.thema } : {}),
+    })
+  }
+  return aus
+}
+
+/** Fächer und Jahrgänge für die Filter (aus `angebote.js`) */
+export type Auswahlwert = { id: string; name: string }
+export function pruefeWerte(roh: unknown): Auswahlwert[] {
+  if (!Array.isArray(roh)) return []
+  return roh.flatMap((e) => (e && typeof e === 'object' && typeof (e as Auswahlwert).id === 'string' && typeof (e as Auswahlwert).name === 'string' ? [{ id: (e as Auswahlwert).id, name: (e as Auswahlwert).name }] : []))
+}

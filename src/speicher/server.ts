@@ -1,6 +1,7 @@
 // Alles, was Lehrraum vom Server braucht – an einer Stelle: Anmeldung (dieselben Konten wie Quizzo und
 // Klassenfunk), Tresore, Tafeln und Dateien.
 // Schülernamen gehen nur verschlüsselt über den Server (Tresore, siehe unten). In Tests wird dieses Modul ersetzt.
+import type { AngebotOrdnung } from '../kern/material.ts'
 import { db, supabase } from './supabase.ts'
 
 export const serverVorhanden = (): boolean => supabase !== null
@@ -212,6 +213,13 @@ export async function setzePause(code: string, pause: boolean): Promise<void> {
 export async function setzeMaterial(code: string, material: readonly { ordner: string; gruppe?: string }[]): Promise<void> {
   const { error } = await db().rpc('lr_sitzung_material', { p_code: code, p_material: material })
   if (error) throw error
+}
+
+/** Ordnung der Lernangebote von der Startseite (Tabelle `lernangebote`, Migration 009; lesen darf jeder) */
+export async function ladeLernangebotOrdnung(): Promise<AngebotOrdnung[]> {
+  const { data, error } = await db().from('lernangebote').select('ordner, titel, text, fach, stufen, thema, sichtbar')
+  if (error) throw error
+  return (data ?? []) as AngebotOrdnung[]
 }
 
 /** Löscht die Freigabe samt aller Seiten sofort */

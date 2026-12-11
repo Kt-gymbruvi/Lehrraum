@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_MATERIAL, filtereAngebote, materialAdresse, materialFuer, materialHinzu, materialWeg, pruefeAngebote, pruefeMaterial, stufeAusKlasse,
+  MAX_MATERIAL, filtereAngebote, mitOrdnung, pruefeWerte, materialAdresse, materialFuer, materialHinzu, materialWeg, pruefeAngebote, pruefeMaterial, stufeAusKlasse,
 } from '../kern/material.ts'
 
 describe('Material freigeben', () => {
@@ -58,5 +58,23 @@ describe('Material freigeben', () => {
     expect(stufeAusKlasse('Q1 Bio eA')).toBe('sek2')
     expect(stufeAusKlasse('12')).toBe('sek2')
     expect(stufeAusKlasse('AG Fußball')).toBeNull()
+  })
+
+  it('übernimmt die Ordnung der Startseite: Felder ersetzen, Ausgeblendetes weg, nur Angebote aus angebote.js', () => {
+    const a = pruefeAngebote([
+      { ordner: 'blut', titel: 'Blut', fach: 'bio', stufen: ['7'] },
+      { ordner: 'evo', titel: 'Evolution', fach: 'bio', stufen: [] },
+      { ordner: 'alt', titel: 'Alt', fach: 'bio', stufen: [] },
+    ])
+    const o = mitOrdnung(a, [
+      { ordner: 'blut', titel: 'Blut und Kreislauf', stufen: ['8'], sichtbar: true },
+      { ordner: 'alt', sichtbar: false },
+      { ordner: 'gibt-es-nicht', titel: 'Fehlt', fach: 'bio' },
+    ])
+    expect(o).toEqual([
+      { ordner: 'blut', titel: 'Blut und Kreislauf', fach: 'bio', stufen: ['8'] },
+      { ordner: 'evo', titel: 'Evolution', fach: 'bio', stufen: [] },
+    ])
+    expect(pruefeWerte([{ id: 'bio', name: 'Biologie' }, { id: 3 }, null])).toEqual([{ id: 'bio', name: 'Biologie' }])
   })
 })

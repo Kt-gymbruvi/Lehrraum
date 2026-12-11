@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -30,6 +30,18 @@ const loesche = vi.fn()
 const frei = vi.fn()
 const pausen = vi.fn()
 const pausenStand = vi.hoisted(() => ({ pause: false, fehlt: false }))
+const materialStand = vi.hoisted(() => ({ material: [] as unknown[], fehlt: false, gesetzt: [] as unknown[][] }))
+vi.mock('../speicher/lernangebote.ts', () => ({
+  ladeLernangebote: async () => ({
+    angebote: [
+      { ordner: 'blut', titel: 'Blut und Kreislauf', fach: 'bio', stufen: ['10'], text: 'Herz und Gefäße' },
+      { ordner: 'zellatmung', titel: 'Zellatmung', fach: 'bio', stufen: ['sek2'] },
+      { ordner: 'aufwaermen', titel: 'Aufwärmen', fach: 'sport', stufen: [] },
+    ],
+    faecher: [{ id: 'bio', name: 'Biologie' }, { id: 'sport', name: 'Sport' }],
+    stufen: [{ id: '10', name: 'Klasse 10' }, { id: 'sek2', name: 'Klasse 12/13' }],
+  }),
+}))
 vi.mock('../speicher/server.ts', async (original) => ({
   ...(await original<typeof import('../speicher/server.ts')>()),
   serverVorhanden: () => true,
@@ -65,7 +77,12 @@ vi.mock('../speicher/server.ts', async (original) => ({
   },
   mitmachenStand: async () => {
     if (pausenStand.fehlt) throw new Error('fehlt')
-    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [] }
+    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [], material: materialStand.material }
+  },
+  setzeMaterial: async (_code: string, material: unknown[]) => {
+    if (materialStand.fehlt) throw { message: 'Could not find the function public.lr_sitzung_material(p_code, p_material) in the schema cache' }
+    materialStand.gesetzt.push(material)
+    materialStand.material = material
   },
   gibPlatzFrei: async (_c: string, platz: string) => {
     frei(platz)
@@ -124,6 +141,9 @@ beforeEach(() => {
   pausen.mockReset()
   pausenStand.pause = false
   pausenStand.fehlt = false
+  materialStand.material = []
+  materialStand.fehlt = false
+  materialStand.gesetzt = []
   window.localStorage.clear()
 })
 
@@ -309,6 +329,59 @@ describe('Freigabefenster', () => {
     await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
     await nutzer.click(screen.getByRole('button', { name: 'Alle Augen nach vorn' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Migration 022/)
+  })
+
+  it('gibt Material frei (Filter nach Jahrgang der Klasse) und nimmt es zurück', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Material freigeben' }))
+    const liste = await screen.findByRole('list', { name: 'Lernangebote' })
+    // Klasse „10G1“ → Jahrgang 10: Blut (10) und Aufwärmen (alle Jahrgänge), nicht Zellatmung
+    expect(screen.getByRole('combobox', { name: 'Jahrgang' })).toHaveValue('10')
+    expect(within(liste).getByText('Blut und Kreislauf')).toBeInTheDocument()
+    expect(within(liste).queryByText('Zellatmung')).toBeNull()
+    expect(screen.queryByRole('combobox', { name: 'Empfänger' })).toBeNull()
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: 'Fach' }), 'bio')
+    expect(within(liste).queryByText('Aufwärmen')).toBeNull()
+    await nutzer.click(within(liste).getByRole('button', { name: 'Blut und Kreislauf freigeben' }))
+    await waitFor(() => expect(materialStand.gesetzt).toEqual([[{ ordner: 'blut' }]]))
+    const frei = await screen.findByRole('list', { name: 'Freigegebenes Material' })
+    expect(within(frei).getByText('Blut und Kreislauf')).toBeInTheDocument()
+    expect(within(frei).getByText(/für alle/)).toBeInTheDocument()
+    expect(within(liste).getByRole('button', { name: 'Blut und Kreislauf freigeben' })).toBeDisabled()
+    await nutzer.click(within(frei).getByRole('button', { name: 'Zurücknehmen' }))
+    await waitFor(() => expect(materialStand.gesetzt.at(-1)).toEqual([]))
+    await waitFor(() => expect(screen.queryByRole('list', { name: 'Freigegebenes Material' })).toBeNull())
+  })
+
+  it('zeigt freigegebenes Material nach dem Neuladen wieder', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    cleanup()
+    materialStand.material = [{ ordner: 'zellatmung' }, { ordner: 'https://boese.example' }]
+    zeige(k)
+    const frei = await screen.findByRole('list', { name: 'Freigegebenes Material' })
+    expect(await within(frei).findByText('Zellatmung')).toBeInTheDocument()
+    expect(within(frei).getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  it('sagt, wenn für Material die Migration 023 fehlt', async () => {
+    materialStand.fehlt = true
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Material freigeben' }))
+    const liste = await screen.findByRole('list', { name: 'Lernangebote' })
+    await nutzer.click(within(liste).getByRole('button', { name: 'Aufwärmen freigeben' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Migration 023/)
   })
 
   it('verlängert und beendet die Zeit', async () => {
@@ -766,6 +839,25 @@ describe('Freigabefenster: Seiten verteilen (G3)', () => {
     const anna = daten.plaetze.find((p) => p.vorname === 'Anna')!.platz
     expect(v.gruppen[1].plaetze).toEqual([anna])
     expect(lege.mock.calls[0][3]).not.toContain('Zellatmung')
+  })
+
+  it('gibt bei verteilten Seiten Material nur an eine Gruppe frei', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Seiten verteilen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Material freigeben' }))
+    const liste = await screen.findByRole('list', { name: 'Lernangebote' })
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: 'Empfänger' }), 'Gruppe 2')
+    await nutzer.click(within(liste).getByRole('button', { name: 'Blut und Kreislauf freigeben' }))
+    await waitFor(() => expect(materialStand.gesetzt).toEqual([[{ ordner: 'blut', gruppe: 'g2' }]]))
+    expect(within(await screen.findByRole('list', { name: 'Freigegebenes Material' })).getByText(/nur Gruppe 2/)).toBeInTheDocument()
+    // für alle: ersetzt den Eintrag der Gruppe
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: 'Empfänger' }), 'Alle')
+    await nutzer.click(within(liste).getByRole('button', { name: 'Blut und Kreislauf freigeben' }))
+    await waitFor(() => expect(materialStand.gesetzt.at(-1)).toEqual([{ ordner: 'blut' }]))
   })
 
   it('verteilt zufällig und lässt die Schüler auf Wunsch selbst wählen', async () => {

@@ -1,6 +1,6 @@
 # SPEC – Unterricht von der Tafel aus steuern
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappe M1 gebaut (nicht veröffentlicht)
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1 und M2 gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
@@ -28,8 +28,7 @@ Migration 022 – **muss vorher ausgeführt und veröffentlicht sein**).
   oder eine Gruppe).
 - Darunter die Liste des freigegebenen Materials mit „Zurücknehmen“. Höchstens 10 Einträge je Freigabe.
 - Quelle der Liste: `lernen/angebote.js` der Startseite (gleiche Adresse, als Skript geladen – wie Entscheidung
-  vom 11.11.2026). Offen: ausgeblendete Angebote aus der Tabelle `lernangebote` berücksichtigen (Vorschlag: ja,
-  nur lesend über den vorhandenen öffentlichen Abruf).
+  vom 11.11.2026), dazu die Ordnung aus der Tabelle `lernangebote` (nur lesend; ausgeblendete fallen weg).
 
 ### Schüler (Mitmachen-Seite)
 - In der Kopfzeile Knopf **„Material“** (56 px), nur wenn etwas freigegeben ist; neuer Eintrag → kleiner Punkt und

@@ -11,9 +11,11 @@ import { PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus,
 import type { Format, Seite } from '../kern/modell.ts'
 import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
+import { Materialwahl } from './Materialwahl.tsx'
+import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.ts'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
-import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzePause } from '../speicher/server.ts'
+import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeMaterial, setzePause } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
@@ -34,6 +36,12 @@ const FILTER: { wert: Filter; text: string }[] = [
 const pausenFehler = (e: unknown) => {
   const t = fehlerText(e)
   return /lr_sitzung_pause|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 022 (Pause und Stand). Bitte im SQL-Editor von Supabase ausführen.' : t
+}
+
+/** Fehlt Migration 023 auf dem Server, sagt die Meldung das */
+const materialFehler = (e: unknown) => {
+  const t = fehlerText(e)
+  return /lr_sitzung_material|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 023 (Material freigeben). Bitte im SQL-Editor von Supabase ausführen.' : t
 }
 
 type Phase = 'laedt' | 'ohne-server' | 'abgemeldet' | 'neu' | 'laeuft'
@@ -106,6 +114,9 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [pause, setPauseZustand] = useState(false)
   /** eigene Fehlermeldung der Pause (die allgemeine löscht der nächste Abruf gleich wieder) */
   const [pauseFehler, setPauseFehler] = useState('')
+  /** Freigegebenes Material (Migration 023) und eigene Fehlermeldung */
+  const [material, setMaterial] = useState<Material[]>([])
+  const [materialMeldung, setMaterialMeldung] = useState('')
 
   // Beim Öffnen: Server da? angemeldet? läuft schon eine Freigabe dieser Klasse?
   useEffect(() => {
@@ -135,7 +146,11 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     if (phase !== 'laeuft' || !f) return
     let weg = false
     mitmachenStand(f.code).then(
-      (st) => !weg && setPauseZustand(st.pause),
+      (st) => {
+        if (weg) return
+        setPauseZustand(st.pause)
+        setMaterial(pruefeMaterial(st.material))
+      },
       () => undefined,
     )
     return () => {
@@ -262,6 +277,21 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       setMeldung(neu ? 'Alle Schülergeräte zeigen „Alle Augen nach vorn“ (nach höchstens 5 Sekunden).' : 'Die Schüler können weiterschreiben.')
     } catch (e) {
       setPauseFehler(pausenFehler(e))
+    } finally {
+      setArbeitet(false)
+    }
+  }
+
+  async function aendereMaterial(neu: Material[]) {
+    if (!f) return
+    setArbeitet(true)
+    try {
+      await setzeMaterial(f.code, neu)
+      setMaterial(neu)
+      setMaterialMeldung('')
+      setMeldung(neu.length > material.length ? 'Freigegeben – die Schüler sehen es nach höchstens 5 Sekunden unter „Material“.' : 'Zurückgenommen.')
+    } catch (e) {
+      setMaterialMeldung(materialFehler(e))
     } finally {
       setArbeitet(false)
     }
@@ -623,6 +653,23 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
               )}
             </div>
           </section>
+
+          {offen && (
+            <>
+              <Materialwahl
+                material={material}
+                gruppen={f.daten.verteilen?.gruppen.map((g) => ({ id: g.id, name: g.name }))}
+                stufe={stufeAusKlasse(klassenName(klasse))}
+                arbeitet={arbeitet}
+                beiAendern={(neu) => void aendereMaterial(neu)}
+              />
+              {materialMeldung && (
+                <p className="schueler-hinweis" role="alert">
+                  {materialMeldung}
+                </p>
+              )}
+            </>
+          )}
 
           {abstimmen ? (
           <section aria-label="Ergebnis der Abstimmung">
