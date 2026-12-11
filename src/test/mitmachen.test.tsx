@@ -323,6 +323,41 @@ describe('Schülerseite: Schreiben', () => {
     }
   })
 
+  it('holt die Schüler in einen Klassenfunk aus der Tafel: Hinweis, Blatt mit eingetragener PIN, später über „Material“', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ endeInMin: 20 })
+      zeige(a)
+      const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+      await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+      await screen.findByTestId('zeichenflaeche')
+      const ende = new Date(Date.now() + 20 * 60_000).toISOString()
+      const plaetze = a.daten.plaetze.map((p, i) => ({ platz: p.platz, belegt: i === 0 }))
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [], klassenfunk: '123456' })
+      await vi.advanceTimersByTimeAsync(5100)
+      const hinweis = await screen.findByRole('status', { name: 'Klassenfunk gestartet' })
+      await nutzer.click(within(hinweis).getByRole('button', { name: 'Später' }))
+      expect(screen.queryByRole('status', { name: 'Klassenfunk gestartet' })).toBeNull()
+      await nutzer.click(screen.getByRole('button', { name: 'Material (1, neu)' }))
+      const blatt = await screen.findByRole('dialog', { name: 'Klassenfunk' })
+      expect(blatt.querySelector('iframe')).toHaveAttribute('src', '/Klassenfunk/#/mitmachen?pin=123456')
+      await nutzer.click(within(blatt).getByRole('button', { name: 'Zurück zum Blatt' }))
+      // neue PIN (neue Präsentation): Hinweis kommt wieder, „Zum Klassenfunk“ öffnet direkt
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [{ ordner: 'blut' }], klassenfunk: '654321' })
+      await vi.advanceTimersByTimeAsync(5100)
+      await nutzer.click(within(await screen.findByRole('status', { name: 'Klassenfunk gestartet' })).getByRole('button', { name: 'Zum Klassenfunk' }))
+      expect((await screen.findByRole('dialog', { name: 'Klassenfunk' })).querySelector('iframe')).toHaveAttribute('src', '/Klassenfunk/#/mitmachen?pin=654321')
+      // ungültige PIN vom Server: kein Klassenfunk
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [], klassenfunk: '../x' })
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.queryByRole('button', { name: /^Material/ })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('zeigt der Lehrkraft „Fertig“ oder „Hilfe“ (verschlüsselt mit der Seite); noch einmal antippen nimmt es zurück', async () => {
     const a = await sitzung()
     zeige(a)

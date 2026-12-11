@@ -31,6 +31,8 @@ const frei = vi.fn()
 const pausen = vi.fn()
 const pausenStand = vi.hoisted(() => ({ pause: false, fehlt: false }))
 const materialStand = vi.hoisted(() => ({ material: [] as unknown[], fehlt: false, gesetzt: [] as unknown[][] }))
+const KF_ID = '0f1e2d3c-4b5a-4968-8776-655443322110'
+const funkStand = vi.hoisted(() => ({ pin: null as string | null, gesetzt: [] as (string | null)[], gestartet: [] as string[], laufend: [] as unknown[] }))
 vi.mock('../speicher/lernangebote.ts', () => ({
   ladeLernangebote: async () => ({
     angebote: [
@@ -77,7 +79,18 @@ vi.mock('../speicher/server.ts', async (original) => ({
   },
   mitmachenStand: async () => {
     if (pausenStand.fehlt) throw new Error('fehlt')
-    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [], material: materialStand.material }
+    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [], material: materialStand.material, klassenfunk: funkStand.pin }
+  },
+  setzeKlassenfunk: async (_code: string, pin: string | null) => {
+    funkStand.gesetzt.push(pin)
+    funkStand.pin = pin
+  },
+  ladeKlassenfunkPraesentationen: async () => [{ id: KF_ID.replace('0f', 'aa'), titel: 'Einstieg Zelle' }],
+  ladeKlassenfunkSitzungen: async () => funkStand.laufend,
+  starteKlassenfunk: async (id: string) => {
+    funkStand.gestartet.push(id)
+    funkStand.laufend = [{ id: KF_ID, titel: 'Einstieg Zelle', pin: '654321' }]
+    return { id: KF_ID, pin: '654321' }
   },
   setzeMaterial: async (_code: string, material: unknown[]) => {
     if (materialStand.fehlt) throw { message: 'Could not find the function public.lr_sitzung_material(p_code, p_material) in the schema cache' }
@@ -144,6 +157,10 @@ beforeEach(() => {
   materialStand.material = []
   materialStand.fehlt = false
   materialStand.gesetzt = []
+  funkStand.pin = null
+  funkStand.gesetzt = []
+  funkStand.gestartet = []
+  funkStand.laufend = []
   window.localStorage.clear()
 })
 
@@ -382,6 +399,47 @@ describe('Freigabefenster', () => {
     const liste = await screen.findByRole('list', { name: 'Lernangebote' })
     await nutzer.click(within(liste).getByRole('button', { name: 'Aufwärmen freigeben' }))
     expect(await screen.findByRole('alert')).toHaveTextContent(/Migration 023/)
+  })
+
+  it('startet einen Klassenfunk im neuen Tab und gibt die PIN an die Schüler; ausblenden nimmt sie weg', async () => {
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const oeffne = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    try {
+      const k = klasse()
+      zeige(k)
+      const nutzer = userEvent.setup()
+      await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+      await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+      await nutzer.click(screen.getByRole('button', { name: 'Klassenfunk starten' }))
+      await nutzer.click(await screen.findByRole('button', { name: '„Einstieg Zelle“ starten' }))
+      await waitFor(() => expect(funkStand.gesetzt).toEqual(['654321']))
+      expect(oeffne).toHaveBeenCalledWith('', '_blank')
+      expect(tab.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF_ID}`)
+      expect(funkStand.gestartet).toEqual([KF_ID.replace('0f', 'aa')])
+      const bereich = screen.getByRole('region', { name: 'Klassenfunk' })
+      expect(await within(bereich).findByText(/PIN 654321/)).toBeInTheDocument()
+      expect(within(bereich).getByRole('button', { name: 'Am Beamer öffnen' })).toBeInTheDocument()
+      await nutzer.click(within(bereich).getByRole('button', { name: 'Für Schüler ausblenden' }))
+      await waitFor(() => expect(funkStand.gesetzt.at(-1)).toBeNull())
+      expect(await within(bereich).findByRole('button', { name: 'Klassenfunk starten' })).toBeInTheDocument()
+    } finally {
+      oeffne.mockRestore()
+    }
+  })
+
+  it('holt Schüler zu einem schon laufenden Klassenfunk; nach dem Neuladen ist die PIN wieder da', async () => {
+    funkStand.laufend = [{ id: KF_ID, titel: 'Wortwolke Blut', pin: '111222' }]
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Klassenfunk starten' }))
+    await nutzer.click(await screen.findByRole('button', { name: 'Schüler zu „Wortwolke Blut“ holen' }))
+    await waitFor(() => expect(funkStand.gesetzt).toEqual(['111222']))
+    cleanup()
+    zeige(k)
+    expect(await within(await screen.findByRole('region', { name: 'Klassenfunk' })).findByText(/„Wortwolke Blut“ · PIN 111222/)).toBeInTheDocument()
   })
 
   it('verlängert und beendet die Zeit', async () => {

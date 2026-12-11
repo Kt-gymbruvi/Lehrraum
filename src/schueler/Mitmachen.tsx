@@ -17,7 +17,8 @@ import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Vert
 import { darfGruppeWaehlen, gruppeVonPlatz, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { materialFuer, pruefeMaterial, type Material } from '../kern/material.ts'
-import { MaterialBlatt, MaterialKnopf } from './Materialblatt.tsx'
+import { KLASSENFUNK, KlassenfunkHinweis, MaterialBlatt, MaterialKnopf } from './Materialblatt.tsx'
+import { pruefePin } from '../kern/klassenfunk.ts'
 import './schueler.css'
 
 type Kontext = { schluessel: CryptoKey; daten: Sitzungsdaten; ende: string; belegt: Set<string> }
@@ -202,6 +203,9 @@ export default function Mitmachen() {
   const [material, setMaterial] = useState<Material[]>([])
   const [gesehen, setGesehen] = useState<string[]>([])
   const [blatt, setBlatt] = useState<string | null>(null)
+  // Klassenfunk aus der Tafel: PIN und für welche PIN „Später“ getippt wurde
+  const [funk, setFunk] = useState<string | null>(null)
+  const [funkSpaeter, setFunkSpaeter] = useState<string | null>(null)
   const schluesselJetzt = kontext?.schluessel
   const listeOffen = useRef(false)
   listeOffen.current = !!kontext && !start && !frage
@@ -218,6 +222,7 @@ export default function Mitmachen() {
         setPause(st.pause)
         const m = pruefeMaterial(st.material)
         setMaterial((alt) => (JSON.stringify(alt) === JSON.stringify(m) ? alt : m))
+        setFunk(pruefePin(st.klassenfunk))
         setKontext((k) => (!k || (k.ende === st.ende && gleicheBelegung(k.belegt, st.plaetze)) ? k : { ...k, ende: st.ende, belegt: new Set(st.plaetze.filter((p) => p.belegt).map((p) => p.platz)) }))
       } catch {
         // Server noch ohne Migration 022 (oder kurz keine Verbindung): die Namensliste über den großen Abruf
@@ -261,7 +266,9 @@ export default function Mitmachen() {
   if (start && kontext) {
     const v = kontext.daten.verteilen
     // Material: alles für alle und das der eigenen Gruppe; ein Eintrag öffnet sich gleich, mehrere als Liste
-    const sichtbar = materialFuer(material, start.gruppe ?? null)
+    const angebote = materialFuer(material, start.gruppe ?? null)
+    // in der Liste steht ein laufender Klassenfunk vorn
+    const sichtbar = funk ? [KLASSENFUNK, ...angebote] : angebote
     const gezeigt = blatt === 'liste' ? (sichtbar.length > 0 ? 'liste' : null) : blatt && sichtbar.includes(blatt) ? blatt : null
     const knopf: ReactNode = sichtbar.length > 0 && (
       <MaterialKnopf
@@ -273,6 +280,7 @@ export default function Mitmachen() {
         }}
       />
     )
+    const funkHinweis = !!funk && funk !== funkSpaeter && !gezeigt && !pause
     const ansicht = kontext.daten.abstimmen ? (
       <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} material={knopf} />
     ) : kontext.daten.sammeln ? (
@@ -285,7 +293,17 @@ export default function Mitmachen() {
     return (
       <>
         {ansicht}
-        {gezeigt && <MaterialBlatt ordner={sichtbar} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
+        {gezeigt && <MaterialBlatt ordner={angebote} klassenfunk={funk} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
+        {funkHinweis && (
+          <KlassenfunkHinweis
+            beiOeffnen={() => {
+              setFunkSpaeter(funk)
+              setGesehen((g) => [...g, KLASSENFUNK])
+              setBlatt(KLASSENFUNK)
+            }}
+            beiSpaeter={() => setFunkSpaeter(funk)}
+          />
+        )}
         {pause && <AugenNachVorn />}
       </>
     )

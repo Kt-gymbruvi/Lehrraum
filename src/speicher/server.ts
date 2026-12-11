@@ -222,6 +222,34 @@ export async function ladeLernangebotOrdnung(): Promise<AngebotOrdnung[]> {
   return (data ?? []) as AngebotOrdnung[]
 }
 
+/** PIN eines gestarteten Klassenfunks an der laufenden Freigabe setzen oder entfernen (Migration 023) */
+export async function setzeKlassenfunk(code: string, pin: string | null): Promise<void> {
+  const { error } = await db().rpc('lr_sitzung_klassenfunk', { p_code: code, p_pin: pin })
+  if (error) throw error
+}
+
+// ----- Klassenfunk (gleiche Datenbank und Konten; Tabellen und Funktionen gehören dem Klassenfunk) -----
+/** Eigene Präsentationen, zuletzt geänderte zuerst (ungeprüft – `pruefePraesentationen`) */
+export async function ladeKlassenfunkPraesentationen(): Promise<unknown> {
+  const { data, error } = await db().from('kf_praesentationen').select('id, titel').order('geaendert_am', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+/** Eigene laufende Klassenfunk-Sitzungen (ungeprüft – `pruefeSitzungen`) */
+export async function ladeKlassenfunkSitzungen(): Promise<unknown> {
+  const { data, error } = await db().from('kf_sitzungen').select('id, titel, pin').order('erstellt_am', { ascending: false })
+  if (error) throw error
+  return data
+}
+
+/** Startet eine Sitzung des Klassenfunks (dessen Funktion `kf_sitzung_starten`); liefert Kennung und PIN */
+export async function starteKlassenfunk(praesentationId: string): Promise<unknown> {
+  const { data, error } = await db().rpc('kf_sitzung_starten', { p_praesentation: praesentationId })
+  if (error) throw error
+  return data
+}
+
 /** Löscht die Freigabe samt aller Seiten sofort */
 export async function loescheSitzung(code: string): Promise<void> {
   const { error } = await db().from('lr_sitzungen').delete().eq('code', code)
@@ -256,7 +284,7 @@ export async function mitmachenLaden(code: string): Promise<MitmachenInfo> {
   return data as MitmachenInfo
 }
 
-export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown }
+export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown; /** Migration 023; ungeprüft – `pruefePin` */ klassenfunk: unknown }
 
 /** Kleiner Abruf alle paar Sekunden (Migration 022): Ende, Pause, belegte Plätze – ohne Namensliste */
 export async function mitmachenStand(code: string): Promise<MitmachenStand> {
@@ -264,7 +292,7 @@ export async function mitmachenStand(code: string): Promise<MitmachenStand> {
   if (error) throw error
   const d = data as Partial<MitmachenStand> | null
   if (!d || typeof d.ende !== 'string' || !Array.isArray(d.plaetze)) throw new Error('Ungültige Antwort')
-  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [] }
+  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [], klassenfunk: d.klassenfunk ?? null }
 }
 
 /** Belegt einen freien Platz (oder bestätigt den eigenen); false = gehört schon einem anderen Gerät */

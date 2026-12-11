@@ -12,10 +12,12 @@ import type { Format, Seite } from '../kern/modell.ts'
 import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { Materialwahl } from './Materialwahl.tsx'
+import { Klassenfunkwahl } from './Klassenfunkwahl.tsx'
+import { pruefePin } from '../kern/klassenfunk.ts'
 import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.ts'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
-import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeMaterial, setzePause } from '../speicher/server.ts'
+import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
@@ -41,7 +43,7 @@ const pausenFehler = (e: unknown) => {
 /** Fehlt Migration 023 auf dem Server, sagt die Meldung das */
 const materialFehler = (e: unknown) => {
   const t = fehlerText(e)
-  return /lr_sitzung_material|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 023 (Material freigeben). Bitte im SQL-Editor von Supabase ausführen.' : t
+  return /lr_sitzung_material|lr_sitzung_klassenfunk|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 023 (Material und Klassenfunk). Bitte im SQL-Editor von Supabase ausführen.' : t
 }
 
 type Phase = 'laedt' | 'ohne-server' | 'abgemeldet' | 'neu' | 'laeuft'
@@ -117,6 +119,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   /** Freigegebenes Material (Migration 023) und eigene Fehlermeldung */
   const [material, setMaterial] = useState<Material[]>([])
   const [materialMeldung, setMaterialMeldung] = useState('')
+  /** PIN eines aus der Tafel gestarteten Klassenfunks an dieser Freigabe (Migration 023) */
+  const [funkPin, setFunkPin] = useState<string | null>(null)
 
   // Beim Öffnen: Server da? angemeldet? läuft schon eine Freigabe dieser Klasse?
   useEffect(() => {
@@ -150,6 +154,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
         if (weg) return
         setPauseZustand(st.pause)
         setMaterial(pruefeMaterial(st.material))
+        setFunkPin(pruefePin(st.klassenfunk))
       },
       () => undefined,
     )
@@ -295,6 +300,18 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     } finally {
       setArbeitet(false)
     }
+  }
+
+  /** PIN setzen oder entfernen; wirft weiter, damit das Klassenfunk-Feld den Fehler zeigt */
+  async function aendereFunk(pin: string | null) {
+    if (!f) return
+    try {
+      await setzeKlassenfunk(f.code, pin)
+    } catch (e) {
+      throw new Error(materialFehler(e))
+    }
+    setFunkPin(pin)
+    setMeldung(pin ? `Klassenfunk läuft (PIN ${pin}) – die Schüler sehen nach höchstens 5 Sekunden „Zum Klassenfunk“.` : 'Der Klassenfunk ist für die Schüler ausgeblendet.')
   }
 
   async function allesLoeschen() {
@@ -663,6 +680,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 arbeitet={arbeitet}
                 beiAendern={(neu) => void aendereMaterial(neu)}
               />
+              <Klassenfunkwahl pin={funkPin} arbeitet={arbeitet} beiPin={aendereFunk} />
               {materialMeldung && (
                 <p className="schueler-hinweis" role="alert">
                   {materialMeldung}

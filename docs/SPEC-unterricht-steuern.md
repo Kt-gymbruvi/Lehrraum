@@ -1,6 +1,6 @@
 # SPEC – Unterricht von der Tafel aus steuern
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1–M3 gebaut (nicht veröffentlicht)
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1–M3 und S1 (Klassenfunk im Mitmachen-Fenster) gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
@@ -58,8 +58,11 @@ Migration 022 – **muss vorher ausgeführt und veröffentlicht sein**).
   **Lernangebot am Beamer** (neuer Tab, dazu optional „auch auf die Schülergeräte“ = Etappe M).
 - Klassenfunk: Liste der eigenen Präsentationen, Start im neuen Tab. Läuft eine Mitmachen-Freigabe, bekommt sie die
   PIN (Migration, Feld wie `material`), die Schülerseite zeigt „Klassenfunk beitreten“ und öffnet ihn mit der PIN.
-- **Vorher zu klären (Klassenfunk-Repo, hier nicht verfügbar):** wie eine Sitzung gestartet wird und ob der Beitritt
-  per Adresse mit PIN geht. Ggf. kleine Änderung im Klassenfunk als eigene Etappe dort.
+- **Geklärt (11.12.2026, Klassenfunk-Repo gelesen):** Start über `kf_sitzung_starten` (liefert Kennung und PIN),
+  Beamer-Ansicht `/Klassenfunk/#/leiten/sitzung/<id>`, Beitritt `/Klassenfunk/#/mitmachen?pin=<PIN>` (PIN eingetragen,
+  „Beitreten“ tippen). **Keine Änderung am Klassenfunk nötig.** Die PIN steht in Migration 023 (Spalte `klassenfunk`).
+- **S1 gebaut:** Klassenfunk-Start im Fenster „Mitmachen“ (dort ist die Freigabe, an die die PIN gehört); Schüler sehen
+  unten „Zum Klassenfunk“, danach unter „Material“. S2 (Startrampe in der Kopfzeile) folgt.
 
 ## Etappen (Vorschlag)
 | Etappe | Inhalt | Wo |

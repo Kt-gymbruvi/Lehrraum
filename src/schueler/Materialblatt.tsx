@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { materialAdresse } from '../kern/material.ts'
+import { klassenfunkBeitritt } from '../kern/klassenfunk.ts'
 import { ladeLernangebote } from '../speicher/lernangebote.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 
@@ -40,10 +41,15 @@ function useTitel(brauche: boolean): Map<string, string> {
   return titel
 }
 
-/** Blatt über der Seite: Liste (bei mehreren) oder das Angebot selbst */
-export function MaterialBlatt({ ordner, gezeigt, beiZeigen, beiSchliessen }: { ordner: string[]; gezeigt: string | 'liste'; beiZeigen: (o: string) => void; beiSchliessen: () => void }) {
-  const titel = useTitel(ordner.length > 0)
-  const name = (o: string) => titel.get(o) ?? o
+/** Kennung des Klassenfunks in der Liste (kein gültiger Ordnername, kann also nicht mit einem Angebot zusammenfallen) */
+export const KLASSENFUNK = ':klassenfunk'
+
+/** Blatt über der Seite: Liste (bei mehreren) oder das Angebot bzw. der Klassenfunk selbst */
+export function MaterialBlatt({ ordner: angebote, klassenfunk, gezeigt, beiZeigen, beiSchliessen }: { ordner: string[]; /** PIN eines laufenden Klassenfunks */ klassenfunk?: string | null; gezeigt: string | 'liste'; beiZeigen: (o: string) => void; beiSchliessen: () => void }) {
+  const titel = useTitel(angebote.length > 0)
+  const ordner = klassenfunk ? [KLASSENFUNK, ...angebote] : angebote
+  const name = (o: string) => (o === KLASSENFUNK ? 'Klassenfunk' : (titel.get(o) ?? o))
+  const adresse = (o: string) => (o === KLASSENFUNK && klassenfunk ? klassenfunkBeitritt(klassenfunk) : materialAdresse(o))
   const zurueck = gezeigt !== 'liste' && ordner.length > 1 ? () => beiZeigen('liste') : beiSchliessen
   return createPortal(
     <div className="schueler-materialblatt" role="dialog" aria-modal="true" aria-label={gezeigt === 'liste' ? 'Material' : name(gezeigt)}>
@@ -64,15 +70,32 @@ export function MaterialBlatt({ ordner, gezeigt, beiZeigen, beiSchliessen }: { o
           {ordner.map((o) => (
             <li key={o}>
               <button type="button" className="f-knopf" onClick={() => beiZeigen(o)}>
-                <Symbol name="buch" />
+                <Symbol name={o === KLASSENFUNK ? 'funk' : 'buch'} />
                 <span>{name(o)}</span>
               </button>
             </li>
           ))}
         </ul>
       ) : (
-        <iframe className="schueler-materialrahmen" src={materialAdresse(gezeigt)} title={name(gezeigt)} />
+        <iframe className="schueler-materialrahmen" src={adresse(gezeigt)} title={name(gezeigt)} />
       )}
+    </div>,
+    document.body,
+  )
+}
+
+/** Hinweis unten, sobald die Lehrkraft einen Klassenfunk startet; „Später“ – dann über „Material“ erreichbar */
+export function KlassenfunkHinweis({ beiOeffnen, beiSpaeter }: { beiOeffnen: () => void; beiSpaeter: () => void }) {
+  return createPortal(
+    <div className="schueler-funkhinweis" role="status" aria-label="Klassenfunk gestartet">
+      <Symbol name="funk" />
+      <span>Der Klassenfunk ist gestartet.</span>
+      <button type="button" className="f-knopf haupt" onClick={beiOeffnen}>
+        Zum Klassenfunk
+      </button>
+      <button type="button" className="f-knopf" onClick={beiSpaeter}>
+        Später
+      </button>
     </div>,
     document.body,
   )

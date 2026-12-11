@@ -8,6 +8,7 @@ Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/D
 - **Ein QR-Code je Stunde:** Transport über den kleinen Stand (`lr_mitmachen_stand`), den die Schülergeräte ohnehin alle 5 s abrufen.
 - **Material unverschlüsselt, nur Ordnernamen:** Lernangebote sind öffentlich; Gruppenkennungen sind zufällig (`g1` …). Server und Client prüfen `^[a-z0-9-]{1,60}$`; die Adresse baut die Schülerseite selbst – so kann über den Server keine fremde Adresse auf Schülergeräte gelangen.
 - **Empfänger:** alle oder eine Gruppe; einzelne Schüler vorerst nicht. „Für alle“ ersetzt Gruppeneinträge desselben Angebots.
+- **Klassenfunk ohne Änderung am Klassenfunk:** Lehrraum ruft `kf_sitzung_starten` auf und öffnet dessen Beamer-Ansicht im neuen Tab; die PIN (ohnehin öffentlich am Beamer) steht unverschlüsselt an der Freigabe (Migration 023, noch nicht ausgeführt – deshalb dort ergänzt statt neuer Nummer). Schüler sehen einen Hinweis unten statt eines weiteren Knopfs in der Kopfzeile (Platz auf iPad hochkant und Handy) und öffnen den Klassenfunk als Blatt über ihrer Seite.
 
 ## 2026-12-11 – Seiten an Gruppen verteilen (SPEC-gruppenseiten.md)
 - **Eigene Kopie je Schüler** statt eines gemeinsamen Gruppenblatts (Entscheidung der Lehrkraft): baut auf dem bestehenden Mitmachen auf; Echtzeit-Zusammenarbeit wäre deutlich aufwendiger und fehleranfälliger. **Ganze Seiten**, keine Bereiche. **Zuteilung je Freigabe wählbar:** durch die Lehrkraft (per Hand oder zufällig) oder Selbstwahl der Schüler.

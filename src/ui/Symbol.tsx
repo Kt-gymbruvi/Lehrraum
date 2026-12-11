@@ -45,6 +45,7 @@ const ZEICHNUNGEN = {
   wolke: 'M7 18a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17 8.3 4.9 4.9 0 0 1 17.5 18z',
   dokument: 'M4 4h16v13c-2.7-2-5.3 2-8 0s-5.3-2-8 0z',
   buch: 'M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20',
+  funk: 'M12 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8',
   // Weitere Formen: vier kleine Blöcke
   formenMehr: 'M4 4h7v7H4zM17.5 4l3.5 3.5-3.5 3.5-3.5-3.5zM7.5 13.5a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7zM14 14h7v6h-7z',
   // Klebezettel mit umgeknickter Ecke
