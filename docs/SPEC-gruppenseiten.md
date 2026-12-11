@@ -1,6 +1,6 @@
 # SPEC – Seiten an Gruppen verteilen (Mitmachen)
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappe G1 gebaut (`src/kern/verteilen.ts`, `src/kern/sitzung.ts`, `src/test/verteilen.test.ts`), nicht veröffentlicht
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 und G2 gebaut, nicht veröffentlicht
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Aus einer Tafel (z. B. einem eingefügten PDF mit 10 Seiten) **einzelne Seiten bestimmten Schülern freigeben**: Gruppe A bekommt Seite 1–2, Gruppe B Seite 3–4 usw. – für eine gute Gruppenarbeit.
@@ -24,6 +24,8 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappe G1 geb
 5. **Lehrkraft prüft:** Übersicht **nach Gruppen geordnet** (Gruppe → Schüler → Seiten), Einzelansicht wie bisher.
 6. **Übernehmen:** markierte Schülerseiten als neue Seiten auf die Klassentafel (Titel „Vorname – Gruppe 2, S. 1“), ein Schritt, rücknehmbar. Rest wird gelöscht wie bisher.
 
+- **Blättern (G2):** Die Tafel zeigt immer eine Seite und wird beim Blättern neu aufgebaut; Rückgängig gilt nur auf der gezeigten Seite seit dem letzten Blättern.
+
 ## Datenformat (Vorschlag)
 - **Sitzungsdaten Version 2 (nur mit Verteilung, sonst weiter Version 1):** neu `verteilen?: { zuteilung: 'lehrkraft' | 'selbst'; seiten: Seite[]; gruppen: { id; name; seiten: string[] /* Kennungen aus `seiten` */; plaetze: string[] /* nur bei 'lehrkraft' */ }[] }`. Es gilt weiter immer nur eine Art (`vorlage`, `sammeln`, `abstimmen` oder `verteilen`). Beim Start nennt die Lehrkraft Schüler-Kennungen; `neueSitzungsdaten` macht daraus die zufälligen Platzkennungen.
 - **Abgabe Version 2:** `seiten: Seite[]` und `gruppe` (Kennung); `seite` ist beim Lesen die erste davon. Die Seiten des Schülers tragen die Kennung der verteilten Seite. `bereinigeGruppenSeiten` verwirft Seiten, die nicht zur Gruppe gehören. Version 1 (eine Seite) wird weiter gelesen.
@@ -39,7 +41,7 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappe G1 geb
 | Etappe | Inhalt |
 |---|---|
 | G1 ✓ | Kern: Formate Version 2, Prüfung, Aufteilen, Seiten je Platz, Abgabe bereinigen; Tests (gebaut 11.12.2026) |
-| G2 | Schülerseite: mehrere Seiten mit Blättern, Gruppenwahl bei „selbst“; Abgabe mit mehreren Seiten |
+| G2 ✓ | Schülerseite: mehrere Seiten mit Blättern, Gruppenwahl bei „selbst“; Abgabe mit mehreren Seiten |
 | G3 | Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl mit Vorschau, Zuordnung per Hand/zufällig |
 | G4 | Übersicht nach Gruppen, Übernehmen; ggf. Migration für mehr Bilder |
 

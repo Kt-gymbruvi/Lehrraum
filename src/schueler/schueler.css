@@ -434,3 +434,31 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+/* Blättern zwischen den Seiten einer Gruppe (Seiten an Gruppen verteilt) */
+.schueler-blaettern {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  white-space: nowrap;
+  font-size: 0.95rem;
+  margin-right: 0.5rem;
+}
+.schueler-blaettern .kurz,
+.schueler-wechseln .kurz {
+  display: none;
+}
+.schueler-wechseln {
+  white-space: nowrap;
+}
+/* Schmale Bildschirme (iPad hochkant): Kopfzeile kürzen, damit Titel und Zoom sichtbar bleiben */
+@media (max-width: 60rem) {
+  .schueler-blaettern .lang,
+  .schueler-wechseln .lang,
+  .schueler-gruppenname {
+    display: none;
+  }
+  .schueler-blaettern .kurz,
+  .schueler-wechseln .kurz {
+    display: inline;
+  }
+}

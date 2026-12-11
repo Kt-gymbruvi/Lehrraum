@@ -14,10 +14,25 @@ import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
 import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Verteilung } from '../kern/abstimmen.ts'
+import { darfGruppeWaehlen, gruppeVonPlatz, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
+import { Symbol } from '../ui/Symbol.tsx'
 import './schueler.css'
 
 type Kontext = { schluessel: CryptoKey; daten: Sitzungsdaten; ende: string; belegt: Set<string> }
-type Start = { platz: Platz; geheimnis: string; hash: string; seite: Seite; stand: number; /** Fotos, die schon auf dem Server liegen */ bilder: string[] }
+type Start = {
+  platz: Platz
+  geheimnis: string
+  hash: string
+  seite: Seite
+  stand: number
+  /** Fotos, die schon auf dem Server liegen */
+  bilder: string[]
+  /** Seiten an Gruppen verteilt: gewählte Gruppe (fehlt sie, kommt erst die Gruppenwahl) und deren Seiten */
+  gruppe?: string
+  seiten?: Seite[]
+  /** gespeicherte Seiten vom Server, falls der Schüler seine Gruppe erst noch (wieder) wählt */
+  gespeichert?: Seite[]
+}
 
 const SPEICHER_TEXT: Record<SendeStand, string> = {
   bereit: 'Bereit',
@@ -46,6 +61,29 @@ function merke(code: string, platz: string, geheimnis: string) {
   } catch {
     /* ohne Speicher gilt der Platz nur bis zum Neuladen */
   }
+}
+
+/** Bilder und PDF-Seiten des Aufgabenblatts bzw. der verteilten Seiten, soweit die Seiten sie (noch) brauchen; sie gehören nicht zu den eigenen Fotos */
+async function holeVorlageBilder(code: string, k: Kontext, seiten: Seite[], bilder: string[]): Promise<void> {
+  const quelle = k.daten.vorlage ? [k.daten.vorlage] : (k.daten.verteilen?.seiten ?? [])
+  const vorlageIds = benutzteDateien(quelle)
+  for (const id of benutzteDateien(seiten)) {
+    if (!vorlageIds.has(id) || bilder.includes(id)) continue
+    const z = await vorlageBildLaden(code, id)
+    const bytes = z && (await oeffneBild(k.schluessel, { iv: z.iv, daten: z.daten }, VORLAGE_PLATZ, id))
+    if (!bytes) throw new Error('Das Aufgabenblatt konnte nicht vollständig geladen werden. Bitte lade die Seite neu.')
+    await legeDateiAb(id, new Blob([bytes], { type: bildTyp(bytes) }))
+    bilder.push(id) // liegt schon auf dem Server, wird nicht noch einmal hochgeladen
+  }
+}
+
+/** Startzustand mit den Seiten einer Gruppe (gespeicherte, sonst frische Kopien) */
+async function mitGruppe(code: string, k: Kontext, v: Verteilen, start: Start, gruppe: string): Promise<Start> {
+  const seiten = seitenFuerSchueler(v, gruppe, start.gespeichert)
+  if (!seiten.length) throw new Error('Diese Gruppe hat keine Seiten. Sag der Lehrkraft Bescheid.')
+  const bilder = [...start.bilder]
+  await holeVorlageBilder(code, k, seiten, bilder)
+  return { ...start, gruppe, seiten, seite: seiten[0], bilder }
 }
 
 /** Die erste Seite: Vorlage der Lehrkraft (als Kopie mit neuen Kennungen) oder eine leere Seite */
@@ -91,17 +129,17 @@ export default function Mitmachen() {
         await legeDateiAb(b.bild, new Blob([bytes], { type: 'image/jpeg' }))
         bilder.push(b.bild)
       }
-      const seite = alt?.seite ?? startSeite(k.daten)
-      // Bilder und PDF-Seiten des Aufgabenblatts, soweit die Seite sie (noch) braucht; sie gehören nicht zu den eigenen Fotos
-      const vorlageIds = k.daten.vorlage ? benutzteDateien([k.daten.vorlage]) : new Set<string>()
-      for (const id of benutzteDateien([seite])) {
-        if (!vorlageIds.has(id) || bilder.includes(id)) continue
-        const z = await vorlageBildLaden(code, id)
-        const bytes = z && (await oeffneBild(k.schluessel, { iv: z.iv, daten: z.daten }, VORLAGE_PLATZ, id))
-        if (!bytes) throw new Error('Das Aufgabenblatt konnte nicht vollständig geladen werden. Bitte lade die Seite neu.')
-        await legeDateiAb(id, new Blob([bytes], { type: bildTyp(bytes) }))
-        bilder.push(id) // liegt schon auf dem Server, wird nicht noch einmal hochgeladen
+      const v = k.daten.verteilen
+      if (v) {
+        // Seiten an Gruppen: Zuteilung der Lehrkraft, sonst die schon gewählte Gruppe, sonst kommt die Gruppenwahl
+        const basis: Start = { platz, geheimnis, hash, seite: neueSeite(), stand: zeile?.stand ?? 0, bilder, gespeichert: alt?.seiten ?? [] }
+        const frueher = alt?.gruppe && v.gruppen.some((g) => g.id === alt.gruppe) && darfGruppeWaehlen(v, platz.platz) ? alt.gruppe : undefined
+        const gruppe = gruppeVonPlatz(v, platz.platz)?.id ?? frueher
+        setStart(gruppe ? await mitGruppe(code, k, v, basis, gruppe) : basis)
+        return true
       }
+      const seite = alt?.seite ?? startSeite(k.daten)
+      await holeVorlageBilder(code, k, [seite], bilder)
       setStart({ platz, geheimnis, hash, seite, stand: zeile?.stand ?? 0, bilder })
       return true
     },
@@ -157,7 +195,9 @@ export default function Mitmachen() {
   if (start && kontext) {
     if (kontext.daten.abstimmen) return <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} />
     if (kontext.daten.sammeln) return <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} />
-    return <Schreiben code={code} kontext={kontext} start={start} />
+    const v = kontext.daten.verteilen
+    if (v && !start.gruppe) return <Gruppenwahl code={code} kontext={kontext} start={start} verteilen={v} beiStart={setStart} />
+    return <Schreiben code={code} kontext={kontext} start={start} beiGruppeWechseln={v && darfGruppeWaehlen(v, start.platz.platz) ? (gespeichert) => setStart({ ...start, gruppe: undefined, seiten: undefined, gespeichert }) : undefined} />
   }
   if (!kontext) return <Hinweis titel="Einen Moment …">Die Klasse wird geladen.</Hinweis>
 
@@ -244,8 +284,55 @@ function Restzeit({ ende, beiDrei, beiNull }: { ende: string; beiDrei: () => voi
   return <span aria-label="Restzeit"> · noch {minutenSekunden(rest)}</span>
 }
 
-function Schreiben({ code, kontext, start }: { code: string; kontext: Kontext; start: Start }) {
+// ---------- Gruppe wählen (Seiten an Gruppen verteilt, Selbstwahl) ----------
+function Gruppenwahl({ code, kontext, start, verteilen, beiStart }: { code: string; kontext: Kontext; start: Start; verteilen: Verteilen; beiStart: (s: Start) => void }) {
+  const [arbeitet, setArbeitet] = useState(false)
+  const [hinweis, setHinweis] = useState('')
+  const waehle = async (gruppe: string) => {
+    setArbeitet(true)
+    setHinweis('')
+    try {
+      beiStart(await mitGruppe(code, kontext, verteilen, start, gruppe))
+    } catch (e) {
+      setHinweis(fehlerText(e))
+      setArbeitet(false)
+    }
+  }
+  const seitenText = (n: number) => (n === 1 ? '1 Seite' : `${n} Seiten`)
+  return (
+    <main className="schueler-seite">
+      <p className="schueler-kopfzeile">
+        <strong>{platzName(start.platz)}</strong>
+      </p>
+      <h1>In welcher Gruppe bist du?</h1>
+      {hinweis && (
+        <p className="schueler-hinweis" role="alert">
+          {hinweis}
+        </p>
+      )}
+      <ul className="schueler-namen">
+        {verteilen.gruppen.map((g) => (
+          <li key={g.id}>
+            <button type="button" className="f-knopf" disabled={arbeitet} onClick={() => void waehle(g.id)}>
+              <span>
+                {g.name}
+                <small className="schueler-vergeben">{seitenText(g.seiten.length)}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </main>
+  )
+}
+
+function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; kontext: Kontext; start: Start; /** nur bei Selbstwahl: zurück zur Gruppenwahl (mit den bisherigen Seiten) */ beiGruppeWechseln?: (gespeichert: Seite[]) => void }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
+  // Mehrere Seiten (an Gruppen verteilt): alle bleiben hier, die Tafel zeigt eine davon; gesendet werden alle zusammen
+  const [seiten, setSeiten] = useState<Seite[]>(() => start.seiten ?? [start.seite])
+  const seitenRef = useRef(seiten)
+  const [nr, setNr] = useState(0)
+  const [geaendert, setGeaendert] = useState(false)
   const [zeitUm, setZeitUm] = useState(() => restSekunden({ beginn: '', ende: kontext.ende }, new Date()) <= 0)
   const speicher = useRef<AbgabeSpeicher | null>(null)
   const hochgeladen = useRef(new Set(start.bilder))
@@ -258,9 +345,10 @@ function Schreiben({ code, kontext, start }: { code: string; kontext: Kontext; s
       schluessel: kontext.schluessel,
       stand0: start.stand,
       beiStand: setSende,
-      // Fotos gehen einzeln und verschlüsselt voraus; die Seite nennt danach nur ihre Kennungen
-      vorbereiten: async (seite) => {
-        for (const id of benutzteDateien([seite])) {
+      ...(start.gruppe ? { gruppe: start.gruppe } : {}),
+      // Fotos gehen einzeln und verschlüsselt voraus; die Seiten nennen danach nur ihre Kennungen
+      vorbereiten: async (zuSenden) => {
+        for (const id of benutzteDateien(zuSenden)) {
           if (hochgeladen.current.has(id)) continue
           const blob = await ladeDatei(id)
           if (!blob) continue
@@ -285,23 +373,59 @@ function Schreiben({ code, kontext, start }: { code: string; kontext: Kontext; s
   }, [code, start, kontext.schluessel])
 
   const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
+  const mehrere = seiten.length > 1
+  const aenderung = (s: Seite) => {
+    const neu = seitenRef.current.map((x, i) => (i === nr ? s : x))
+    seitenRef.current = neu
+    setSeiten(neu)
+    setGeaendert(true)
+    speicher.current?.melde(start.gruppe ? neu : s)
+  }
+  // Bilder des Aufgabenblatts bzw. der verteilten Seite zählen nicht mit: die acht Fotos sind die eigenen
+  const vorlageSeite = kontext.daten.vorlage ?? kontext.daten.verteilen?.seiten.find((x) => x.id === seiten[nr]?.id)
+  // Gruppe wechseln nur, solange noch nichts geschrieben ist
+  const wechseln = beiGruppeWechseln && !geaendert && start.stand === 0 && !aus ? () => beiGruppeWechseln(seitenRef.current) : undefined
+  const gruppenName = start.gruppe ? kontext.daten.verteilen?.gruppen.find((g) => g.id === start.gruppe)?.name : undefined
   return (
     <Tafel
+      key={`${start.gruppe ?? ''}/${nr}`}
       gast
       schueler={{
-        seite: start.seite,
+        seite: seiten[nr],
         titel: kontext.daten.klasse || 'Mitmachen',
-        beiAenderung: (s) => speicher.current?.melde(s),
+        beiAenderung: aenderung,
         gesperrt: aus,
-        // Bilder des Aufgabenblatts zählen nicht mit: die acht Fotos sind die eigenen
-        maxBilder: MAX_SCHUELER_BILDER + (kontext.daten.vorlage?.elemente.filter((e) => e.art === 'bild').length ?? 0),
+        maxBilder: MAX_SCHUELER_BILDER + (vorlageSeite?.elemente.filter((e) => e.art === 'bild').length ?? 0),
         gesperrtText: sende === 'verloren' ? 'Dieser Name wird auf einem anderen Gerät benutzt.' : 'Die Zeit ist um. Deine Seite ist gespeichert.',
         speicherText: zeitUm && sende !== 'verloren' ? 'Die Zeit ist um' : SPEICHER_TEXT[sende],
         kopfzeile: (
-          <p className="schueler-kopfzeile">
-            <strong>{platzName(start.platz)}</strong>
-            <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
-          </p>
+          <>
+            {mehrere && (
+              <nav className="schueler-blaettern" aria-label="Seiten deiner Gruppe">
+                <button type="button" className="kopf-knopf" disabled={nr === 0} aria-label="Vorige Seite" onClick={() => setNr(nr - 1)}>
+                  <Symbol name="links" />
+                </button>
+                <span role="status" aria-label={`Seite ${nr + 1} von ${seiten.length}`}>
+                  <span className="lang" aria-hidden="true">Seite {nr + 1} von {seiten.length}</span>
+                  <span className="kurz" aria-hidden="true">{nr + 1}/{seiten.length}</span>
+                </span>
+                <button type="button" className="kopf-knopf" disabled={nr >= seiten.length - 1} aria-label="Nächste Seite" onClick={() => setNr(nr + 1)}>
+                  <Symbol name="rechts" />
+                </button>
+              </nav>
+            )}
+            <p className="schueler-kopfzeile">
+              <strong>{platzName(start.platz)}</strong>
+              {gruppenName && <span className="schueler-gruppenname"> · {gruppenName}</span>}
+              <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
+            </p>
+            {wechseln && (
+              <button type="button" className="f-knopf schueler-wechseln" aria-label="Andere Gruppe" title="Andere Gruppe wählen (nur, solange du noch nichts geschrieben hast)" onClick={wechseln}>
+                <span className="lang">Andere Gruppe</span>
+                <span className="kurz">Gruppe</span>
+              </button>
+            )}
+          </>
         ),
       }}
     />

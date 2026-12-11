@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { neueSeite, type Bild, type Strich } from '../kern/modell.ts'
 import {
-  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, bereinigeGruppenSeiten, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
+  MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
   neueGruppen, neueVerteilung, platzZuteilen, pruefeVerteilen, seiteUmschalten, seitenDerGruppe, startSeitenDerGruppe,
   zufaelligZuteilen, type Gruppe, type Verteilen,
 } from '../kern/verteilen.ts'
@@ -134,6 +134,20 @@ describe('Seiten eines Schülers', () => {
     expect(st.map((s) => s.id)).toEqual(['p3', 'p4'])
     expect(st[0].elemente[0].id).not.toBe('s2')
     expect(startSeitenDerGruppe(r, 'gibtsnicht')).toEqual([])
+  })
+
+  it('nimmt Gespeichertes und ergänzt fehlende Seiten als frische Kopie', () => {
+    const eigene = { ...seiten[3], elemente: [strich('a'), strich('b')] }
+    const st = seitenFuerSchueler(r, 'g2', [eigene, { ...neueSeite(), id: 'p9' }])
+    expect(st.map((s) => s.id)).toEqual(['p3', 'p4'])
+    expect(st[1]).toBe(eigene)
+    expect(st[0].elemente).toHaveLength(1)
+  })
+
+  it('lässt die Gruppe wählen bei Selbstwahl oder ohne Zuteilung', () => {
+    expect(darfGruppeWaehlen(r, 'platzA')).toBe(false)
+    expect(darfGruppeWaehlen(r, 'gast')).toBe(true)
+    expect(darfGruppeWaehlen({ ...r, zuteilung: 'selbst' }, 'platzA')).toBe(true)
   })
 
   it('bereinigt eine Abgabe: nur Seiten der Gruppe, je einmal, in ihrer Reihenfolge', () => {

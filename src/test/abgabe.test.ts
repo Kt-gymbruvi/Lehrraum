@@ -14,7 +14,7 @@ const bis = async (bed: () => boolean) => {
   expect(bed()).toBe(true)
 }
 
-async function aufbauen(mehr: { stand0?: number; vorbereiten?: (s: Seite) => Promise<void> } = {}) {
+async function aufbauen(mehr: { stand0?: number; vorbereiten?: (s: Seite[]) => Promise<void> } = {}) {
   const schluessel = await sitzungsSchluessel(neuerSitzungsSchluessel())
   const staende: SendeStand[] = []
   const speicher = erzeugeAbgabeSpeicher({ code: 'c'.repeat(22), platz: 'p1', hash: 'a'.repeat(64), schluessel, stand0: mehr.stand0 ?? 0, beiStand: (s) => staende.push(s), vorbereiten: mehr.vorbereiten, ruhe: 20, wiederholung: 30 })

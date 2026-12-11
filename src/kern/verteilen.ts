@@ -96,6 +96,18 @@ export function seitenDerGruppe(v: Verteilen, gruppeId: string): Seite[] {
 export const startSeitenDerGruppe = (v: Verteilen, gruppeId: string): Seite[] =>
   seitenDerGruppe(v, gruppeId).map((s) => ({ ...s, elemente: kopiere(s.elemente) as Element[] }))
 
+/**
+ * Die Seiten, mit denen ein Schüler (weiter)schreibt: je Seite der Gruppe die schon gespeicherte, sonst eine frische
+ * Kopie. Gespeichertes, das nicht zur Gruppe gehört, fällt weg.
+ */
+export function seitenFuerSchueler(v: Verteilen, gruppeId: string, gespeichert: readonly Seite[] = []): Seite[] {
+  const da = new Map(bereinigeGruppenSeiten(v, gruppeId, gespeichert).map((s) => [s.id, s]))
+  return startSeitenDerGruppe(v, gruppeId).map((s) => da.get(s.id) ?? s)
+}
+
+/** Darf der Schüler seine Gruppe (noch) wählen? Bei Selbstwahl immer, sonst nur, wenn ihn die Lehrkraft keiner Gruppe gegeben hat (z. B. Gäste). */
+export const darfGruppeWaehlen = (v: Verteilen, platz: string): boolean => v.zuteilung === 'selbst' || !gruppeVonPlatz(v, platz)
+
 /** Alle Dateien (Bilder, PDF-Seiten) der verteilten Seiten – sie gehen verschlüsselt mit der Freigabe */
 export const dateienVonVerteilen = (v: Verteilen): Set<string> => benutzteDateien(v.seiten)
 

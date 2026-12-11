@@ -2,8 +2,9 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { neueSeite, type Bild, type Seite, type Strich } from '../kern/modell.ts'
-import { VORLAGE_PLATZ, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, verschluesseleSitzung, type Sitzungsdaten } from '../kern/sitzung.ts'
+import { VORLAGE_PLATZ, SITZUNG_VERSION_GRUPPEN, verschluesseleGruppenAbgabe, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, verschluesseleSitzung, type Sitzungsdaten } from '../kern/sitzung.ts'
 import Mitmachen from '../schueler/Mitmachen.tsx'
+import { neueGruppen, neueVerteilung, platzZuteilen, type Verteilen } from '../kern/verteilen.ts'
 import { vergissStift } from '../tafel/Zeichenflaeche.tsx'
 
 const laden = vi.fn()
@@ -66,11 +67,11 @@ function ziehe(von: [number, number], nach: [number, number]) {
 
 type Aufbau = { code: string; schluesselText: string; daten: Sitzungsdaten; key: CryptoKey }
 /** Richtet den (nachgemachten) Server ein: Sitzung mit Namensliste, optional Vorlage und Ablaufzeit */
-async function sitzung(mehr: { vorlage?: Seite; endeInMin?: number; belegt?: string[]; gaeste?: number } = {}): Promise<Aufbau> {
+async function sitzung(mehr: { vorlage?: Seite; endeInMin?: number; belegt?: string[]; gaeste?: number; verteilen?: Verteilen } = {}): Promise<Aufbau> {
   const code = neuerSitzungsCode()
   const schluesselText = neuerSitzungsSchluessel()
   const key = await sitzungsSchluessel(schluesselText)
-  const daten = neueSitzungsdaten('10G1', schueler, mehr.vorlage, mehr.gaeste)
+  const daten = neueSitzungsdaten('10G1', schueler, mehr.vorlage, mehr.gaeste, undefined, undefined, mehr.verteilen)
   const box = await verschluesseleSitzung(key, daten)
   const ende = new Date(Date.now() + (mehr.endeInMin ?? 20) * 60_000).toISOString()
   laden.mockResolvedValue({ ...box, beginn: new Date().toISOString(), ende, plaetze: daten.plaetze.map((p, i) => ({ platz: p.platz, belegt: !!mehr.belegt?.includes(String(i)) })) })
@@ -360,5 +361,100 @@ describe('Schülerseite: Schreiben', () => {
     fireEvent.change(screen.getByLabelText('Bilddatei wählen'), { target: { files: [new File([new Uint8Array([1])], 'x.pdf', { type: 'application/pdf' })] } })
     expect(await screen.findByText('Hier gehen nur Fotos und Bilder.')).toBeInTheDocument()
     expect(probe.nimmBild).toHaveLength(0)
+  })
+})
+
+describe('Schülerseite: Seiten an Gruppen verteilt', () => {
+  /** Vier Seiten (wie aus einem PDF); Gruppe 1 bekommt p1 und p2, Gruppe 2 p3 und p4 */
+  const pdf = ['p1', 'p2', 'p3', 'p4'].map((id, i) => ({ ...neueSeite([strich(`v${i}`)]), id }))
+  const anmelden = async (name = 'Anna Adler') => {
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+    return nutzer
+  }
+
+  it('lässt die Gruppe wählen, zeigt nur ihre Seiten zum Blättern und sendet alle zusammen', async () => {
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })
+    zeige(a)
+    const nutzer = await anmelden()
+    expect(await screen.findByRole('heading', { name: 'In welcher Gruppe bist du?' })).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: /Gruppe 2/ }))
+    await screen.findByTestId('zeichenflaeche')
+    expect(screen.getByText('Seite 1 von 2')).toBeInTheDocument()
+    expect(screen.getByText(/Gruppe 2/)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Vorige Seite' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Andere Gruppe' })).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'Nächste Seite' }))
+    expect(await screen.findByText('Seite 2 von 2')).toBeInTheDocument()
+    ziehe([20, 20], [220, 80])
+    await waitFor(() => expect(senden).toHaveBeenCalled(), { timeout: 5000 })
+    const [, platz, , , iv, daten] = senden.mock.calls.at(-1)!
+    const offen = (await oeffneAbgabe(a.key, { iv, daten }, platz))!
+    expect(offen.version).toBe(SITZUNG_VERSION_GRUPPEN)
+    expect(offen.gruppe).toBe('g2')
+    expect(offen.seiten!.map((x) => x.id)).toEqual(['p3', 'p4'])
+    expect(offen.seiten![0].elemente).toHaveLength(1) // Seite 1 unverändert
+    expect(offen.seiten![1].elemente).toHaveLength(2) // auf Seite 2 geschrieben
+    // nach dem Schreiben kein Wechsel der Gruppe mehr
+    expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
+  })
+
+  it('kann die Gruppe wechseln, solange noch nichts geschrieben ist', async () => {
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })
+    zeige(a)
+    const nutzer = await anmelden()
+    await nutzer.click(await screen.findByRole('button', { name: /Gruppe 1/ }))
+    await screen.findByTestId('zeichenflaeche')
+    await nutzer.click(screen.getByRole('button', { name: 'Andere Gruppe' }))
+    expect(await screen.findByRole('heading', { name: 'In welcher Gruppe bist du?' })).toBeInTheDocument()
+  })
+
+  it('geht bei Zuteilung der Lehrkraft gleich zu den Seiten der eigenen Gruppe', async () => {
+    const g = platzZuteilen(neueGruppen(2, ['p1', 'p2', 'p3']), 'anna1', 'g2')
+    const a = await sitzung({ verteilen: neueVerteilung('lehrkraft', pdf, g)! })
+    zeige(a)
+    await anmelden()
+    await screen.findByTestId('zeichenflaeche')
+    expect(screen.queryByText('In welcher Gruppe bist du?')).toBeNull()
+    expect(screen.queryByRole('navigation', { name: 'Seiten deiner Gruppe' })).toBeNull() // Gruppe 2 hat nur eine Seite
+    expect(screen.getByText(/Gruppe 2/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
+  })
+
+  it('lässt Nicht-Zugeteilte bei Zuteilung der Lehrkraft selbst wählen', async () => {
+    const g = platzZuteilen(neueGruppen(2, ['p1', 'p2']), 'anna1', 'g1')
+    const a = await sitzung({ verteilen: neueVerteilung('lehrkraft', pdf, g)! })
+    zeige(a)
+    await anmelden('Ben Berg')
+    expect(await screen.findByRole('heading', { name: 'In welcher Gruppe bist du?' })).toBeInTheDocument()
+  })
+
+  it('findet nach einem Neuladen Gruppe und eigene Seiten wieder', async () => {
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })
+    const platz = a.daten.plaetze[1]
+    window.localStorage.setItem(`lehrraum-mitmachen-${a.code}`, JSON.stringify({ platz: platz.platz, geheimnis: 'geheim' }))
+    const eigene = { ...pdf[1], elemente: [strich('x1'), strich('x2'), strich('x3')] }
+    const box = await verschluesseleGruppenAbgabe(a.key, platz.platz, 'g1', [eigene], 7)
+    abgabeHolen.mockResolvedValue({ stand: 7, ...box })
+    zeige(a)
+    expect(await screen.findByTestId('zeichenflaeche')).toBeInTheDocument()
+    expect(screen.getByText('Seite 1 von 2')).toBeInTheDocument()
+    expect(screen.getByText(/Gruppe 1/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull() // schon gesendet
+  })
+
+  it('holt die Bilder der verteilten Seiten', async () => {
+    const bildE: Bild = { art: 'bild', id: 'v9', x: 0, y: 0, b: 800, h: 600, dateiId: 'beef5678ab' }
+    const mitBild = [{ ...neueSeite([bildE]), id: 'q1' }, { ...neueSeite(), id: 'q2', hintergrund: { dateiId: 'cafe9012cd', x: 0, y: 0, b: 800, h: 600 } }]
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', mitBild, neueGruppen(2, ['q1', 'q2']))! })
+    vorlageHolen.mockImplementation(async (_c: string, id: string) => ({ bild: id, ...(await verschluesseleBild(a.key, VORLAGE_PLATZ, id, new Uint8Array([1, 2, 3]))) }))
+    zeige(a)
+    const nutzer = await anmelden()
+    await nutzer.click(await screen.findByRole('button', { name: /Gruppe 1/ }))
+    await screen.findByTestId('zeichenflaeche')
+    expect(vorlageHolen).toHaveBeenCalledTimes(1) // nur das Bild der eigenen Gruppe
+    expect(probe.dateien.has('beef5678ab')).toBe(true)
+    expect(probe.dateien.has('cafe9012cd')).toBe(false)
   })
 })
