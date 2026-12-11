@@ -1,7 +1,7 @@
 // Schülerseite (#/mitmachen/<Code>/<Schlüssel>): QR-Code scannen → Namen wählen → auf der eigenen Seite schreiben.
 // Kein Konto. Der Schlüssel steht nur im #-Teil der Adresse; Namensliste und Seite werden auf dem Gerät ver- und
 // entschlüsselt, der Server sieht nur Platzkennungen und verschlüsselte Daten (SPEC-schuelerseiten.md).
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
 import { benutzteDateien, neueId, neueSeite, type Seite } from '../kern/modell.ts'
 import { kopiere } from '../kern/seiten.ts'
@@ -16,6 +16,8 @@ import type { Zettel } from '../kern/modell.ts'
 import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Verteilung } from '../kern/abstimmen.ts'
 import { darfGruppeWaehlen, gruppeVonPlatz, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
+import { materialFuer, pruefeMaterial, type Material } from '../kern/material.ts'
+import { MaterialBlatt, MaterialKnopf } from './Materialblatt.tsx'
 import './schueler.css'
 
 type Kontext = { schluessel: CryptoKey; daten: Sitzungsdaten; ende: string; belegt: Set<string> }
@@ -196,6 +198,10 @@ export default function Mitmachen() {
   // Stand der Freigabe alle paar Sekunden: Ende (falls die Lehrkraft verlängert), „Alle Augen nach vorn“ und belegte
   // Namen (gibt die Lehrkraft einen Namen frei, wird er in der Liste von selbst antippbar)
   const [pause, setPause] = useState(false)
+  // Material von der Lehrkraft (Migration 023): Liste, schon gesehene Ordner (für den Punkt „neu“), offenes Blatt
+  const [material, setMaterial] = useState<Material[]>([])
+  const [gesehen, setGesehen] = useState<string[]>([])
+  const [blatt, setBlatt] = useState<string | null>(null)
   const schluesselJetzt = kontext?.schluessel
   const listeOffen = useRef(false)
   listeOffen.current = !!kontext && !start && !frage
@@ -210,6 +216,8 @@ export default function Mitmachen() {
         const st = await mitmachenStand(code)
         if (weg) return
         setPause(st.pause)
+        const m = pruefeMaterial(st.material)
+        setMaterial((alt) => (JSON.stringify(alt) === JSON.stringify(m) ? alt : m))
         setKontext((k) => (!k || (k.ende === st.ende && gleicheBelegung(k.belegt, st.plaetze)) ? k : { ...k, ende: st.ende, belegt: new Set(st.plaetze.filter((p) => p.belegt).map((p) => p.platz)) }))
       } catch {
         // Server noch ohne Migration 022 (oder kurz keine Verbindung): die Namensliste über den großen Abruf
@@ -252,18 +260,32 @@ export default function Mitmachen() {
   if (fehler) return <Hinweis titel="Hier geht es nicht weiter">{fehler}</Hinweis>
   if (start && kontext) {
     const v = kontext.daten.verteilen
+    // Material: alles für alle und das der eigenen Gruppe; ein Eintrag öffnet sich gleich, mehrere als Liste
+    const sichtbar = materialFuer(material, start.gruppe ?? null)
+    const gezeigt = blatt === 'liste' ? (sichtbar.length > 0 ? 'liste' : null) : blatt && sichtbar.includes(blatt) ? blatt : null
+    const knopf: ReactNode = sichtbar.length > 0 && (
+      <MaterialKnopf
+        anzahl={sichtbar.length}
+        neu={sichtbar.some((o) => !gesehen.includes(o))}
+        beiTippen={() => {
+          setGesehen(sichtbar)
+          setBlatt(sichtbar.length === 1 ? sichtbar[0] : 'liste')
+        }}
+      />
+    )
     const ansicht = kontext.daten.abstimmen ? (
-      <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} />
+      <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} material={knopf} />
     ) : kontext.daten.sammeln ? (
-      <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} />
+      <Einschicken code={code} kontext={kontext} start={start} sammeln={kontext.daten.sammeln} material={knopf} />
     ) : v && !start.gruppe ? (
       <Gruppenwahl code={code} kontext={kontext} start={start} verteilen={v} beiStart={setStart} />
     ) : (
-      <Schreiben code={code} kontext={kontext} start={start} beiGruppeWechseln={v && darfGruppeWaehlen(v, start.platz.platz) ? (gespeichert) => setStart({ ...start, gruppe: undefined, seiten: undefined, gespeichert }) : undefined} />
+      <Schreiben code={code} kontext={kontext} start={start} material={knopf} beiGruppeWechseln={v && darfGruppeWaehlen(v, start.platz.platz) ? (gespeichert) => setStart({ ...start, gruppe: undefined, seiten: undefined, gespeichert }) : undefined} />
     )
     return (
       <>
         {ansicht}
+        {gezeigt && <MaterialBlatt ordner={sichtbar} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
         {pause && <AugenNachVorn />}
       </>
     )
@@ -409,7 +431,7 @@ function Gruppenwahl({ code, kontext, start, verteilen, beiStart }: { code: stri
   )
 }
 
-function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; kontext: Kontext; start: Start; /** nur bei Selbstwahl: zurück zur Gruppenwahl (mit den bisherigen Seiten) */ beiGruppeWechseln?: (gespeichert: Seite[]) => void }) {
+function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code: string; kontext: Kontext; start: Start; material?: ReactNode; /** nur bei Selbstwahl: zurück zur Gruppenwahl (mit den bisherigen Seiten) */ beiGruppeWechseln?: (gespeichert: Seite[]) => void }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
   // Mehrere Seiten (an Gruppen verteilt): alle bleiben hier, die Tafel zeigt eine davon; gesendet werden alle zusammen
   const [seiten, setSeiten] = useState<Seite[]>(() => start.seiten ?? [start.seite])
@@ -511,6 +533,7 @@ function Schreiben({ code, kontext, start, beiGruppeWechseln }: { code: string; 
               {gruppenName && <span className="schueler-gruppenname"> · {gruppenName}</span>}
               <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
             </p>
+            {material}
             <div className="schueler-meldung" role="group" aria-label="Der Lehrkraft zeigen">
               <button type="button" className="f-knopf" aria-pressed={meldung === 'fertig'} disabled={aus} aria-label="Fertig" title="Der Lehrkraft zeigen: Ich bin fertig" onClick={() => zeige('fertig')}>
                 <Symbol name="haken" />
@@ -555,7 +578,7 @@ function useAbgabe(code: string, kontext: Kontext, start: Start, setSende: (s: S
 }
 
 // ---------- Abstimmen (Punkte auf Zettel der Tafel verteilen) ----------
-function Punkten({ code, kontext, start, abstimmen }: { code: string; kontext: Kontext; start: Start; abstimmen: Abstimmen }) {
+function Punkten({ code, kontext, start, abstimmen, material }: { code: string; kontext: Kontext; start: Start; abstimmen: Abstimmen; material?: ReactNode }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
   const [zeitUm, setZeitUm] = useZeitUm(kontext.ende)
   const [v, setV] = useState<Verteilung>(() => stimmenAus(start.seite, abstimmen))
@@ -576,6 +599,7 @@ function Punkten({ code, kontext, start, abstimmen }: { code: string; kontext: K
         <strong>{platzName(start.platz)}</strong>
         <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
         <span className="einschicken-stand" role="status"> · {zeitUm && sende !== 'verloren' ? 'Die Zeit ist um' : SPEICHER_TEXT[sende]}</span>
+        {material}
       </p>
       <h1>{abstimmen.frage || 'Verteile deine Punkte'}</h1>
       <p className="abstimmen-rest" aria-live="polite">
@@ -619,7 +643,7 @@ function Punkten({ code, kontext, start, abstimmen }: { code: string; kontext: K
 // ---------- Zettel einschicken (Lehrkraft sammelt Zettel zu einer Frage) ----------
 const FARB_NAMEN: Record<string, string> = { '#e68a00': 'Gelb', '#c62828': 'Rosa', '#1b6b43': 'Grün', '#1d4fc4': 'Blau', '#6a1b9a': 'Violett' }
 
-function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln }) {
+function Einschicken({ code, kontext, start, sammeln, material }: { code: string; kontext: Kontext; start: Start; sammeln: Sammeln; material?: ReactNode }) {
   const [sende, setSende] = useState<SendeStand>('bereit')
   const [zeitUm, setZeitUm] = useZeitUm(kontext.ende)
   const [zettel, setZettel] = useState<Zettel[]>(() => zettelAus(start.seite, sammeln.max))
@@ -664,6 +688,7 @@ function Einschicken({ code, kontext, start, sammeln }: { code: string; kontext:
         <strong>{platzName(start.platz)}</strong>
         <Restzeit ende={kontext.ende} beiDrei={() => void speicher.current?.sendeJetzt()} beiNull={() => setZeitUm(true)} />
         <span className="einschicken-stand" role="status"> · {zeitUm && sende !== 'verloren' ? 'Die Zeit ist um' : SPEICHER_TEXT[sende]}</span>
+        {material}
       </p>
       <h1>{sammeln.frage || 'Schreib deine Idee auf einen Zettel'}</h1>
       <p className="klein">

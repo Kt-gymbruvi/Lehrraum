@@ -460,6 +460,7 @@
   .schueler-blaettern .lang,
   .schueler-wechseln .lang,
   .schueler-meldung .lang,
+  .schueler-material .lang,
   .schueler-gruppenname {
     display: none;
   }
@@ -717,4 +718,91 @@
   background: var(--leiste);
   border: 1px solid var(--linie-aus);
   border-radius: 0.9rem;
+}
+
+/* Material von der Lehrkraft (Schüler) */
+.schueler-material {
+  position: relative;
+  min-height: 3.5rem;
+  min-width: 3.5rem;
+  padding: 0.25rem 0.9rem;
+  white-space: nowrap;
+}
+.schueler-material-punkt {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--color-tuerkis);
+  box-shadow: 0 0 0 2px var(--leiste);
+}
+.schueler-material.neu {
+  animation: material-neu 0.9s ease-out 2;
+}
+@keyframes material-neu {
+  50% {
+    box-shadow: 0 0 0 0.4rem color-mix(in srgb, var(--color-tuerkis) 35%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .schueler-material.neu {
+    animation: none;
+  }
+}
+.einschicken .schueler-material {
+  margin-left: auto;
+}
+.schueler-materialblatt {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  flex-direction: column;
+  background: var(--umgebung);
+  color: var(--text);
+}
+.schueler-materialleiste {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) 0.6rem 0.5rem;
+  background: var(--leiste);
+  border-bottom: 1px solid var(--linie-aus);
+}
+.schueler-materialleiste .f-knopf {
+  min-height: 3.5rem;
+  padding: 0.25rem 1rem 0.25rem 0.6rem;
+  white-space: nowrap;
+}
+.schueler-materialleiste strong {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.schueler-materialrahmen {
+  flex: 1;
+  width: 100%;
+  border: 0;
+  background: #ffffff;
+}
+.schueler-materialliste {
+  list-style: none;
+  margin: 0 auto;
+  padding: 1rem;
+  width: 100%;
+  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.schueler-materialliste .f-knopf {
+  width: 100%;
+  min-height: 3.5rem;
+  justify-content: flex-start;
+  gap: 0.6rem;
+  text-align: left;
 }

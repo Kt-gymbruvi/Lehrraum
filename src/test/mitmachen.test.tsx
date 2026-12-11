@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { neueSeite, type Bild, type Seite, type Strich } from '../kern/modell.ts'
@@ -26,6 +26,10 @@ vi.mock('../speicher/server.ts', async (original) => ({
   bilderLaden: (...a: unknown[]) => bilderHolen(...a),
   bildSpeichern: (...a: unknown[]) => bildAblegen(...a),
   vorlageBildLaden: (...a: unknown[]) => vorlageHolen(...a),
+}))
+
+vi.mock('../speicher/lernangebote.ts', () => ({
+  ladeLernangebote: async () => ({ angebote: [{ ordner: 'blut', titel: 'Blut und Kreislauf', fach: 'bio', stufen: [] }, { ordner: 'zelle', titel: 'Zellen', fach: 'bio', stufen: [] }], faecher: [], stufen: [] }),
 }))
 
 const probe = vi.hoisted(() => ({ nimmBild: [] as unknown[][], dateien: new Map<string, Blob>() }))
@@ -279,6 +283,46 @@ describe('Schülerseite: Schreiben', () => {
     }
   })
 
+  it('zeigt freigegebenes Material als Blatt über der Seite; die Seite bleibt darunter', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ endeInMin: 20 })
+      zeige(a)
+      const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+      await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+      await screen.findByTestId('zeichenflaeche')
+      expect(screen.queryByRole('button', { name: /^Material/ })).toBeNull()
+      const ende = new Date(Date.now() + 20 * 60_000).toISOString()
+      const plaetze = a.daten.plaetze.map((p, i) => ({ platz: p.platz, belegt: i === 0 }))
+      // Ungültiges vom Server fällt weg; eine fremde Gruppe sieht Anna nicht
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [{ ordner: 'blut' }, { ordner: 'https://boese.example' }, { ordner: 'zelle', gruppe: 'g2' }] })
+      await vi.advanceTimersByTimeAsync(5100)
+      const knopf = await screen.findByRole('button', { name: 'Material (1, neu)' })
+      await nutzer.click(knopf)
+      const blatt = await screen.findByRole('dialog', { name: 'Blut und Kreislauf' })
+      expect(blatt.querySelector('iframe')).toHaveAttribute('src', '/lernen/blut/?blatt')
+      expect(screen.getByTestId('zeichenflaeche')).toBeInTheDocument()
+      await nutzer.click(within(blatt).getByRole('button', { name: 'Zurück zum Blatt' }))
+      expect(screen.queryByRole('dialog')).toBeNull()
+      expect(screen.getByRole('button', { name: 'Material (1)' })).toBeInTheDocument()
+      // zwei Einträge: Liste; zurückgenommen: Blatt und Knopf verschwinden
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [{ ordner: 'blut' }, { ordner: 'zelle' }] })
+      await vi.advanceTimersByTimeAsync(5100)
+      await nutzer.click(await screen.findByRole('button', { name: 'Material (2, neu)' }))
+      const liste = await screen.findByRole('list', { name: 'Material von der Lehrkraft' })
+      await nutzer.click(within(liste).getByRole('button', { name: 'Zellen' }))
+      expect(await screen.findByRole('dialog', { name: 'Zellen' })).toBeInTheDocument()
+      stand.mockResolvedValue({ ende, pause: true, plaetze, material: [] })
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      expect(screen.queryByRole('button', { name: /^Material/ })).toBeNull()
+      expect(screen.getByRole('alertdialog', { name: 'Alle Augen nach vorn' })).toBeInTheDocument()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('zeigt der Lehrkraft „Fertig“ oder „Hilfe“ (verschlüsselt mit der Seite); noch einmal antippen nimmt es zurück', async () => {
     const a = await sitzung()
     zeige(a)
@@ -491,6 +535,17 @@ describe('Schülerseite: Seiten an Gruppen verteilt', () => {
     // nach dem Schreiben kein Wechsel der Gruppe mehr
     expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
   })
+
+  it('zeigt Material der eigenen Gruppe', async () => {
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })
+    stand.mockResolvedValue({ ende: new Date(Date.now() + 20 * 60_000).toISOString(), pause: false, plaetze: [], material: [{ ordner: 'zelle', gruppe: 'g2' }, { ordner: 'blut', gruppe: 'g1' }] })
+    zeige(a)
+    const nutzer = await anmelden()
+    await nutzer.click(await screen.findByRole('button', { name: /Gruppe 2/ }))
+    await screen.findByTestId('zeichenflaeche')
+    await nutzer.click(await screen.findByRole('button', { name: 'Material (1, neu)' }, { timeout: 7000 }))
+    expect(await screen.findByRole('dialog', { name: 'Zellen' })).toBeInTheDocument()
+  }, 15000)
 
   it('kann die Gruppe wechseln, solange noch nichts geschrieben ist', async () => {
     const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })

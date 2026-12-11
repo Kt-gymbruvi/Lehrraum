@@ -1,6 +1,6 @@
 # SPEC – Unterricht von der Tafel aus steuern
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1 und M2 gebaut (nicht veröffentlicht)
+Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1–M3 gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
