@@ -6,6 +6,7 @@
 
 import { pruefeSammeln, type Sammeln } from './sammeln.ts'
 import { pruefeAbstimmen, type Abstimmen } from './abstimmen.ts'
+import { MAX_SEITEN_JE_GRUPPE, pruefeVerteilen, type Verteilen } from './verteilen.ts'
 import { b64, entschluessele, unb64, verschluessele, type Box } from './tresor.ts'
 import { kopiere } from './seiten.ts'
 import { neueId, neueSeite, neuesTafelbild, pruefeTafel, type Element, type Seite, type Text } from './modell.ts'
@@ -14,6 +15,9 @@ import { namenSortiert, pruefeSchueler, type Schueler } from './klassen.ts'
 export const SITZUNG_SCHEMA = 'lehrraum/mitmachen'
 export const ABGABE_SCHEMA = 'lehrraum/abgabe'
 export const SITZUNG_VERSION = 1
+/** Sitzungsdaten mit `verteilen` und Abgaben mit mehreren Seiten (Seiten an Gruppen verteilen, Etappe G1); ältere Geräte lehnen sie ab, statt sie falsch zu lesen */
+export const SITZUNG_VERSION_GRUPPEN = 2
+type Version = typeof SITZUNG_VERSION | typeof SITZUNG_VERSION_GRUPPEN
 /** Plätze einer Freigabe: Schüler der Klasse und Gäste zusammen */
 export const MAX_PLAETZE = 100
 /** Plätze für Schüler, die nicht in der Liste stehen (Gast 1, Gast 2, …) */
@@ -141,9 +145,10 @@ export type Platz = { platz: string; vorname: string; nachname: string; /** Plat
 /**
  * Inhalt der verschlüsselten Sitzungsdaten: Klasse, Plätze mit Namen, auf Wunsch eine Vorlage als Hintergrund –
  * oder (statt einer Seite zum Bearbeiten) eine Sammlung von Zetteln zu einer Frage (`sammeln`, Etappe W4) oder eine
- * Abstimmung mit Punkten über Zettel der Tafel (`abstimmen`, Etappe W5). Es gilt immer nur eine Art.
+ * Abstimmung mit Punkten über Zettel der Tafel (`abstimmen`, Etappe W5) oder einzelne Seiten für Gruppen
+ * (`verteilen`, Etappe G1; dann Version 2). Es gilt immer nur eine Art.
  */
-export type Sitzungsdaten = { schema: typeof SITZUNG_SCHEMA; version: typeof SITZUNG_VERSION; klasse: string; plaetze: Platz[]; vorlage?: Seite; sammeln?: Sammeln; abstimmen?: Abstimmen }
+export type Sitzungsdaten = { schema: typeof SITZUNG_SCHEMA; version: Version; klasse: string; plaetze: Platz[]; vorlage?: Seite; sammeln?: Sammeln; abstimmen?: Abstimmen; verteilen?: Verteilen }
 
 /** Plätze für alle Schüler der Klasse (nach Namen sortiert), jeder mit neuer, zufälliger Platzkennung – nicht die Schülerkennung */
 export function neuePlaetze(schueler: Schueler[], gaeste = 0): Platz[] {
@@ -153,18 +158,25 @@ export function neuePlaetze(schueler: Schueler[], gaeste = 0): Platz[] {
   return [...namen, ...gaesteListe]
 }
 
-export function neueSitzungsdaten(klasse: string, schueler: Schueler[], vorlage?: Seite, gaeste = 0, sammeln?: Sammeln, abstimmen?: Abstimmen): Sitzungsdaten {
+/** `verteilen.gruppen[].plaetze` nennt hier Schüler-Kennungen der Klasse (nicht Plätze); Gäste wählen ihre Gruppe selbst. */
+export function neueSitzungsdaten(klasse: string, schueler: Schueler[], vorlage?: Seite, gaeste = 0, sammeln?: Sammeln, abstimmen?: Abstimmen, verteilen?: Verteilen): Sitzungsdaten {
   const a = abstimmen ? pruefeAbstimmen(abstimmen) : null
   const s = sammeln && !a ? pruefeSammeln(sammeln) : null
-  const v = vorlage && !s && !a ? pruefeSchuelerSeite(vorlage) : null // beim Sammeln und Abstimmen gibt es kein Aufgabenblatt
-  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: klasse.slice(0, 80), plaetze: neuePlaetze(schueler, gaeste), ...(v ? { vorlage: v } : {}), ...(s ? { sammeln: s } : {}), ...(a ? { abstimmen: a } : {}) }
+  const plaetze = neuePlaetze(schueler, gaeste)
+  // Die Plätze entstehen erst hier mit neuen Kennungen: Die Lehrkraft teilt darum Schüler-Kennungen zu, die hier zu
+  // Platzkennungen werden (neuePlaetze legt die Schüler in derselben Reihenfolge an). Schüler-Kennungen gehen nie mit.
+  const platzVon = new Map(namenSortiert(pruefeSchueler(schueler)).map((x, i) => [x.id, plaetze[i].platz]))
+  const mitPlaetzen = verteilen && { ...verteilen, gruppen: verteilen.gruppen.map((g) => ({ ...g, plaetze: g.plaetze.map((id) => platzVon.get(id)).filter((x): x is string => !!x) })) }
+  const t = mitPlaetzen && !a && !s ? pruefeVerteilen(mitPlaetzen, pruefeSchuelerSeite) : null
+  const v = vorlage && !s && !a && !t ? pruefeSchuelerSeite(vorlage) : null // beim Sammeln, Abstimmen und Verteilen gibt es kein einzelnes Aufgabenblatt
+  return { schema: SITZUNG_SCHEMA, version: t ? SITZUNG_VERSION_GRUPPEN : SITZUNG_VERSION, klasse: klasse.slice(0, 80), plaetze, ...(v ? { vorlage: v } : {}), ...(s ? { sammeln: s } : {}), ...(a ? { abstimmen: a } : {}), ...(t ? { verteilen: t } : {}) }
 }
 
 /** Prüft entschlüsselte Sitzungsdaten; null bei allem Unbrauchbaren */
 export function pruefeSitzungsdaten(roh: unknown): Sitzungsdaten | null {
   if (typeof roh !== 'object' || roh === null) return null
   const r = roh as Record<string, unknown>
-  if (r.schema !== SITZUNG_SCHEMA || r.version !== SITZUNG_VERSION || typeof r.klasse !== 'string' || !Array.isArray(r.plaetze)) return null
+  if (r.schema !== SITZUNG_SCHEMA || (r.version !== SITZUNG_VERSION && r.version !== SITZUNG_VERSION_GRUPPEN) || typeof r.klasse !== 'string' || !Array.isArray(r.plaetze)) return null
   const gesehen = new Set<string>()
   const plaetze: Platz[] = []
   for (const x of r.plaetze) {
@@ -180,8 +192,13 @@ export function pruefeSitzungsdaten(roh: unknown): Sitzungsdaten | null {
   }
   const abstimmen = r.abstimmen === undefined ? null : pruefeAbstimmen(r.abstimmen)
   const sammeln = r.sammeln === undefined || abstimmen ? null : pruefeSammeln(r.sammeln)
-  const vorlage = r.vorlage === undefined || sammeln || abstimmen ? null : pruefeSchuelerSeite(r.vorlage)
-  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: r.klasse.slice(0, 80), plaetze, ...(vorlage ? { vorlage } : {}), ...(sammeln ? { sammeln } : {}), ...(abstimmen ? { abstimmen } : {}) }
+  const vt = r.version === SITZUNG_VERSION_GRUPPEN && r.verteilen !== undefined && !sammeln && !abstimmen ? pruefeVerteilen(r.verteilen, pruefeSchuelerSeite) : null
+  // Zuteilung nur an Plätze, die es gibt
+  const platzIds = new Set(plaetze.map((p) => p.platz))
+  const verteilen = vt ? { ...vt, gruppen: vt.gruppen.map((g) => ({ ...g, plaetze: g.plaetze.filter((p) => platzIds.has(p)) })) } : null
+  if (r.version === SITZUNG_VERSION_GRUPPEN && !verteilen) return null // Version 2 gibt es nur mit Verteilung
+  const vorlage = r.vorlage === undefined || sammeln || abstimmen || verteilen ? null : pruefeSchuelerSeite(r.vorlage)
+  return { schema: SITZUNG_SCHEMA, version: verteilen ? SITZUNG_VERSION_GRUPPEN : SITZUNG_VERSION, klasse: r.klasse.slice(0, 80), plaetze, ...(vorlage ? { vorlage } : {}), ...(sammeln ? { sammeln } : {}), ...(abstimmen ? { abstimmen } : {}), ...(verteilen ? { verteilen } : {}) }
 }
 
 export const verschluesseleSitzung = (schluessel: CryptoKey, daten: Sitzungsdaten): Promise<Box> => verschluessele(schluessel, daten)
@@ -197,7 +214,11 @@ export async function oeffneSitzung(schluessel: CryptoKey, box: Box): Promise<Si
 /** Anzeigename eines Platzes: „Vorname Nachname“ */
 export const platzName = (p: Pick<Platz, 'vorname' | 'nachname'>): string => [p.vorname, p.nachname].filter(Boolean).join(' ')
 
-export type Abgabe = { schema: typeof ABGABE_SCHEMA; version: typeof SITZUNG_VERSION; platz: string; stand: number; seite: Seite }
+/**
+ * Abgabe eines Platzes. Version 1: eine Seite. Version 2 (Seiten an Gruppen verteilen): die Seiten der Gruppe in
+ * `seiten` und die Kennung der Gruppe; `seite` ist dann die erste davon (für Stellen, die nur eine Seite zeigen).
+ */
+export type Abgabe = { schema: typeof ABGABE_SCHEMA; version: Version; platz: string; stand: number; seite: Seite; seiten?: Seite[]; gruppe?: string }
 
 /**
  * Verschlüsselt die Seite eines Schülers. Die Platzkennung steckt im Inhalt, damit der Server keine Seite unter
@@ -212,12 +233,38 @@ export async function verschluesseleAbgabe(schluessel: CryptoKey, platz: string,
   return verschluessele(schluessel, abgabe)
 }
 
-/** Entschlüsselt und prüft eine Abgabe; null bei falschem Schlüssel, veränderten Daten oder fremdem Platz */
+/**
+ * Verschlüsselt die Seiten eines Schülers einer Gruppe (Version 2). Wie `verschluesseleAbgabe`, dazu die Kennung der
+ * Gruppe; höchstens MAX_SEITEN_JE_GRUPPE Seiten. Wirft bei ungültigen oder zu großen Seiten.
+ */
+export async function verschluesseleGruppenAbgabe(schluessel: CryptoKey, platz: string, gruppe: string, seiten: Seite[], stand: number): Promise<Box> {
+  const sauber = seiten.map(pruefeAbgabeSeite)
+  if (!sauber.length || sauber.length > MAX_SEITEN_JE_GRUPPE || sauber.some((s) => !s) || !KENNUNG.test(platz) || !KENNUNG.test(gruppe)) throw new Error('Ungültige Seite')
+  const ok = sauber as Seite[]
+  const abgabe = { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand, gruppe, seiten: ok }
+  if (JSON.stringify(abgabe).length > MAX_ABGABE_ZEICHEN) throw new Error('Seite zu groß')
+  return verschluessele(schluessel, abgabe)
+}
+
+/**
+ * Entschlüsselt und prüft eine Abgabe; null bei falschem Schlüssel, veränderten Daten oder fremdem Platz. Ob die
+ * Seiten einer Gruppen-Abgabe zur Gruppe gehören, prüft `bereinigeGruppenSeiten` (`kern/verteilen.ts`).
+ */
 export async function oeffneAbgabe(schluessel: CryptoKey, box: Box, platz: string): Promise<Abgabe | null> {
   try {
     const r = (await entschluessele(schluessel, box)) as Record<string, unknown> | null
-    if (!r || r.schema !== ABGABE_SCHEMA || r.version !== SITZUNG_VERSION || r.platz !== platz) return null
+    if (!r || r.schema !== ABGABE_SCHEMA || r.platz !== platz) return null
     if (typeof r.stand !== 'number' || !Number.isFinite(r.stand)) return null
+    if (r.version === SITZUNG_VERSION_GRUPPEN) {
+      if (typeof r.gruppe !== 'string' || !KENNUNG.test(r.gruppe) || !Array.isArray(r.seiten)) return null
+      const seiten: Seite[] = []
+      for (const x of r.seiten.slice(0, MAX_SEITEN_JE_GRUPPE)) {
+        const s = pruefeAbgabeSeite(x)
+        if (s && !seiten.some((t) => t.id === s.id)) seiten.push(s)
+      }
+      return seiten.length ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION_GRUPPEN, platz, stand: r.stand, gruppe: r.gruppe, seite: seiten[0], seiten } : null
+    }
+    if (r.version !== SITZUNG_VERSION) return null
     const seite = pruefeAbgabeSeite(r.seite)
     return seite ? { schema: ABGABE_SCHEMA, version: SITZUNG_VERSION, platz, stand: r.stand, seite } : null
   } catch {

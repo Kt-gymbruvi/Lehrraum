@@ -3,6 +3,13 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-11 – Seiten an Gruppen verteilen (SPEC-gruppenseiten.md)
+- **Eigene Kopie je Schüler** statt eines gemeinsamen Gruppenblatts (Entscheidung der Lehrkraft): baut auf dem bestehenden Mitmachen auf; Echtzeit-Zusammenarbeit wäre deutlich aufwendiger und fehleranfälliger. **Ganze Seiten**, keine Bereiche. **Zuteilung je Freigabe wählbar:** durch die Lehrkraft (per Hand oder zufällig) oder Selbstwahl der Schüler.
+- **Grenze für Bilder je Freigabe auf 30 anheben** (Entscheidung der Lehrkraft; braucht eine Migration im Quizzo-Repo, Etappe G4).
+- **Sitzungsdaten und Abgaben Version 2 nur mit Verteilung:** Alle anderen Freigaben bleiben Version 1, damit noch nicht neu geladene Schülergeräte sie weiter öffnen. Ein altes Gerät lehnt Version 2 ab, statt nur die erste Seite zu zeigen.
+- **Seitenkennung bleibt in der Kopie des Schülers**, damit die Lehrkraft jede Schülerseite der verteilten Seite zuordnen kann; die Elemente bekommen neue Kennungen. Beim Übernehmen auf die Klassentafel entstehen ohnehin neue Kennungen.
+- **Zuteilung über Schüler-Kennungen, gespeichert als Platzkennungen:** Die Plätze entstehen erst beim Start mit zufälligen Kennungen; `neueSitzungsdaten` übersetzt. Schüler-Kennungen der Klasse gehen nie mit.
+- **Gruppen liegen nur verschlüsselt** in Sitzungsdaten bzw. Abgabe; der Server sieht keine Gruppen und braucht dafür keine Migration.
 
 ## 2026-12-09 – Bewegung der Ansicht und Barrierefreiheit nach Apples Richtlinien
 - **Grundlage:** Prüfung mit den Skills „apple-design“ (Human Interface Guidelines) und „apple-motion“ (Designing Fluid Interfaces). Für eine Web-App gelten nur Prinzipien und Grundlagen, nicht Apples Plattformregeln. Umfang von der Lehrkraft gewählt: Barrierefreiheit und Schliff, Schwung und weicher Rand, Fahren statt Springen.

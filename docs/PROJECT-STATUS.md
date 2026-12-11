@@ -1,12 +1,19 @@
 # Projektstand – Lehrraum
 
 Stand: 10.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 09.12.2026 mit den Whiteboard-Etappen W1 bis W5 und den Nachbesserungen, Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 44 Testdateien, 565 Tests grün (`npm test`); Build grün (`npm run build`).
+Tests: 45 Testdateien, 586 Tests grün (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
+
+## Seiten an Gruppen verteilen, Etappe G1: Kern – 11.12.2026 (nicht veröffentlicht, noch keine Oberfläche)
+- Wunsch der Lehrkraft: einzelne Seiten einer Tafel (z. B. PDF-Seiten 1–2, 3–4, …) bestimmten Schülergruppen über Mitmachen geben. Spezifikation `docs/SPEC-gruppenseiten.md` (freigegeben 11.12.2026): eigene Kopie je Schüler, ganze Seiten, Zuteilung durch die Lehrkraft oder Selbstwahl, Bildgrenze später auf 30.
+- **Neu `kern/verteilen.ts`:** Gruppen anlegen und Seiten gleichmäßig aufteilen, Seiten an/aus, Plätze per Hand oder zufällig zuteilen, Prüfung, Seiten und Startseiten einer Gruppe, Abgabe bereinigen, Dateien der verteilten Seiten.
+- **`kern/sitzung.ts`:** Sitzungsdaten mit `verteilen` als Version 2 (sonst unverändert Version 1); Schüler-Kennungen werden beim Start zu Platzkennungen. Abgabe Version 2 mit mehreren Seiten und Gruppe (`verschluesseleGruppenAbgabe`); Version 1 wird weiter gelesen.
+- Tests: neuer `verteilen.test.ts` (21). 45 Dateien, 586 Tests grün; Build grün. Noch nichts in der Oberfläche, daher nichts im Browser oder am Gerät geprüft.
+- Nächster Schritt: Etappe G2 (Schülerseite mit mehreren Seiten und Gruppenwahl).
 
 ## Bewegung der Ansicht und Barrierefreiheit (Prüfung nach Apples Richtlinien) – veröffentlicht am 10.12.2026 zum Test am iPad (am Gerät ungeprüft)
 - **Schwung:** Nach dem Schwenken (Hand-Werkzeug, Leertaste, Finger) läuft die Ansicht mit der Geschwindigkeit des Fingers aus; jeder Tipp fängt sie auf. Nicht beim Zeichnen.
