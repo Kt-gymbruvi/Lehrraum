@@ -43,7 +43,7 @@ Entscheidungen der Lehrkraft (14.11.2026):
 - **Umsetzung (veröffentlicht 14.11.2026):** siehe `docs/PROJECT-STATUS.md` und `docs/DECISIONS.md` (Etappe C). Abweichung: Abgeglichen wird nur der Inhalt (Titel, Format, Seiten); Ansicht, gezeigte Seite und Fenster bleiben je Gerät.
 
 ## Etappe D – Tabelle
-- Werkzeug **„Tabelle“** in der linken Leiste: Antippen auf der Tafel öffnet die Wahl von Zeilen und Spalten (Vorgabe 3 × 3, bis 20 × 10), dann liegt die Tabelle dort.
+- Werkzeug **„Tabelle“** in der linken Leiste: Antippen auf der Tafel öffnet die Wahl von Zeilen und Spalten (Vorgabe 3 × 3, bis 20 × 10; seit 11.12.2026 bis 61 × 10 für die Tabelle mit Namen der Klasse), dann liegt die Tabelle dort.
 - **Text in Zellen:** Zelle doppelt antippen (bzw. mit dem Text-Werkzeug antippen) → tippen; Tab/Enter springt zur nächsten Zelle. Mit dem Stift kann man zusätzlich frei darüber schreiben.
 - **Kopfzeile hervorheben** (an/aus): erste Zeile fett und farbig hinterlegt.
 - **Zeilen und Spalten** hinzufügen/entfernen über die Auswahlleiste der Tabelle (an der gewählten Zelle bzw. am Ende).

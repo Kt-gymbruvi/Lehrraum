@@ -191,7 +191,8 @@ export type Bild = Gemeinsam & {
 }
 
 /** Grenzen einer Tabelle */
-export const TABELLE_MAX_ZEILEN = 20
+/** 61 = Kopfzeile + höchstens 60 Schüler einer Klasse (Tabelle mit Namen); bis 11.12.2026 waren es 20 */
+export const TABELLE_MAX_ZEILEN = 61
 export const TABELLE_MAX_SPALTEN = 10
 export const MAX_ZELLTEXT = 500
 

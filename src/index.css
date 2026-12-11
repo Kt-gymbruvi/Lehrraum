@@ -1542,6 +1542,9 @@ input {
   width: 15rem;
   gap: 0.5rem;
 }
+.tabellenwahl-namen {
+  width: 100%;
+}
 .tabellenwahl-zeile {
   display: flex;
   align-items: center;

@@ -4,8 +4,11 @@ import userEvent from '@testing-library/user-event'
 import { rahmen, skaliert, trifft, verschoben, ZEILENHOEHE } from '../kern/geometrie.ts'
 import { neueSeite, neuesTafelbild, pruefeTafel, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Tabelle } from '../kern/modell.ts'
 import { kopiere } from '../kern/seiten.ts'
-import { gitter, minSpalte, mitSchrift, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, spalteDazu, spalteWeg, tabellenMass, trennerBei, zeileDazu, zeilenHoehen, zeileWeg, zelleBei, zellRand } from '../kern/tabelle.ts'
-import { ladeLetzteTafel, speichereTafel } from '../speicher/datenbank.ts'
+import { MemoryRouter } from 'react-router-dom'
+import App from '../App.tsx'
+import { namenAusText, neueKlasse } from '../kern/klassen.ts'
+import { gitter, minSpalte, namenTabelle, tabelleAufsBlatt, mitSchrift, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, spalteDazu, spalteWeg, tabellenMass, trennerBei, zeileDazu, zeilenHoehen, zeileWeg, zelleBei, zellRand } from '../kern/tabelle.ts'
+import { ladeKlasse, ladeLetzteTafel, ladeTafel, speichereKlasse, speichereTafel } from '../speicher/datenbank.ts'
 import Tafel from '../tafel/Tafel.tsx'
 import { vergissStift } from '../tafel/Zeichenflaeche.tsx'
 
@@ -102,6 +105,55 @@ describe('Tabelle – Logik', () => {
   })
 })
 
+describe('Tabelle mit Namen der Klasse – Logik', () => {
+  it('Kopfzeile „Name“, eine Zeile je Schüler nach Nachname, leere Spalten, breite Namensspalte', () => {
+    const schueler = namenAusText('Zander, Ben\nAhrens, Lea-Marie\nMeier, Tom\nCher')
+    const t = namenTabelle(10, 20, schueler, 3, 20, '#000000')
+    expect(t.zellen).toEqual([
+      ['Name', '', ''],
+      ['Cher', '', ''], // nur ein Name: ohne Nachname zuerst, wie in „Meine Klassen“
+      ['Ahrens, Lea-Marie', '', ''],
+      ['Meier, Tom', '', ''],
+      ['Zander, Ben', '', ''],
+    ])
+    expect(t.kopf).toBe(true)
+    expect([t.x, t.y]).toEqual([10, 20])
+    expect(t.spalten[0]).toBeGreaterThan('Ahrens, Lea-Marie'.length * 20 * 0.55)
+    expect(t.spalten[1]).toBe(120)
+    // nur die Namensspalte
+    expect(namenTabelle(0, 0, schueler, 1, 20, '#000000').zellen.map((z) => z.length)).toEqual([1, 1, 1, 1, 1])
+  })
+
+  it('60 Schüler passen (61 Zeilen) und bleiben beim Laden erhalten', () => {
+    const schueler = namenAusText(Array.from({ length: 60 }, (_, i) => `Name${String(i).padStart(2, '0')}, Vor`).join('\n'))
+    const t = { ...namenTabelle(0, 0, schueler, 2, 20, '#000000'), id: 'n60' }
+    expect(TABELLE_MAX_ZEILEN).toBe(61)
+    expect(t.zellen).toHaveLength(61)
+    const bild = { ...neuesTafelbild('Liste', 'unendlich'), seiten: [{ ...neueSeite(), elemente: [t] }] }
+    const geladen = pruefeTafel(JSON.parse(JSON.stringify(bild)))!.seiten[0].elemente[0] as Tabelle
+    expect(geladen.zellen).toHaveLength(61)
+    expect(geladen.zellen[60][0]).toBe('Name59, Vor')
+  })
+})
+
+describe('Tabelle aufs Blatt', () => {
+  it('zu hohe Tabelle: Schrift kleiner und ganz aufs Blatt geschoben; passende bleibt, wie sie ist', () => {
+    const schueler = namenAusText(Array.from({ length: 30 }, (_, i) => `N${i}, V`).join('\n'))
+    const t = namenTabelle(500, 400, schueler, 2, 20, '#000000')
+    const blatt: [number, number] = [1123, 794]
+    const neu = tabelleAufsBlatt(t, blatt)
+    const [b, h] = tabellenMass(neu)
+    expect(neu.groesse).toBeLessThan(20)
+    expect(neu.groesse).toBeGreaterThanOrEqual(8)
+    expect(neu.x).toBeGreaterThanOrEqual(24)
+    expect(neu.y).toBeGreaterThanOrEqual(24)
+    expect(neu.x + b).toBeLessThanOrEqual(1123 - 24)
+    expect(neu.y + h).toBeLessThanOrEqual(794 - 24)
+    const klein = namenTabelle(100, 100, schueler.slice(0, 3), 2, 20, '#000000')
+    expect(tabelleAufsBlatt(klein, blatt)).toEqual(klein)
+  })
+})
+
 describe('Tabelle – Bedienung', () => {
   const bereit = () => screen.findByText('Auf diesem Gerät gespeichert')
   const flaeche = () => screen.getByTestId('zeichenflaeche')
@@ -193,5 +245,61 @@ describe('Tabelle – Bedienung', () => {
     await bereit()
     expect(screen.queryByRole('button', { name: 'Würfel' })).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Stoppuhr' })).toBeInTheDocument()
+  })
+})
+
+describe('Tabelle mit Namen der Klasse – Bedienung', () => {
+  const tippe = (x: number, y: number) => {
+    const f = screen.getByTestId('zeichenflaeche')
+    fireEvent.pointerDown(f, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+    fireEvent.pointerUp(f, { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+  }
+
+  it('Klassentafel: „Mit Namen der Klasse“ legt die Liste an, die zweite Spalte wird beschrieben, Rückgängig nimmt alles weg', async () => {
+    const nutzer = userEvent.setup()
+    const k = { ...neueKlasse({ bezeichnung: '6c', fach: 'Biologie', jahrgang: '' }), schueler: namenAusText('Zander, Ben\nAhrens, Lea\nMeier, Tom') }
+    await speichereKlasse(k)
+    render(
+      <MemoryRouter initialEntries={[`/tafel?klasse=${k.id}`]}>
+        <App />
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: '6c Biologie' })
+    const tabellen = async () => {
+      const tafelId = (await ladeKlasse(k.id))?.tafelId
+      return ((await ladeTafel(tafelId!))?.seiten[0].elemente ?? []).filter((e): e is Tabelle => e.art === 'tabelle')
+    }
+    await nutzer.click(screen.getByRole('button', { name: 'Text' }))
+    await nutzer.click(screen.getByRole('radio', { name: 'Tabelle' }))
+    tippe(100, 80)
+    const feld = within(screen.getByRole('dialog', { name: 'Tabelle einfügen' }))
+    await nutzer.click(feld.getByRole('button', { name: 'Spalten: weniger' })) // Name + 1 leere Spalte
+    await nutzer.click(feld.getByRole('button', { name: 'Mit Namen der Klasse (3)' }))
+    expect(screen.queryByRole('dialog', { name: 'Tabelle einfügen' })).not.toBeInTheDocument()
+    expect(screen.getByRole('textbox', { name: 'Zelle 2/2 der Tabelle' })).toHaveFocus()
+    await nutzer.keyboard('ja{Enter}{Escape}')
+    await waitFor(async () =>
+      expect((await tabellen())[0]?.zellen).toEqual([
+        ['Name', ''],
+        ['Ahrens, Lea', 'ja'],
+        ['Meier, Tom', ''],
+        ['Zander, Ben', ''],
+      ]),
+    )
+    await nutzer.click(screen.getByRole('button', { name: 'Rückgängig' })) // „ja“ (Enter übernimmt)
+    await nutzer.click(screen.getByRole('button', { name: 'Rückgängig' })) // die Tabelle
+    await waitFor(async () => expect(await tabellen()).toEqual([]))
+  }, 20_000)
+
+  it('freie Tafel: kein Knopf „Mit Namen“', async () => {
+    const nutzer = userEvent.setup()
+    await speichereTafel({ ...neuesTafelbild('Frei', 'unendlich'), seiten: [neueSeite()] })
+    render(<Tafel />)
+    await screen.findByText('Auf diesem Gerät gespeichert')
+    await nutzer.click(screen.getByRole('button', { name: 'Text' }))
+    await nutzer.click(screen.getByRole('radio', { name: 'Tabelle' }))
+    tippe(100, 80)
+    const feld = within(screen.getByRole('dialog', { name: 'Tabelle einfügen' }))
+    expect(feld.queryByRole('button', { name: /Mit Namen/ })).not.toBeInTheDocument()
   })
 })

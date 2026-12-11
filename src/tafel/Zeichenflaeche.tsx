@@ -41,6 +41,7 @@ import { Symbol } from '../ui/Symbol.tsx'
 import { auswahlRahmen, drehBasis, drehwinkel, GRIFF_GROESSE, GRIFF_TREFFER, GRIFF_ZEIGER, griffBei, griffe, imLasso, mitGruppen, nurEcken, skalierung, type AuswahlArt, type Griffname, type Skalierung } from '../kern/auswahl.ts'
 import { biegeGriff, breite, beruehrtRechteck, gebogen, GERADE_FANG, drehePunkt, drehungVon, gedreht, gesamtRahmen, oberstesBei, rasteRichtung, rechteckAus, richtungsWinkel, skaliert, trifft, verschiebe, verschoben, ZEILENHOEHE, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import type { Befehl } from '../kern/befehle.ts'
+import type { Schueler } from '../kern/klassen.ts'
 import { freieFlaeche, umrissAusMaske } from '../kern/flaeche.ts'
 import { kritzelZiele } from '../kern/kritzeln.ts'
 import { linienRaster } from './fuellraster.ts'
@@ -53,7 +54,7 @@ import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, t
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
-import { innen, zelleFuellen, mitSpaltenbreite, mitZelle, naechsteZelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
+import { tabelleAufsBlatt, innen, zelleFuellen, mitSpaltenbreite, mitZelle, naechsteZelle, namenTabelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
 import { Kontextmenue, menueMass, type Menuepunkt } from './Kontextmenue.tsx'
 import { aufsBlattGeholt, DRUCK_MS, DRUCK_TOLERANZ } from '../kern/einfuegen.ts'
@@ -110,6 +111,8 @@ type Props = {
    * Einträge für die Stelle (Tafel-Koordinaten), `tabelle`: dazu „Tabelle hier“. Fehlt: kein Menü (z. B. auf der Bühne).
    */
   kontext?: { punkte: (tx: number, ty: number) => Menuepunkt[]; tabelle?: boolean }
+  /** Namen der Klasse für „Tabelle mit Namen“ (nur in der Tafel einer Klasse) */
+  klassenNamen?: readonly Schueler[]
   /** Ein Element beschreiben wie nach einem Doppeltipp (Knopf „T“ an der Auswahl); `n` zählt bei jedem Druck hoch */
   bearbeiten?: { id: string; n: number }
 }
@@ -272,7 +275,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, bearbeiten }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, bearbeiten, klassenNamen = [] }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -924,6 +927,16 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     beiHinzu(t)
     bearbeiteZelle(t, 0, 0)
   }
+  /** „Mit Namen der Klasse“: Tabelle mit einer Zeile je Schüler anlegen; mit leeren Spalten gleich die erste davon beschreiben */
+  function legeNamenTabelleAn(spalten: number) {
+    if (!wahl || !klassenNamen.length) return
+    const s = stand.current
+    const roh = namenTabelle(wahl.tx, wahl.ty, klassenNamen, spalten, schriftgroesse(s.staerke), s.farbe)
+    const t = blatt ? tabelleAufsBlatt(roh, blatt) : roh // auf einem Blatt fester Größe: ganz aufs Blatt, notfalls kleiner
+    setWahl(null)
+    beiHinzu(t)
+    if (spalten > 1 && t.zellen.length > 1) bearbeiteZelle(t, 1, 1)
+  }
 
   // Werkzeugwechsel beendet das Schreiben
   useEffect(() => {
@@ -1129,7 +1142,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         ...(kontext.tabelle
           ? [{ name: 'Tabelle hier', symbol: 'tabelle' as const, tun: () => {
               const r = rahmen.current
-              setWahl({ tx: menue.tx, ty: menue.ty, x: Math.max(8, Math.min(menue.x, (r?.clientWidth || 800) - 248)), y: Math.max(8, Math.min(menue.y, (r?.clientHeight || 600) - 168)) })
+              setWahl({ tx: menue.tx, ty: menue.ty, x: Math.max(8, Math.min(menue.x, (r?.clientWidth || 800) - 248)), y: Math.max(8, Math.min(menue.y, (r?.clientHeight || 600) - 224)) })
             } }]
           : []),
       ]
@@ -1222,7 +1235,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       zeiger.current.delete(e.pointerId)
       if (zelleAntippen(tx, ty, fang)) return
       const r = rahmen.current!
-      setWahl({ tx, ty, x: Math.max(8, Math.min(x, r.clientWidth - 248)), y: Math.max(8, Math.min(y, r.clientHeight - 168)) })
+      setWahl({ tx, ty, x: Math.max(8, Math.min(x, r.clientWidth - 248)), y: Math.max(8, Math.min(y, r.clientHeight - 224)) })
       return
     } else if (w === 'fuellen') {
       zeiger.current.delete(e.pointerId)
@@ -1750,7 +1763,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         </div>
       )}
       {menue && menuepunkte.length > 0 && <Kontextmenue links={menue.x} oben={menue.y} punkte={menuepunkte} beiSchliessen={() => setMenue(null)} />}
-      {wahl && <Tabellenwahl links={wahl.x} oben={wahl.y} beiFertig={legeTabelleAn} beiAbbrechen={() => setWahl(null)} />}
+      {wahl && <Tabellenwahl links={wahl.x} oben={wahl.y} beiFertig={legeTabelleAn} beiAbbrechen={() => setWahl(null)} namen={klassenNamen.length} beiNamen={legeNamenTabelleAn} />}
     </div>
   )
 }

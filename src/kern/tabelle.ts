@@ -2,6 +2,7 @@
 // Die Breite jeder Spalte ist gespeichert, die Höhe einer Zeile ergibt sich aus dem Text (eine Zeile mehr je
 // Zeilenumbruch). Gedreht wird – wie Text und Bild – um die linke obere Ecke.
 import { drehePunkt, drehungVon, ZEILENHOEHE } from './geometrie.ts'
+import { namenSortiert, type Schueler } from './klassen.ts'
 import { MAX_ZELLTEXT, neueId, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Tabelle, type Text } from './modell.ts'
 
 /** Innenabstand einer Zelle (Anteil der Schriftgröße) */
@@ -31,6 +32,42 @@ export function neueTabelle(x: number, y: number, zeilen: number, spalten: numbe
     farbe,
     kopf: true,
   }
+}
+
+/** Anzeige eines Namens in der Tabelle: „Nachname, Vorname“ wie in „Meine Klassen“ */
+const tabellenName = (s: Schueler): string => (s.nachname && s.vorname ? `${s.nachname}, ${s.vorname}` : s.nachname || s.vorname)
+
+/**
+ * Tabelle mit allen Namen der Klasse: Kopfzeile „Name“, darunter je Schüler eine Zeile (nach Nachname sortiert),
+ * dazu `spalten - 1` leere Spalten zum Ausfüllen. Die Namensspalte ist so breit wie der längste Name.
+ * Mehr Schüler, als Zeilen erlaubt sind, werden abgeschnitten (eine Klasse hat höchstens 60).
+ */
+export function namenTabelle(x: number, y: number, schueler: readonly Schueler[], spalten: number, groesse: number, farbe: string): Tabelle {
+  const namen = namenSortiert([...schueler]).map(tabellenName).slice(0, TABELLE_MAX_ZEILEN - 1)
+  const t = neueTabelle(x, y, namen.length + 1, spalten, groesse, farbe)
+  const laengster = Math.max(4, ...namen.map((n) => n.length))
+  const breite = Math.max(spaltenBreite(groesse), Math.ceil(laengster * groesse * 0.55 + 2 * groesse * RAND + groesse))
+  return {
+    ...t,
+    spalten: t.spalten.map((b, i) => (i === 0 ? breite : b)),
+    zellen: t.zellen.map((z, r) => z.map((leer, s) => (s !== 0 ? leer : r === 0 ? 'Name' : namen[r - 1].slice(0, MAX_ZELLTEXT)))),
+  }
+}
+
+/**
+ * Eine (lange) Tabelle aufs Blatt bringen: ist sie höher oder breiter als das Blatt (abzüglich Rand), wird die Schrift
+ * kleiner (nicht unter 8), danach wird sie so verschoben, dass sie ganz auf dem Blatt liegt. Ungedrehte Tabellen.
+ */
+export function tabelleAufsBlatt(t: Tabelle, blatt: readonly [number, number], rand = 24): Tabelle {
+  const [b, h] = tabellenMass(t)
+  const platzB = blatt[0] - 2 * rand
+  const platzH = blatt[1] - 2 * rand
+  const f = Math.min(1, platzB / b, platzH / h)
+  const neu = f < 1 ? mitSchrift(t, Math.max(8, Math.floor(t.groesse * f))) : t
+  const [nb, nh] = tabellenMass(neu)
+  const x = Math.max(rand, Math.min(neu.x, blatt[0] - rand - nb))
+  const y = Math.max(rand, Math.min(neu.y, blatt[1] - rand - nh))
+  return { ...neu, x: Math.floor(x), y: Math.floor(y) }
 }
 
 /** Höhe jeder Zeile: so viele Textzeilen, wie die längste Zelle der Zeile hat (mindestens eine) */

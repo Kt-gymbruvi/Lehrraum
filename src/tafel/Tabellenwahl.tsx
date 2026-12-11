@@ -1,4 +1,5 @@
-// Kleines Feld beim Anlegen einer Tabelle: Zeilen und Spalten wählen (Vorgabe 3 × 3, bis 20 × 10).
+// Kleines Feld beim Anlegen einer Tabelle: Zeilen und Spalten wählen (Vorgabe 3 × 3, bis 61 × 10).
+// In der Tafel einer Klasse zusätzlich „Mit Namen der Klasse“: eine Zeile je Schüler, die Spalten wie gewählt.
 import { useEffect, useState } from 'react'
 import { TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN } from '../kern/modell.ts'
 import { TABELLE_VORGABE } from '../kern/tabelle.ts'
@@ -9,6 +10,9 @@ type Props = {
   oben: number
   beiFertig: (zeilen: number, spalten: number) => void
   beiAbbrechen: () => void
+  /** Zahl der Schüler der Klasse (0 oder fehlt: kein Knopf „Mit Namen“) */
+  namen?: number
+  beiNamen?: (spalten: number) => void
 }
 
 function Zaehler({ name, wert, max, beiWert }: { name: string; wert: number; max: number; beiWert: (n: number) => void }) {
@@ -26,7 +30,7 @@ function Zaehler({ name, wert, max, beiWert }: { name: string; wert: number; max
   )
 }
 
-export function Tabellenwahl({ links, oben, beiFertig, beiAbbrechen }: Props) {
+export function Tabellenwahl({ links, oben, beiFertig, beiAbbrechen, namen = 0, beiNamen }: Props) {
   const [zeilen, setZeilen] = useState(TABELLE_VORGABE.zeilen)
   const [spalten, setSpalten] = useState(TABELLE_VORGABE.spalten)
   useEffect(() => {
@@ -54,6 +58,11 @@ export function Tabellenwahl({ links, oben, beiFertig, beiAbbrechen }: Props) {
           Abbrechen
         </button>
       </div>
+      {namen > 0 && beiNamen && (
+        <button type="button" className="f-knopf tabellenwahl-namen" aria-label={`Mit Namen der Klasse (${namen})`} title={`Eine Zeile je Schüler, dazu ${spalten - 1} leere Spalte${spalten === 2 ? '' : 'n'}`} onClick={() => beiNamen(spalten)}>
+          Mit Namen ({namen})
+        </button>
+      )}
     </div>
   )
 }

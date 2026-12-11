@@ -1557,6 +1557,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               instrumente={instrumente}
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
               bearbeiten={bearbeiten ?? undefined}
+              klassenNamen={!schueler && klasseId ? klasse?.schueler : undefined}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}
