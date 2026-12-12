@@ -1,7 +1,7 @@
 // Knopf „Datei ▾“ in der Kopfzeile (bis 12.12.2026 „PDF ▾“): ein beschrifteter Knopf statt vieler Symbole, die man
 // leicht verwechselt. Darunter ein Menü: PDF öffnen (jede Seite wird eine Tafelseite), als PDF speichern, als PDF teilen
 // (wenn das Gerät teilen kann) – und, abgesetzt, Seiten als Stunde speichern bzw. eine Stunde einspielen
-// (SPEC-stunden-und-startknoepfe, Etappe D). Ein Wort ist bei selten gebrauchten Befehlen schneller erfasst als jedes Symbol.
+// (SPEC-stunden-und-startknoepfe, Etappe D) und die Bibliothek der Stunden (Etappe B). Ein Wort ist bei selten gebrauchten Befehlen schneller erfasst als jedes Symbol.
 import { useRef, useState } from 'react'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
@@ -13,11 +13,12 @@ type Props = {
   beiOeffnen: () => void
   beiSpeichern: () => void
   beiTeilen: () => void
+  beiBibliothek: () => void
   beiStundeSpeichern: () => void
   beiStundeEinspielen: () => void
 }
 
-export function Dateiwahl({ beschaeftigt, teilbar, beiOeffnen, beiSpeichern, beiTeilen, beiStundeSpeichern, beiStundeEinspielen }: Props) {
+export function Dateiwahl({ beschaeftigt, teilbar, beiOeffnen, beiSpeichern, beiTeilen, beiBibliothek, beiStundeSpeichern, beiStundeEinspielen }: Props) {
   const [lage, setLage] = useState<{ rechts: number; oben: number } | null>(null)
   const knopf = useRef<HTMLButtonElement>(null)
   const feld = useRef<HTMLDivElement>(null)
@@ -37,7 +38,7 @@ export function Dateiwahl({ beschaeftigt, teilbar, beiOeffnen, beiSpeichern, bei
 
   return (
     <>
-      <button ref={knopf} type="button" className="kopf-knopf breit kopf-menue" aria-label="Datei" aria-haspopup="menu" aria-expanded={offen} title="PDF öffnen, speichern oder teilen – Seiten als Stunde speichern oder einspielen" disabled={beschaeftigt} onClick={umschalten}>
+      <button ref={knopf} type="button" className="kopf-knopf breit kopf-menue" aria-label="Datei" aria-haspopup="menu" aria-expanded={offen} title="PDF öffnen, speichern oder teilen – Bibliothek der Stunden" disabled={beschaeftigt} onClick={umschalten}>
         Datei
         <Symbol name="runter" />
       </button>
@@ -64,16 +65,22 @@ export function Dateiwahl({ beschaeftigt, teilbar, beiOeffnen, beiSpeichern, bei
             </button>
           )}
           <div className="menue-trenner" role="separator" />
+          <button type="button" role="menuitem" className="unterricht-eintrag" onClick={waehle(beiBibliothek)}>
+            <Symbol name="bibliothek" />
+            <span>
+              Bibliothek …<small>Gespeicherte Stunden suchen und einfügen</small>
+            </span>
+          </button>
           <button type="button" role="menuitem" className="unterricht-eintrag" onClick={waehle(beiStundeSpeichern)}>
             <Symbol name="stundeSpeichern" />
             <span>
-              Als Stunde speichern …<small>Seiten von–bis mit Bildern in eine Datei – zum Wiederverwenden</small>
+              Als Stunde speichern …<small>Seiten von–bis in die Bibliothek oder als Datei</small>
             </span>
           </button>
           <button type="button" role="menuitem" className="unterricht-eintrag" onClick={waehle(beiStundeEinspielen)}>
             <Symbol name="stundeEinspielen" />
             <span>
-              Stunde einspielen …<small>Seiten einer gespeicherten Stunde hinter dieser Seite einfügen</small>
+              Stunde aus Datei …<small>Eine .lehrraum-Datei hinter dieser Seite einfügen</small>
             </span>
           </button>
         </div>

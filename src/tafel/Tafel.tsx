@@ -42,7 +42,10 @@ import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.t
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
 import { Dateiwahl } from './Dateiwahl.tsx'
-import { Stundenfeld } from './Stundenfeld.tsx'
+import { Stundenfeld, type StundenAngaben } from './Stundenfeld.tsx'
+import { Bibliotheksfeld } from './Bibliotheksfeld.tsx'
+import { neueBibStunde, vorschlagAusKlasse, type BibStunde } from '../kern/bibliothek.ts'
+import { bearbeiteBibStunde, gleicheBibliothekAb, ladeBibliothek, legeInBibliothek, loescheBibStunde, merkeBenutzt } from '../speicher/bibliothek.ts'
 import { entpacke, fuerTafel, istStunde, MAX_STUNDE_BYTES, packe, STUNDE_ENDUNG, stundeAus, stundenName } from '../kern/stunde.ts'
 import { FORMAT_NAME } from '../kern/blatt.ts'
 import { Zoomwahl } from './Zoomwahl.tsx'
@@ -315,10 +318,10 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         setSpeicher('gespeichert')
         // Bilder wegräumen, die keine Tafel mehr braucht – dabei ALLE Tafeln berücksichtigen, nicht nur diese,
         // und die Kopie zum Einfügen (ein kopiertes Bild bleibt einfügbar, auch wenn das Original gelöscht ist)
-        void Promise.all([ladeAlleTafeln(), ladeAblage().catch(() => null)])
-          .then(([alle, kopie]) => {
+        void Promise.all([ladeAlleTafeln(), ladeAblage().catch(() => null), ladeBibliothek()])
+          .then(([alle, kopie, bibliothek]) => {
             if (abgebrochen) return // Tafel schon wieder geschlossen: beim nächsten Öffnen wird aufgeräumt
-            const seiten = [...alle, t].flatMap((x) => x.seiten)
+            const seiten = [...alle, t, ...bibliothek].flatMap((x) => x.seiten) // auch die Bilder der Bibliothek
             if (kopie) seiten.push({ id: '', elemente: kopie.elemente })
             return raeumeDateienAuf(benutzteDateien(seiten))
           })
@@ -1000,8 +1003,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
 
   // ---------- Stunde als Datei (SPEC-stunden-und-startknoepfe, Etappe D) ----------
   /** Seiten von–bis mit ihren Bildern und PDF-Seiten in eine Datei packen; speichern oder teilen */
-  async function speichereStunde(von: number, bis: number, titel: string, weitergeben: boolean) {
+  async function speichereStunde(von: number, bis: number, angaben: StundenAngaben, ziel: 'bibliothek' | 'datei' | 'teilen') {
     setStundeOffen(false)
+    if (ziel === 'bibliothek') return legeStundeInBibliothek(von, bis, angaben)
+    const { titel } = angaben
+    const weitergeben = ziel === 'teilen'
     setMeldung({ text: 'Stunde wird gepackt …', laeuft: true })
     try {
       const { seiten, dateiIds } = stundeAus(buch.seiten.slice(von - 1, bis))
@@ -1033,23 +1039,76 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     setMeldung({ text: 'Stunde wird eingespielt …', laeuft: true })
     try {
       const stunde = entpacke(new Uint8Array(await bytesVon(datei)))
-      const leer = buch.seiten.length === 1 && !seite.elemente.length && !seite.hintergrund
-      const platz = leer ? MAX_SEITEN : MAX_SEITEN - buch.seiten.length
-      if (platz <= 0) return setMeldung({ text: `Mehr als ${MAX_SEITEN} Seiten gehen nicht.`, fehler: true })
+      if (!hatPlatz()) return
       for (const d of stunde.dateien) {
         if (!(await ladeDateiEintrag(d.id))) await legeDateiAb(d.id, new Blob([d.bytes as Uint8Array<ArrayBuffer>], { type: d.typ }))
       }
-      const neue = fuerTafel(stunde.seiten).slice(0, platz)
-      uebernimmSeiten(neue)
-      const weg = stunde.seiten.length - neue.length
-      const anders = stunde.format !== format ? ` Die Stunde war für ${FORMAT_NAME[stunde.format]} gemacht.` : ''
-      setMeldung({
-        text: `„${stunde.titel}“: ${neue.length === 1 ? '1 Seite' : `${neue.length} Seiten`} eingefügt.${anders}${weg ? ` ${weg} weitere passen nicht mehr (höchstens ${MAX_SEITEN}).` : ''}`,
-        fehler: weg > 0,
-      })
+      fuegeStundeEin(stunde)
     } catch (e) {
       fehlerMeldung(e)
     }
+  }
+  const platzFuerSeiten = () => (buch.seiten.length === 1 && !seite.elemente.length && !seite.hintergrund ? MAX_SEITEN : MAX_SEITEN - buch.seiten.length)
+  function hatPlatz(): boolean {
+    if (platzFuerSeiten() > 0) return true
+    setMeldung({ text: `Mehr als ${MAX_SEITEN} Seiten gehen nicht.`, fehler: true })
+    return false
+  }
+  /** Seiten einer Stunde (Datei oder Bibliothek) hinter der aktuellen Seite einfügen – ein Schritt zum Zurücknehmen */
+  function fuegeStundeEin(stunde: { titel: string; format: Format; seiten: Seite[] }) {
+    const neue = fuerTafel(stunde.seiten).slice(0, platzFuerSeiten())
+    uebernimmSeiten(neue)
+    const weg = stunde.seiten.length - neue.length
+    const anders = stunde.format !== format ? ` Die Stunde war für ${FORMAT_NAME[stunde.format]} gemacht.` : ''
+    setMeldung({
+      text: `„${stunde.titel}“: ${neue.length === 1 ? '1 Seite' : `${neue.length} Seiten`} eingefügt.${anders}${weg ? ` ${weg} weitere passen nicht mehr (höchstens ${MAX_SEITEN}).` : ''}`,
+      fehler: weg > 0,
+    })
+  }
+
+  // ---------- Bibliothek der Stunden (Etappe B) ----------
+  const [bibOffen, setBibOffen] = useState(false)
+  const [bibStunden, setBibStunden] = useState<BibStunde[]>([])
+  const [bibStand, setBibStand] = useState('')
+  const bibVorschlag = vorschlagAusKlasse(klasseId ? klasse : null)
+  /** Bibliothek abgleichen und die Liste neu laden; liefert den Stand als kurzen Text */
+  async function bibAbgleichen(): Promise<void> {
+    setBibStand('Wird abgeglichen …')
+    const erg = await gleicheBibliothekAb()
+    setBibStand(erg.art === 'nur-hier' ? 'Nur auf diesem Gerät – mit Anmeldung auf allen Geräten' : erg.art === 'fehler' ? erg.meldung : (erg.hinweis ?? 'Auf allen Geräten'))
+    setBibStunden(await ladeBibliothek())
+  }
+  async function oeffneBibliothek() {
+    setBibStunden(await ladeBibliothek().catch(() => []))
+    setBibOffen(true)
+    void bibAbgleichen().catch(() => setBibStand('Keine Verbindung – Bibliothek nur auf diesem Gerät'))
+  }
+  async function legeStundeInBibliothek(von: number, bis: number, angaben: StundenAngaben) {
+    try {
+      const s = neueBibStunde({ ...angaben, format, seiten: buch.seiten.slice(von - 1, bis) })
+      await legeInBibliothek(s)
+      const n = s.seiten.length
+      setMeldung({ text: `„${s.titel}“ (${n === 1 ? '1 Seite' : `${n} Seiten`}) liegt in der Bibliothek.` })
+      void bibAbgleichen().catch(() => undefined)
+    } catch (e) {
+      fehlerMeldung(e)
+    }
+  }
+  function ausBibliothekEinfuegen(s: BibStunde) {
+    if (!hatPlatz()) return
+    setBibOffen(false)
+    fuegeStundeEin(s)
+    void merkeBenutzt(s.id).catch(() => undefined)
+  }
+  async function bibBearbeiten(id: string, e: { titel: string; fach: string; jahrgang: string }) {
+    await bearbeiteBibStunde(id, e)
+    setBibStunden(await ladeBibliothek())
+    void bibAbgleichen().catch(() => undefined)
+  }
+  async function bibLoeschen(id: string) {
+    await loescheBibStunde(id)
+    setBibStunden(await ladeBibliothek())
+    void bibAbgleichen().catch(() => undefined)
   }
   const istStundendatei = (d: File) => d.name.toLowerCase().endsWith(STUNDE_ENDUNG)
   /** Datei aus „Stunde einspielen …“: am Inhalt erkennen (iPad und Mail ändern gern die Endung) */
@@ -1591,6 +1650,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
                 beiOeffnen={() => pdfWahl.current?.click()}
                 beiSpeichern={() => void alsPdf(false)}
                 beiTeilen={() => void alsPdf(true)}
+                beiBibliothek={() => void oeffneBibliothek()}
                 beiStundeSpeichern={() => setStundeOffen(true)}
                 beiStundeEinspielen={() => stundeWahl.current?.click()}
               />
@@ -1775,14 +1835,28 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           beiSchliessen={() => setFreigabeOffen(false)}
         />
       )}
+      {bibOffen && !schueler && (
+        <Bibliotheksfeld
+          stunden={bibStunden}
+          stand={bibStand}
+          fach={bibVorschlag.fach}
+          jahrgang={bibVorschlag.jahrgang}
+          beiEinfuegen={ausBibliothekEinfuegen}
+          beiBearbeiten={(id, e) => void bibBearbeiten(id, e)}
+          beiLoeschen={(id) => void bibLoeschen(id)}
+          beiSchliessen={() => setBibOffen(false)}
+        />
+      )}
       {stundeOffen && !schueler && (
         <Stundenfeld
           seiten={buch.seiten}
           format={format}
           titel={kopf?.titel ?? 'Stunde'}
           namen={klasseId ? klasse?.schueler : undefined}
+          fach={bibVorschlag.fach}
+          jahrgang={bibVorschlag.jahrgang}
           teilbar={teilbarStunde}
-          beiSpeichern={(von, bis, titel, teilen) => void speichereStunde(von, bis, titel, teilen)}
+          beiSpeichern={(von, bis, angaben, ziel) => void speichereStunde(von, bis, angaben, ziel)}
           beiSchliessen={() => setStundeOffen(false)}
         />
       )}

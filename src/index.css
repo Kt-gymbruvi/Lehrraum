@@ -2866,3 +2866,117 @@ input {
   min-height: 3.5rem;
   padding: 0 1.1rem;
 }
+.f-knopf.gefahr {
+  color: var(--leiste); /* hell: weiß auf Rot, dunkel: dunkelgrün auf hellem Rot */
+  background: var(--fehler);
+  border-color: var(--fehler);
+}
+/* ---------- Bibliothek (Etappe B) ---------- */
+.stunde-paar {
+  display: grid;
+  grid-template-columns: 1fr 8rem;
+  gap: 0.6rem;
+}
+.aufklappfeld.bibliotheksfeld {
+  width: min(44rem, 100%);
+  height: min(44rem, calc(100dvh - 2rem));
+}
+.bib-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.bib-kopf .feld-titel {
+  margin: 0;
+}
+.bib-stand {
+  flex: 1;
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.bib-kopf .f-knopf {
+  min-height: 3.5rem;
+  padding: 0 1.1rem;
+}
+.bib-filter {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 0.5rem;
+}
+.bib-filter .unterricht-suche,
+.bib-filter select {
+  min-height: 3.5rem;
+}
+.bib-filter select {
+  max-width: 11rem;
+  padding: 0 0.75rem;
+  font: inherit;
+  color: var(--text);
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+  border-radius: 0.9rem;
+}
+.bib-liste {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bib-eintrag {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+  padding: 0.6rem 0.25rem;
+  border-top: 1px solid var(--linie);
+}
+.bib-eintrag:first-child {
+  border-top: none;
+}
+.bib-eintrag > :first-child {
+  flex: none;
+  border-radius: 0.4rem;
+  box-shadow: var(--blatt-schatten);
+}
+.bib-text,
+.bib-bearbeiten {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.bib-text strong {
+  overflow-wrap: anywhere;
+}
+.bib-text small {
+  font-size: 0.8rem;
+  color: var(--text-2);
+}
+.bib-knoepfe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.2rem;
+}
+.bib-knoepfe .f-knopf,
+.bib-bearbeiten .f-knopf {
+  min-height: 3.5rem;
+  padding: 0 1rem;
+}
+.bib-leer {
+  padding: 1.5rem 0.5rem;
+  text-align: center;
+}
+@media (max-width: 36rem) {
+  .bib-filter {
+    grid-template-columns: 1fr 1fr;
+  }
+  .bib-filter input {
+    grid-column: 1 / -1;
+  }
+  .bib-eintrag > :first-child {
+    display: none;
+  }
+}

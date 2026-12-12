@@ -442,3 +442,11 @@ Drei PDF-Symbole wurden zu einem beschrifteten Knopf „PDF ▾“ mit Menü (En
 - **Eigenes einfaches Format statt ZIP:** Kennung + JSON-Kopf + Bild-Bytes lässt sich in wenigen Zeilen ohne neue Abhängigkeit schreiben und streng prüfen; ZIP brächte Kompression nicht nennenswert weiter (Bilder sind schon komprimiert) und mehr Angriffsfläche beim Lesen.
 - **Unverschlüsselt, mit Hinweis:** Die Datei soll weitergegeben werden können (Kollegium, anderes Gerät ohne Anmeldung). Deshalb Vornamen an Zetteln entfernen und vor Namen der Klasse auf den Seiten warnen, statt zu verschlüsseln. Die verschlüsselte Ablage folgt mit der Bibliothek.
 - **Dateikennungen bleiben beim Einspielen gleich:** Dieselben Bilder werden nicht doppelt abgelegt; Seiten und Elemente bekommen neue Kennungen, damit zweimal eingespielte Stunden unabhängig bleiben.
+
+## 12.12.2026 – Bibliothek der Stunden ohne Migration
+- **Feld im Menü „Datei ▾“, Liste mit Fach/Jahrgang, „In die Bibliothek“ als Hauptknopf** (Entscheidungen der Lehrkraft).
+- **Zeilen `k-stunde-<Kennung>` in `lr_tafeln` statt eigener Tabelle** (Entscheidung der Lehrkraft): keine Migration im Supabase-Dashboard, dieselbe geprüfte Verschlüsselung, Konfliktbehandlung (`lr_tafel_speichern` mit erwarteter Fassung) und dasselbe Aufräumen der Dateien. Die Prüfung der Tabelle (`k-[0-9a-z-]{4,64}`) lässt die Kennung zu; Klassen haben reine Hex-Kennungen, eine Verwechslung ist ausgeschlossen. **Merken:** „k-“ heißt in `lr_tafeln` nicht mehr zwingend „Klasse“ – wer künftig alle `k-`-Zeilen als Klassentafeln behandelt, muss `idAusKennung` beachten.
+- **Auf dem Gerät im Lager `einstellungen`** (Schlüssel `stunde:<Kennung>`) statt in einem neuen Lager: Ein neues Lager bräuchte eine neue Datenbank-Version, und die Startseite öffnet dieselbe Datenbank.
+- **Grabsteine statt Löschen auf dem Server:** Ein anderes Gerät, das die Stunde noch hat, würde sie sonst wieder hochladen.
+- **„Zuletzt benutzt“ nur je Gerät:** Einfügen soll keinen Abgleich und keine neue Fassung auslösen.
+- **Abgleich beim Öffnen des Felds und nach jeder Änderung**, nicht beim Start der Tafel: Die Bibliothek kann groß werden, und im Unterricht soll die Tafel schnell bereit sein.

@@ -1,6 +1,6 @@
 # SPEC – Start-Knöpfe und gespeicherte Stunden
 
-Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappen K und D gebaut und veröffentlicht (12.12.2026)
+Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappen K und D veröffentlicht (12.12.2026), Etappe B gebaut (nicht veröffentlicht)
 Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schritt zum „vorbereiteten Stundenablauf“ (Roadmap Phase 7).
 
 ## Wunsch der Lehrkraft (12.12.2026)
@@ -71,8 +71,26 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 - Bilder, die auf dem Gerät fehlen, werden vom Server nachgeladen; gelingt das nicht, wird die Datei ohne sie
   gespeichert und die Zahl gemeldet.
 
-## Später – Etappe B: Bibliothek
-- Stunden in der App (IndexedDB), verschlüsselt über `lr_…` abgeglichen wie Tafeln; braucht eine Migration.
+## Etappe B – Bibliothek (gebaut; Entscheidungen der Lehrkraft vom 12.12.2026)
+Entscheidungen: Feld im Menü „Datei ▾“; Abgleich wie Tafeln ohne Migration; Liste mit Suche und Fach/Jahrgang;
+„Als Stunde speichern …“ legt in die Bibliothek, Datei und Teilen bleiben als Zusatz.
+- **Eintrag** (`kern/bibliothek.ts`): Kennung, Titel, Fach, Jahrgang (frei, wie bei Klassen), Format, Seiten,
+  erstellt, geändert; `benutztAm` nur auf dem Gerät (sortiert „zuletzt benutzt zuerst“), `geloescht` als Grabstein.
+  Vornamen an Zetteln fallen beim Speichern weg wie bei der Datei.
+- **Auf dem Gerät:** im Lager `einstellungen` unter `stunde:<Kennung>` – keine neue Datenbank-Version (die Startseite
+  öffnet dieselbe Datenbank). Bilder liegen wie bei Tafeln im Lager `dateien`; das Aufräumen berücksichtigt die
+  Bibliothek.
+- **Abgleich:** je Stunde eine Zeile in `lr_tafeln` mit Kennung `k-stunde-<Kennung>` (passt zur vorhandenen Prüfung
+  `k-[0-9a-z-]{4,64}`, keine Migration; Klassen-Kennungen sind reine Hex-Zahlen, es gibt keine Überschneidung).
+  Verschlüsselt mit dem Tafel-Schlüssel (AES-256-GCM), Hülle `lehrraum/bibliothek`. Bilder über `lr-dateien` wie bei
+  Tafeln (gleiche Datei = einmal). Abgleich beim Öffnen des Felds und nach jeder Änderung: neuere Änderung gilt;
+  Gelöschtes bleibt als kleiner Grabstein auf dem Server, damit andere Geräte es auch löschen. Das Aufräumen der
+  Server-Dateien zählt die Bilder der Bibliothek mit.
+- **Feld „Bibliothek“** (Datei ▾ → „Bibliothek …“): Filter Fach und Jahrgang, Suche im Titel, Liste mit Vorschau der
+  ersten Seite, Titel, Fach · Jahrgang · Seiten · Datum; je Eintrag „Einfügen“ (Seiten hinter der aktuellen, ein
+  Befehl), „Bearbeiten“ (Titel, Fach, Jahrgang) und „Löschen“ (zweiter Tipp bestätigt). Stand des Abgleichs oben.
+- **„Als Stunde speichern …“:** zusätzlich Fach und Jahrgang (in der Klassentafel aus der Klasse vorbelegt);
+  Hauptknopf „In die Bibliothek“, daneben „Als Datei“ und „Teilen …“.
 
 ## Offene Risiken
 - Ein Knopf trägt die Kennung eines Quizzes im eigenen Konto: weitergegebene Stunden starten bei Kolleginnen nicht.

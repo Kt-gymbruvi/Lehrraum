@@ -91,6 +91,13 @@ export async function ladeTafelRev(tafel: string): Promise<number> {
   return (data as { rev: number } | null)?.rev ?? 0
 }
 
+/** Fassungen aller Tafeln, deren Kennung mit `praefix` beginnt (Bibliothek: „k-stunde-“) – ohne Inhalt */
+export async function ladeTafelRevs(praefix: string): Promise<{ tafel: string; rev: number }[]> {
+  const { data, error } = await db().from('lr_tafeln').select('tafel, rev').like('tafel', praefix.replace(/[%_\\]/g, '\\$&') + '%')
+  if (error) throw error
+  return (data ?? []) as { tafel: string; rev: number }[]
+}
+
 export async function ladeTafelZeile(tafel: string): Promise<TafelZeile | null> {
   const { data, error } = await db().from('lr_tafeln').select('rev, iv, daten').eq('tafel', tafel).maybeSingle()
   if (error) throw error

@@ -158,7 +158,7 @@ describe('Stunde – in der Tafel', () => {
     const titel = within(feld).getByLabelText('Titel')
     await nutzer.clear(titel)
     await nutzer.type(titel, 'Doppelstunde Zelle')
-    await nutzer.click(within(feld).getByRole('button', { name: 'Speichern' }))
+    await nutzer.click(within(feld).getByRole('button', { name: 'Als Datei' }))
     expect(await screen.findByText('Stunde „Doppelstunde Zelle.lehrraum“ gespeichert.')).toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     expect(probe.aufrufe).toEqual([['ladeHerunter', 'Doppelstunde Zelle.lehrraum']])
@@ -191,11 +191,11 @@ describe('Stunde – in der Tafel', () => {
     const gespeichert = vi.fn()
     render(<Stundenfeld seiten={[seite('1', [text('t', 'Zelle')]), seite('2', [text('t', 'Gruppe Lea')])]} format="16:9" titel="Bio" namen={[{ vorname: 'Lea', nachname: 'Brandt' }]} teilbar={false} beiSpeichern={gespeichert} beiSchliessen={() => undefined} />)
     expect(screen.getByRole('alert')).toHaveTextContent('Auf Seite 2 stehen Namen aus der Klasse')
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Speichern' }))
-    expect(gespeichert).toHaveBeenCalledWith(1, 2, 'Bio', false)
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Als Datei' }))
+    expect(gespeichert).toHaveBeenCalledWith(1, 2, { titel: 'Bio', fach: '', jahrgang: '' }, 'datei')
   })
 
-  it('„Stunde einspielen …“ fügt die Seiten hinter der aktuellen ein, legt Bilder ab; Rückgängig nimmt alles zurück', async () => {
+  it('„Stunde aus Datei …“ fügt die Seiten hinter der aktuellen ein, legt Bilder ab; Rückgängig nimmt alles zurück', async () => {
     const nutzer = userEvent.setup()
     await speichereTafel({ ...neuesTafelbild('Heute'), seiten: [seite('h1', [strich('x')]), seite('h2', [strich('y')])] })
     render(<Tafel />)
@@ -206,7 +206,7 @@ describe('Stunde – in der Tafel', () => {
     const geklickt = vi.fn()
     wahl.addEventListener('click', geklickt)
     await nutzer.click(knopf('Datei'))
-    await nutzer.click(screen.getByRole('menuitem', { name: /Stunde einspielen/ }))
+    await nutzer.click(screen.getByRole('menuitem', { name: /Stunde aus Datei/ }))
     expect(geklickt).toHaveBeenCalledTimes(1)
     await nutzer.upload(wahl, new File([daten as Uint8Array<ArrayBuffer>], 'Zelle.lehrraum'))
     expect(await screen.findByText('„Zelle“: 2 Seiten eingefügt. Die Stunde war für A4 quer gemacht.', { exact: false })).toBeInTheDocument()

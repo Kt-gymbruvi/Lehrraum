@@ -5,11 +5,14 @@
 //                    und Radierer („werkzeugwahl“)
 //   dateien        – Bilder und importierte PDF-Seiten (siehe dateien.ts)
 //   klassen        – Klassen der Lehrkraft (Schlüssel: id)
+//   Die Bibliothek der Stunden liegt in „einstellungen“ unter „stunde:<Kennung>“ – so braucht es keine neue
+//   Datenbank-Version (die Startseite öffnet dieselbe Datenbank).
 // Die Startseite der Plattform liest „klassen“ mit (gleiche Adresse, gleiche Datenbank) – nur lesend.
 import { pruefeAblage, type Ablage } from '../kern/ablage.ts'
 import { neueEinstellungen, pruefeEinstellungen, type Einstellungen } from '../kern/einstellungen.ts'
 import { neueFarbplaetze, pruefeFarbplaetze } from '../kern/farben.ts'
 import { klassenName, pruefeKlasse, type Klasse } from '../kern/klassen.ts'
+import { pruefeBibStunde, zumSpeichern, type BibStunde } from '../kern/bibliothek.ts'
 import { neuesTafelbild, pruefeTafel, type Tafelbild } from '../kern/modell.ts'
 
 import { datenbankName, istGast, leereGastDatenbank } from './gast.ts'
@@ -180,6 +183,22 @@ export function oeffneKlassenTafel(klasseId: string): Promise<Tafelbild | null> 
 }
 
 /** Bittet den Browser, den Speicher dieser Seite nicht von sich aus zu leeren. */
+// ---------- Bibliothek der Stunden (Etappe B) ----------
+const BIB = 'stunde:'
+const bibBereich = () => IDBKeyRange.bound(BIB, BIB + '\uffff')
+
+/** Alle Stunden der Bibliothek auf diesem Gerät, auch Grabsteine */
+export async function ladeBibliothekLokal(): Promise<BibStunde[]> {
+  const alle = await vorgang<unknown[]>('einstellungen', 'readonly', (l) => l.getAll(bibBereich()))
+  return alle.flatMap((x) => pruefeBibStunde(x) ?? [])
+}
+export async function ladeBibStundeLokal(id: string): Promise<BibStunde | null> {
+  return pruefeBibStunde(await vorgang<unknown>('einstellungen', 'readonly', (l) => l.get(BIB + id)))
+}
+export async function speichereBibStundeLokal(s: BibStunde): Promise<void> {
+  await vorgang('einstellungen', 'readwrite', (l) => l.put(zumSpeichern(s), BIB + s.id))
+}
+
 export async function bitteUmDauerhaftenSpeicher(): Promise<boolean> {
   try {
     return (await navigator.storage?.persist?.()) ?? false

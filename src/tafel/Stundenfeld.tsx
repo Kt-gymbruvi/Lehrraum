@@ -1,13 +1,17 @@
 // Feld „Als Stunde speichern“ (SPEC-stunden-und-startknoepfe, Etappe D; Entscheidung der Lehrkraft: von–bis mit
-// Vorschau). Titel, Seiten von–bis (voreingestellt: alle), kleine Vorschauen der gewählten Seiten, Hinweise zum
-// Datenschutz – die Datei ist nicht verschlüsselt. Gepackt und gespeichert wird in `Tafel.tsx`.
+// Vorschau). Titel, Fach, Jahrgang, Seiten von–bis (voreingestellt: alle), kleine Vorschauen der gewählten Seiten.
+// Hauptknopf „In die Bibliothek“ (Etappe B, verschlüsselt abgeglichen), daneben „Als Datei“ und „Teilen …“ (die Datei
+// ist nicht verschlüsselt). Gepackt und gespeichert wird in `Tafel.tsx`.
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { benutzteDateien, type Format, type Seite } from '../kern/modell.ts'
+import { BIB_GRENZEN } from '../kern/bibliothek.ts'
 import { seitenBereich, seitenMitNamen } from '../kern/stunde.ts'
 import { Vorschau } from './Seitenuebersicht.tsx'
 
 /** So viele Vorschauen zeigt das Feld höchstens (der Rest wird gezählt) */
 const VORSCHAUEN = 12
+
+export type StundenAngaben = { titel: string; fach: string; jahrgang: string }
 
 type Props = {
   seiten: Seite[]
@@ -15,13 +19,18 @@ type Props = {
   titel: string
   /** Namen der Klasse (Klassentafel) – für den Hinweis, wenn sie auf einer Seite stehen */
   namen?: readonly { vorname: string; nachname: string }[]
+  /** Vorbelegung (Klassentafel: aus der Klasse) */
+  fach?: string
+  jahrgang?: string
   teilbar: boolean
-  beiSpeichern: (von: number, bis: number, titel: string, teilen: boolean) => void
+  beiSpeichern: (von: number, bis: number, angaben: StundenAngaben, ziel: 'bibliothek' | 'datei' | 'teilen') => void
   beiSchliessen: () => void
 }
 
-export function Stundenfeld({ seiten, format, titel: vorTitel, namen = [], teilbar, beiSpeichern, beiSchliessen }: Props) {
+export function Stundenfeld({ seiten, format, titel: vorTitel, namen = [], fach: vorFach = '', jahrgang: vorJahrgang = '', teilbar, beiSpeichern, beiSchliessen }: Props) {
   const [titel, setTitel] = useState(vorTitel)
+  const [fach, setFach] = useState(vorFach)
+  const [jahrgang, setJahrgang] = useState(vorJahrgang)
   const [von, setVon] = useState(1)
   const [bis, setBis] = useState(seiten.length)
   const feld = useRef<HTMLDivElement>(null)
@@ -41,7 +50,7 @@ export function Stundenfeld({ seiten, format, titel: vorTitel, namen = [], teilb
     return () => window.removeEventListener('keydown', taste)
   }, [])
 
-  const speichern = (teilen: boolean) => beiSpeichern(bereich.von, bereich.bis, titel.trim() || vorTitel, teilen)
+  const speichern = (ziel: 'bibliothek' | 'datei' | 'teilen') => beiSpeichern(bereich.von, bereich.bis, { titel: titel.trim() || vorTitel, fach: fach.trim(), jahrgang: jahrgang.trim() }, ziel)
   const anzahl = bereich.bis - bereich.von + 1
 
   return (
@@ -52,8 +61,18 @@ export function Stundenfeld({ seiten, format, titel: vorTitel, namen = [], teilb
         </p>
         <label className="stunde-zeile">
           <span>Titel</span>
-          <input className="unterricht-suche" value={titel} maxLength={200} onChange={(e) => setTitel(e.target.value)} placeholder="z. B. Doppelstunde Zellorganellen" />
+          <input className="unterricht-suche" value={titel} maxLength={BIB_GRENZEN.titel} onChange={(e) => setTitel(e.target.value)} placeholder="z. B. Doppelstunde Zellorganellen" />
         </label>
+        <div className="stunde-paar">
+          <label className="stunde-zeile">
+            <span>Fach</span>
+            <input className="unterricht-suche" value={fach} maxLength={BIB_GRENZEN.fach} onChange={(e) => setFach(e.target.value)} placeholder="z. B. Biologie" />
+          </label>
+          <label className="stunde-zeile">
+            <span>Jahrgang</span>
+            <input className="unterricht-suche" value={jahrgang} maxLength={BIB_GRENZEN.jahrgang} onChange={(e) => setJahrgang(e.target.value)} placeholder="z. B. 7" />
+          </label>
+        </div>
         <div className="stunde-zeile stunde-bereich">
           <label>
             <span>Seite</span>
@@ -91,21 +110,24 @@ export function Stundenfeld({ seiten, format, titel: vorTitel, namen = [], teilb
         </ol>
         {mitNamen.length > 0 && (
           <p className="unterricht-hinweis stunde-warnung" role="alert">
-            Auf {mitNamen.length === 1 ? `Seite ${mitNamen[0]}` : `den Seiten ${mitNamen.join(', ')}`} stehen Namen aus der Klasse. Die Datei ist nicht verschlüsselt – Namen besser vorher entfernen.
+            Auf {mitNamen.length === 1 ? `Seite ${mitNamen[0]}` : `den Seiten ${mitNamen.join(', ')}`} stehen Namen aus der Klasse. In der Bibliothek ist das verschlüsselt – vor dem Weitergeben als Datei die Namen besser entfernen.
           </p>
         )}
-        <p className="unterricht-hinweis">Die Datei ist nicht verschlüsselt. Vornamen an eingeschickten Zetteln werden weggelassen; Start-Knöpfe starten nur in deinem Konto.</p>
+        <p className="unterricht-hinweis">Die Bibliothek ist verschlüsselt auf deinen Geräten. Eine Datei ist nicht verschlüsselt – zum Weitergeben. Vornamen an eingeschickten Zetteln werden weggelassen; Start-Knöpfe starten nur in deinem Konto.</p>
         <div className="stunde-knoepfe">
           <button type="button" className="f-knopf" onClick={beiSchliessen}>
             Abbrechen
           </button>
           {teilbar && (
-            <button type="button" className="f-knopf" onClick={() => speichern(true)}>
+            <button type="button" className="f-knopf" onClick={() => speichern('teilen')}>
               Teilen …
             </button>
           )}
-          <button type="button" className="f-knopf haupt" onClick={() => speichern(false)}>
-            Speichern
+          <button type="button" className="f-knopf" onClick={() => speichern('datei')}>
+            Als Datei
+          </button>
+          <button type="button" className="f-knopf haupt" onClick={() => speichern('bibliothek')}>
+            In die Bibliothek
           </button>
         </div>
       </div>

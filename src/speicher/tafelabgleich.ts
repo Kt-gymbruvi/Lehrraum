@@ -9,7 +9,8 @@ import { STANDARD_EINSTELLUNGEN } from '../kern/einstellungen.ts'
 import { benutzteDateien, MAX_SEITEN, neueId, pruefeTafel, TAFEL_SCHEMA, TAFEL_VERSION, type Seite, type Tafelbild } from '../kern/modell.ts'
 import { b64, unb64 } from '../kern/tresor.ts'
 import { abgleichInfo, gleicheAb, tafelSchluessel, warteAufTafelSchluessel } from './abgleich.ts'
-import { ladeAlleTafeln, vorgang } from './datenbank.ts'
+import { BIB_VERSION, idAusKennung, pruefeBibStunde, zumSpeichern, type BibStunde } from '../kern/bibliothek.ts'
+import { ladeAlleTafeln, ladeBibliothekLokal, vorgang } from './datenbank.ts'
 import { ladeDateiEintrag, setzeNachladen, type Datei } from './dateien.ts'
 import {
   holeDatei,
@@ -61,17 +62,26 @@ async function packe(key: CryptoKey, t: Inhalt): Promise<{ iv: string; daten: st
   return { iv: b64(iv), daten: b64(ct) }
 }
 
-class Unlesbar extends Error {}
-class ZuNeu extends Error {}
+export class Unlesbar extends Error {}
+export class ZuNeu extends Error {}
 
-/** Entschlüsselt und prüft eine Tafel vom Server */
-async function packeAus(key: CryptoKey, z: TafelZeile): Promise<Inhalt> {
-  let roh: unknown
+/** Beliebige Daten als JSON verschlüsseln (für die Bibliothek; Tafeln nutzen `packe`) */
+export async function verschluesseleJson(key: CryptoKey, daten: unknown): Promise<{ iv: string; daten: string }> {
+  const { iv, ct } = await verschluessele(key, text.encode(JSON.stringify(daten)))
+  return { iv: b64(iv), daten: b64(ct) }
+}
+/** Gegenstück zu `verschluesseleJson`; wirft `Unlesbar` */
+export async function entschluesseleJson(key: CryptoKey, z: Pick<TafelZeile, 'iv' | 'daten'>): Promise<unknown> {
   try {
-    roh = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(z.iv) }, key, unb64(z.daten))))
+    return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(z.iv) }, key, unb64(z.daten))))
   } catch {
     throw new Unlesbar()
   }
+}
+
+/** Entschlüsselt und prüft eine Tafel vom Server */
+async function packeAus(key: CryptoKey, z: TafelZeile): Promise<Inhalt> {
+  const roh = await entschluesseleJson(key, z)
   const v = roh as Verpackt
   if (typeof v !== 'object' || v === null || v.schema !== 'lehrraum/tafel') throw new Unlesbar()
   if (typeof v.version !== 'number' || v.version > TAFEL_VERSION) throw new ZuNeu()
@@ -91,6 +101,27 @@ async function packeAus(key: CryptoKey, z: TafelZeile): Promise<Inhalt> {
     seiten: t.seiten,
     geaendertAm: typeof v.inhalt.geaendertAm === 'string' ? v.inhalt.geaendertAm : '',
   }
+}
+
+// ---------- Hülle der Bibliothek (Zeilen `k-stunde-…`, SPEC-stunden-und-startknoepfe Etappe B) ----------
+type BibHuelle = { schema: 'lehrraum/bibliothek'; version: number; stunde: unknown }
+
+/** Verschlüsselt eine Stunde der Bibliothek (ohne `benutztAm`, das bleibt je Gerät) */
+export async function packeBib(key: CryptoKey, s: BibStunde): Promise<{ iv: string; daten: string }> {
+  const { benutztAm: _b, ...stunde } = zumSpeichern(s)
+  const h: BibHuelle = { schema: 'lehrraum/bibliothek', version: BIB_VERSION, stunde }
+  return verschluesseleJson(key, h)
+}
+
+/** Entschlüsselt und prüft eine Stunde vom Server; wirft `Unlesbar` bzw. `ZuNeu` */
+export async function packeBibAus(key: CryptoKey, z: Pick<TafelZeile, 'iv' | 'daten'>): Promise<BibStunde> {
+  const h = (await entschluesseleJson(key, z)) as BibHuelle
+  if (typeof h !== 'object' || h === null || h.schema !== 'lehrraum/bibliothek' || typeof h.version !== 'number') throw new Unlesbar()
+  const st = h.stunde as { tafelVersion?: unknown; version?: unknown } | null
+  if (h.version > BIB_VERSION || (typeof st?.tafelVersion === 'number' && st.tafelVersion > TAFEL_VERSION) || (typeof st?.version === 'number' && st.version > BIB_VERSION)) throw new ZuNeu()
+  const s = pruefeBibStunde(h.stunde)
+  if (!s) throw new Unlesbar()
+  return s
 }
 
 /** Prüfsumme des Inhalts (ohne Zeitpunkt): gleich ⇔ nichts geändert */
@@ -140,7 +171,7 @@ async function packeDateiAus(key: CryptoKey, id: string, b: Blob): Promise<Datei
  * mit `gegenServer` wird stattdessen nachgesehen, was dort wirklich liegt – fehlt etwas, das hier als hochgeladen
  * vermerkt ist, geht es noch einmal hoch.
  */
-async function ladeDateienHoch(key: CryptoKey, seiten: Seite[], gegenServer = false) {
+export async function ladeDateienHoch(key: CryptoKey, seiten: Seite[], gegenServer = false) {
   const schon = gegenServer ? new Set((await listeDateien()).map((d) => d.name)) : await ladeHochgeladen()
   const neu: string[] = []
   for (const id of benutzteDateien(seiten)) {
@@ -231,17 +262,24 @@ const GLEICHZEITIG: Ergebnis = { art: 'fehler', meldung: 'Mehrere Geräte speich
  * Gleicht eine Tafel ab: lädt die eigene Änderung hoch bzw. liefert den neueren Stand vom Server.
  * `lokal` ist der zuletzt hier gespeicherte Stand.
  */
+/** Tafel-Schlüssel zum Abgleichen – oder warum es keinen gibt (ohne Server, Anmeldung oder Passwort; Fehler) */
+export async function abgleichSchluessel(): Promise<CryptoKey | 'nur-hier' | 'fehler'> {
+  if (!serverVorhanden() || !(await istAngemeldet())) return 'nur-hier'
+  let keyP = tafelSchluessel()
+  if (!keyP) {
+    await gleicheAb()
+    keyP = tafelSchluessel()
+  }
+  if (!keyP) return abgleichInfo().stand === 'fehler' ? 'fehler' : 'nur-hier'
+  return keyP
+}
+
 export async function gleicheTafelAb(kennung: string, lokal: Tafelbild): Promise<Ergebnis> {
   if (!serverVorhanden()) return { art: 'nur-hier' }
   try {
-    if (!(await istAngemeldet())) return { art: 'nur-hier' }
-    let keyP = tafelSchluessel()
-    if (!keyP) {
-      await gleicheAb()
-      keyP = tafelSchluessel()
-    }
-    if (!keyP) return abgleichInfo().stand === 'fehler' ? KEINE_VERBINDUNG : { art: 'nur-hier' }
-    const key = await keyP
+    const key = await abgleichSchluessel()
+    if (key === 'nur-hier') return { art: 'nur-hier' }
+    if (key === 'fehler') return KEINE_VERBINDUNG
     const pruef = await pruefsumme(lokal)
     // Einmal je Sitzung: Liegen alle Bilder und PDF-Seiten dieser Tafel wirklich auf dem Server?
     if (!geprueft.has(kennung)) {
@@ -346,10 +384,12 @@ export async function raeumeServerAuf(jetzt = Date.now()): Promise<number> {
     const keyP = tafelSchluessel()
     if (!serverVorhanden() || !keyP || !(await istAngemeldet())) return 0
     const key = await keyP
-    const benutzt = benutzteDateien((await ladeAlleTafeln()).flatMap((t) => t.seiten))
+    const benutzt = benutzteDateien([...(await ladeAlleTafeln()), ...(await ladeBibliothekLokal())].flatMap((t) => t.seiten))
     for (const z of await ladeAlleTafelZeilen()) {
       try {
-        for (const id of benutzteDateien((await packeAus(key, z)).seiten)) benutzt.add(id)
+        // Zeilen der Bibliothek (`k-stunde-…`) haben eine eigene Hülle
+        const seiten = idAusKennung(z.tafel) ? (await packeBibAus(key, z)).seiten : (await packeAus(key, z)).seiten
+        for (const id of benutzteDateien(seiten)) benutzt.add(id)
       } catch {
         return 0 // eine Tafel ist nicht lesbar: lieber nichts löschen
       }
