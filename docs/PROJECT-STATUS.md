@@ -1,7 +1,7 @@
 # Projektstand – Lehrraum
 
-Stand: 12.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 12.12.2026 mit dem Rückweg aus Lernangeboten zur Tafel, davor dem Lernangebot-Knopf (Datenmodell Version 19 – auf jedem Gerät einmal neu laden), davor der Bibliothek der Stunden, davor mit Start-Knöpfen und „Stunde als Datei“ (Datenmodell Version 18 – auf jedem Gerät einmal neu laden), davor mit der entlasteten Kopfzeile („PDF ▾“, Zoom „47 % ▾“), davor 11.12.2026 „Namen freigeben“ bei Mitmachen (davor „Seiten an Gruppen verteilen“ G1–G4, Migration 021 laut Lehrkraft ausgeführt), Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
-Tests: 51 Testdateien, 690 Tests (grün; 1 wackelt gelegentlich unter Last, siehe unten) (`npm test`); Build grün (`npm run build`).
+Stand: 12.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 12.12.2026 mit dem PDF-Export für Schüler, davor dem Rückweg aus Lernangeboten zur Tafel, davor dem Lernangebot-Knopf (Datenmodell Version 19 – auf jedem Gerät einmal neu laden), davor der Bibliothek der Stunden, davor mit Start-Knöpfen und „Stunde als Datei“ (Datenmodell Version 18 – auf jedem Gerät einmal neu laden), davor mit der entlasteten Kopfzeile („PDF ▾“, Zoom „47 % ▾“), davor 11.12.2026 „Namen freigeben“ bei Mitmachen (davor „Seiten an Gruppen verteilen“ G1–G4, Migration 021 laut Lehrkraft ausgeführt), Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
+Tests: 52 Testdateien, 700 Tests (grün; 1 wackelt gelegentlich unter Last, siehe unten) (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen merken) sind veröffentlicht, am Gerät aber noch nicht geprüft.
@@ -10,7 +10,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
-## Schülerseite als PDF – 12.12.2026 (nicht veröffentlicht, Zweig `claude/loving-ptolemy-1ib7bd`)
+## Schülerseite als PDF – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Wunsch der Lehrkraft:** Schüler sollen ihre bearbeitete Seite (z. B. auf einem PDF) als PDF in GoodNotes o. Ä. übernehmen können. Entscheidung: jederzeit, ohne Freigabe der Lehrkraft.
 - **Bedienung (Schüler):** Knopf „PDF“ in der Kopfzeile (auf schmalen Bildschirmen nur das Symbol). Teilen-Menü, wo das Gerät es kann, sonst Download `<Klasse>-<Datum>.pdf`. Bei verteilten Seiten alle Seiten der Gruppe. Geht auch nach Ablauf der Zeit. Nichts geht an den Server.
 - Geändert: `schueler/Mitmachen.tsx`, `schueler/schueler.css`.
@@ -18,7 +18,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 - **Nicht geprüft:** im Browser (Schülerseite braucht einen nachgestellten Server), echtes PDF mit PDF-Hintergrund vom Schülergerät, Teilen-Menü in Safari am iPad/iPhone und Übergabe an GoodNotes, Platz in der Kopfzeile am Handy.
 - **Nächster Schritt:** in der Prüfliste Teil B mitprüfen (Punkt ergänzt).
 
-## Prüfliste am echten Gerät – 12.12.2026 (nicht veröffentlicht, nur Dokumentation)
+## Prüfliste am echten Gerät – 12.12.2026 (veröffentlicht, nur Dokumentation)
 - Neu `docs/PRUEFLISTE-GERAETE.md`: alle bisher „nicht geprüften“ Punkte als Checkliste (Teil A iPad ca. 20 Min., B Mitmachen mit Handy, C SMART Board), Rückmeldung mit ✅/❌.
 - Weitere Vorschläge aus der Durchsicht (noch nicht beauftragt): Hinweis „Neue Fassung – neu laden“; Hauptpaket (943 kB, 287 kB gepackt) teilweise erst bei Bedarf laden; Kopfzeile/Kapsel auf schmalen Bildschirmen; wackelnden Test `seiten-formen.test.tsx` beheben.
 - **Nächster Schritt:** Lehrkraft arbeitet Teil A ab; je ❌ eine Behebung.
