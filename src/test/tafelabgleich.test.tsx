@@ -6,7 +6,7 @@ import { Blob as NodeBlob } from 'node:buffer'
 import { IDBFactory } from 'fake-indexeddb'
 import { neueSeite, neuesTafelbild, TAFEL_VERSION, type Bild, type Strich, type Tafelbild } from '../kern/modell.ts'
 import { b64 } from '../kern/tresor.ts'
-import { entsperre, tafelSchluessel } from '../speicher/abgleich.ts'
+import { abgleichInfo, beiAbgleich, entsperre, gleicheAb, tafelSchluessel } from '../speicher/abgleich.ts'
 import { ladeTafel, schliesseFuerTests, speichereTafel } from '../speicher/datenbank.ts'
 import { ladeDatei, speichereDatei } from '../speicher/dateien.ts'
 import { gleicheTafelAb, raeumeServerAuf, type Ergebnis } from '../speicher/tafelabgleich.ts'
@@ -180,6 +180,22 @@ describe('Bilder und PDF-Seiten', () => {
     const geholt = await ladeDatei(id)
     expect(geholt?.type).toBe('image/png')
     expect(await geholt?.text()).toBe('BILD-INHALT')
+  }, 30_000)
+
+  it('kommen auch, wenn sie gefragt werden, während der Abgleich noch läuft (Öffnen der Tafel)', async () => {
+    const id = await speichereDatei(new Blob(['PDF-SEITE'], { type: 'image/jpeg' }))
+    const t = { ...neuesTafelbild(), seiten: [neueSeite([{ art: 'bild', id: 'b', x: 0, y: 0, b: 1, h: 1, dateiId: id } as Bild])], geaendertAm: '2026-11-14T10:00:00Z' }
+    await gleicheTafelAb('frei', t)
+    await geraetWechseln()
+    // wie beim Öffnen einer Klassentafel: ein Abgleich startet, die Fläche fragt gleichzeitig nach dem Bild
+    const laeuft = new Promise<void>((ok) => {
+      const ab = beiAbgleich((i) => i.stand === 'laeuft' && (ab(), ok()))
+    })
+    void gleicheAb()
+    await laeuft
+    expect(abgleichInfo().stand).toBe('laeuft')
+    const geholt = await ladeDatei(id)
+    expect(await geholt?.text()).toBe('PDF-SEITE')
   }, 30_000)
 
   it('räumt auf dem Server nur ungebrauchte, ältere Dateien weg', async () => {

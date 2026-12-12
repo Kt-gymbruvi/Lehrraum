@@ -8,7 +8,7 @@
 import { STANDARD_EINSTELLUNGEN } from '../kern/einstellungen.ts'
 import { benutzteDateien, MAX_SEITEN, neueId, pruefeTafel, TAFEL_SCHEMA, TAFEL_VERSION, type Seite, type Tafelbild } from '../kern/modell.ts'
 import { b64, unb64 } from '../kern/tresor.ts'
-import { abgleichInfo, gleicheAb, tafelSchluessel } from './abgleich.ts'
+import { abgleichInfo, gleicheAb, tafelSchluessel, warteAufTafelSchluessel } from './abgleich.ts'
 import { ladeAlleTafeln, vorgang } from './datenbank.ts'
 import { ladeDateiEintrag, setzeNachladen, type Datei } from './dateien.ts'
 import {
@@ -149,10 +149,10 @@ async function ladeDateienHoch(key: CryptoKey, seiten: Seite[]) {
   if (neu.length) await vorgang('einstellungen', 'readwrite', (l) => l.put([...schon, ...neu].slice(-5000), HOCHGELADEN))
 }
 
-// Fehlende Dateien beim Zeichnen vom Server holen
+// Fehlende Dateien beim Zeichnen vom Server holen – auch wenn der Schlüssel gerade erst geladen wird
 setzeNachladen(async (id) => {
   if (!serverVorhanden()) return null
-  const key = await tafelSchluessel()
+  const key = await warteAufTafelSchluessel()
   if (!key) return null
   const b = await holeDatei(id)
   return b ? packeDateiAus(key, id, b) : null
