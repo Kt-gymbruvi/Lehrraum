@@ -435,7 +435,7 @@ describe('Freigabefenster', () => {
       await nutzer.click(await screen.findByRole('button', { name: '„Einstieg Zelle“ starten' }))
       await waitFor(() => expect(funkStand.gesetzt).toEqual(['654321']))
       expect(oeffne).toHaveBeenCalledWith('', '_blank')
-      expect(tab.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF_ID}`)
+      expect(tab.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF_ID}?tafel=${k.id}`) // Rückweg zur Klassentafel
       expect(funkStand.gestartet).toEqual([KF_ID.replace('0f', 'aa')])
       const bereich = screen.getByRole('region', { name: 'Klassenfunk' })
       expect(await within(bereich).findByText(/PIN 654321/)).toBeInTheDocument()
@@ -467,7 +467,8 @@ describe('Freigabefenster', () => {
     const tab = { location: { href: '' }, close: vi.fn() }
     const oeffne = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
     try {
-      zeige(klasse())
+      const k = klasse()
+      zeige(k)
       const nutzer = userEvent.setup()
       await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
       await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
@@ -476,7 +477,7 @@ describe('Freigabefenster', () => {
       await nutzer.click(await within(bereich).findByRole('button', { name: '„Zellorganellen“ starten' }))
       await waitFor(() => expect(quizStand.gesetzt).toEqual(['246810']))
       expect(quizStand.gestartet).toEqual([[QZ_QUIZ, 'klassisch', null]])
-      expect(tab.location.href).toBe(`/Quizzo/#/leiten/spiel/${QZ_SPIEL}`)
+      expect(tab.location.href).toBe(`/Quizzo/#/leiten/spiel/${QZ_SPIEL}?tafel=${k.id}`) // Rückweg zur Klassentafel
       expect(await within(bereich).findByText(/„Zellorganellen“ · PIN 246810/)).toBeInTheDocument()
       expect(within(bereich).getByRole('button', { name: 'Am Beamer öffnen' })).toBeInTheDocument()
       expect(funkStand.gesetzt).toEqual([]) // Klassenfunk unberührt

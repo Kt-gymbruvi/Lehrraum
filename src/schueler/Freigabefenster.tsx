@@ -702,8 +702,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 arbeitet={arbeitet}
                 beiAendern={(neu) => void aendereMaterial(neu)}
               />
-              <Klassenfunkwahl pin={funkPin} arbeitet={arbeitet} beiPin={aendereFunk} />
-              <Quizzowahl pin={quizPin} arbeitet={arbeitet} beiPin={aendereQuiz} />
+              <Klassenfunkwahl klasseId={klasse.id} pin={funkPin} arbeitet={arbeitet} beiPin={aendereFunk} />
+              <Quizzowahl klasseId={klasse.id} pin={quizPin} arbeitet={arbeitet} beiPin={aendereQuiz} />
               {materialMeldung && (
                 <p className="schueler-hinweis" role="alert">
                   {materialMeldung}

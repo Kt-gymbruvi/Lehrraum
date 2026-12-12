@@ -2,11 +2,13 @@
 // eigenes Quiz wählen → Spiel starten → Lobby im neuen Tab; die Spiel-PIN geht an die Schülergeräte der Freigabe.
 // Teams gibt es über „Unterricht“ → Quizzo (die PIN kommt auch dann an die Freigabe).
 import { useEffect, useState } from 'react'
-import { filtereNachTitel, pruefeLaufendeSpiele, pruefeQuizze, pruefeSpiel, quizzoLeiten, sortiereQuizze, type LaufendesSpiel, type Quiz } from '../kern/quizzo.ts'
+import { filtereNachTitel, pruefeLaufendeSpiele, pruefeQuizze, pruefeSpiel, quizzoLeiten, mitRueckweg, sortiereQuizze, type LaufendesSpiel, type Quiz } from '../kern/quizzo.ts'
 import { fehlerText, ladeQuizze, ladeQuizzoSpiele, merkeQuizBenutzt, starteQuizzo } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 
 type Props = {
+  /** Klasse der Tafel: Quizzo bzw. Klassenfunk zeigen damit „‹ Tafel“ (Etappe S8) */
+  klasseId?: string
   /** Spiel-PIN an der Freigabe (vom Server), sonst null */
   pin: string | null
   arbeitet: boolean
@@ -19,7 +21,7 @@ function neuerTab(): Window | null {
   return window.open('', '_blank')
 }
 
-export function Quizzowahl({ pin, arbeitet, beiPin }: Props) {
+export function Quizzowahl({ klasseId, pin, arbeitet, beiPin }: Props) {
   const [offen, setOffen] = useState(false)
   const [quizze, setQuizze] = useState<Quiz[] | null>(null)
   const [laufend, setLaufend] = useState<LaufendesSpiel[]>([])
@@ -59,7 +61,7 @@ export function Quizzowahl({ pin, arbeitet, beiPin }: Props) {
       void merkeQuizBenutzt(q.id)
       pin = spiel.pin
       setLaufend((l) => [{ id: spiel.id, pin, titel: q.titel }, ...l])
-      if (tab) tab.location.href = quizzoLeiten(spiel.id)
+      if (tab) tab.location.href = mitRueckweg(quizzoLeiten(spiel.id), klasseId)
     } catch (e) {
       tab?.close()
       setFehler(fehlerText(e))
@@ -89,7 +91,7 @@ export function Quizzowahl({ pin, arbeitet, beiPin }: Props) {
 
   const zeigeAmBeamer = (s: LaufendesSpiel) => {
     const tab = neuerTab()
-    if (tab) tab.location.href = quizzoLeiten(s.id)
+    if (tab) tab.location.href = mitRueckweg(quizzoLeiten(s.id), klasseId)
   }
 
   const gefiltert = quizze ? filtereNachTitel(quizze, suche) : []

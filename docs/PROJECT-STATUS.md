@@ -10,6 +10,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
+## Rückweg zur Tafel aus Quizzo und Klassenfunk vervollständigt – 12.12.2026 (nicht veröffentlicht, Zweig `claude/loving-ptolemy-1ib7bd`)
+- **Rückmeldung der Lehrkraft:** Aus den Übersichten von Quizzo und Klassenfunk kommt man nicht zurück auf die Tafel.
+- **Ursache:** (1) Die Starts im Fenster „Mitmachen“ (`Quizzowahl`, `Klassenfunkwahl`: Starten, „Am Beamer öffnen“) und die Links „Quizzo öffnen“/„Klassenfunk öffnen“ im Feld „Unterricht“ gaben kein `?tafel=` mit – dort fehlte „‹ Tafel“, und „Beenden“ führte in die Übersicht. (2) In Quizzo und Klassenfunk gab es „‹ Tafel“ nur in der Beamer-Ansicht, nicht in der Übersicht.
+- **Behoben (Entscheidung der Lehrkraft: beides):** Lehrraum hängt überall `mitRueckweg` an; Quizzo und Klassenfunk zeigen „‹ Tafel“ jetzt in der Kopfzeile aller Lehrkraft-Seiten (`LehrkraftKopf`), wenn der Tab aus der Tafel kam (eigene kleine Etappe in beiden Repos, gleicher Zweig).
+- **Getestet:** Lehrraum 707 Tests grün (Erwartungen in `freigabe.test.tsx`, `unterricht.test.tsx` angepasst), Quizzo 402 (2 neue), Klassenfunk 57 (2 neue); alle Builds grün. **Nicht geprüft:** im Browser, Safari am iPad (Tab schließen).
+
 ## Quizzo über Mitmachen (SPEC-unterricht-steuern, Etappe S9) – 12.12.2026 (veröffentlicht 12.12.2026; Migration 024 laut Lehrkraft am 12.12.2026 ausgeführt)
 - **Wunsch der Lehrkraft:** Quizzo wie den Klassenfunk bei laufendem Mitmachen auf die Schülergeräte bringen. Entscheidungen: immer (gleich wo gestartet), Spitzname selbst tippen, als Blatt über der Seite.
 - **Lehrkraft:** Quiz starten über „Unterricht“, einen Quizzo-Knopf auf der Tafel oder neu im Fenster „Mitmachen“ (Bereich „Quizzo“: Quiz wählen, laufendes Spiel dazuholen, „Am Beamer öffnen“, „Für Schüler ausblenden“). Läuft in der Klasse eine Freigabe, bekommt sie die Spiel-PIN.

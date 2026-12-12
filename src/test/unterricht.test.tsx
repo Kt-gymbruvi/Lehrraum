@@ -211,7 +211,7 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     expect(await screen.findByText(/Nicht angemeldet/)).toBeInTheDocument()
     expect(screen.queryByRole('list')).toBeNull()
     await nutzer.click(screen.getByRole('button', { name: /Klassenfunk öffnen/ }))
-    expect(oeffne).toHaveBeenLastCalledWith('/Klassenfunk/#/leiten', '_blank', 'noopener')
+    expect(oeffne).toHaveBeenLastCalledWith('/Klassenfunk/#/leiten?tafel=frei', '_blank', 'noopener')
   })
 
   it('Lernangebot am Beamer: passend zum Jahrgang, abschaltbar, öffnet im neuen Tab mit Rückweg zur Klassentafel', async () => {

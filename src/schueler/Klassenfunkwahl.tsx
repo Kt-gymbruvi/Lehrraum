@@ -2,10 +2,13 @@
 // Präsentation wählen → Sitzung starten → Beamer-Ansicht im neuen Tab; die PIN geht an die Schülergeräte der Freigabe.
 import { useEffect, useState } from 'react'
 import { klassenfunkLeiten, pruefePraesentationen, pruefeSitzungen, type KlassenfunkSitzung, type Praesentation } from '../kern/klassenfunk.ts'
+import { mitRueckweg } from '../kern/quizzo.ts'
 import { fehlerText, ladeKlassenfunkPraesentationen, ladeKlassenfunkSitzungen, starteKlassenfunk } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 
 type Props = {
+  /** Klasse der Tafel: Quizzo bzw. Klassenfunk zeigen damit „‹ Tafel“ (Etappe S8) */
+  klasseId?: string
   /** PIN an der Freigabe (vom Server), sonst null */
   pin: string | null
   arbeitet: boolean
@@ -18,7 +21,7 @@ function neuerTab(): Window | null {
   return window.open('', '_blank')
 }
 
-export function Klassenfunkwahl({ pin, arbeitet, beiPin }: Props) {
+export function Klassenfunkwahl({ klasseId, pin, arbeitet, beiPin }: Props) {
   const [offen, setOffen] = useState(false)
   const [praes, setPraes] = useState<Praesentation[] | null>(null)
   const [laufend, setLaufend] = useState<KlassenfunkSitzung[]>([])
@@ -54,7 +57,7 @@ export function Klassenfunkwahl({ pin, arbeitet, beiPin }: Props) {
       const s = pruefeSitzungen([{ ...(await starteKlassenfunk(p.id) as object), titel: p.titel }])[0]
       if (!s) throw new Error('Der Klassenfunk hat keine Sitzung gestartet.')
       setLaufend((l) => [s, ...l])
-      if (tab) tab.location.href = klassenfunkLeiten(s.id)
+      if (tab) tab.location.href = mitRueckweg(klassenfunkLeiten(s.id), klasseId)
       await beiPin(s.pin)
       setOffen(false)
     } catch (e) {
@@ -77,7 +80,7 @@ export function Klassenfunkwahl({ pin, arbeitet, beiPin }: Props) {
 
   const zeigeAmBeamer = (s: KlassenfunkSitzung) => {
     const tab = neuerTab()
-    if (tab) tab.location.href = klassenfunkLeiten(s.id)
+    if (tab) tab.location.href = mitRueckweg(klassenfunkLeiten(s.id), klasseId)
   }
 
   return (

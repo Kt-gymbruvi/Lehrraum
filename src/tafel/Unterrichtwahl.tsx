@@ -232,7 +232,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
           </ul>
         )}
         {gefiltert.length > TREFFER && <p className="unterricht-hinweis">{gefiltert.length - TREFFER} weitere – Suche eingrenzen.</p>}
-        <button type="button" className="unterricht-eintrag unterricht-app" onClick={tippe(() => neuerTab(art === 'quizzo' ? QUIZZO_LEITEN : KLASSENFUNK_LEITEN))}>
+        <button type="button" className="unterricht-eintrag unterricht-app" onClick={tippe(() => neuerTab(mitRueckweg(art === 'quizzo' ? QUIZZO_LEITEN : KLASSENFUNK_LEITEN, klasseId)))}>
           <span>
             <strong>{name} öffnen</strong>
             <small>{art === 'quizzo' ? 'Bearbeiten, Aufgaben, Duell – im neuen Tab' : 'Präsentationen bearbeiten – im neuen Tab'}</small>
