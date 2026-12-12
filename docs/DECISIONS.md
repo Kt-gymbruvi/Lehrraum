@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-12 – Start-Knöpfe und gespeicherte Stunden (SPEC-stunden-und-startknoepfe, Entscheidungen der Lehrkraft)
+- **Knopf startet sofort**, Modus beim Planen festgelegt. Verworfen: Rückfrage vor jedem Start (ein Tipp mehr).
+- **Tippen startet bei jedem Werkzeug**, Strich bleibt Strich. Verworfen: Start nur mit dem Auswahlwerkzeug (im Unterricht umständlich).
+- **Stunden erst als Datei, Bibliothek später.** Verworfen: beides zugleich (Migration, mehr Fehlerquellen), nur Bibliothek (keine Weitergabe).
+- **Einspielen hängt Seiten hinter der aktuellen an** (rückgängig zu machen). Verworfen: Tafel ersetzen, jedes Mal nachfragen.
+
 ## 2026-12-12 – Rückweg zur Tafel (Etappe S8, Wunsch der Lehrkraft)
 - **Knopf „‹ Tafel“ in Quizzo und Klassenfunk** (Entscheidung der Lehrkraft) statt gleichem Tab oder bloßem Tab-Wechsel; nach „Beenden“ automatisch zurück. Über die Adresse geht nur die Klassenkennung, die Ziel-Apps bauen die Tafel-Adresse selbst.
 
