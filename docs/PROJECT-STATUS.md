@@ -8,6 +8,14 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Fehlerbehebung Teil 2: fehlende Dateien wieder hochladen, Grund anzeigen – 12.12.2026 (nicht veröffentlicht, Zweig `claude/wizardly-ramanujan-wurdvw`)
+- **Rückmeldung:** Nach Teil 1 (veröffentlicht) fehlten die PDF-Seiten auf dem iPad weiterhin.
+- **Vermutung (nicht belegt, ohne Zugriff auf den Server):** Die Dateien liegen nicht auf dem Server, das erste Gerät hält sie aber für hochgeladen (Liste `dateien-hochgeladen` je Gerät) und versucht es nie wieder. Speicherregeln (Migration 012) geprüft: in Ordnung.
+- **Selbstheilung:** Einmal je Sitzung und Tafel vergleicht `gleicheTafelAb` die Dateien der Tafel mit dem, was wirklich im Speicherbereich liegt (`listeDateien`), und lädt Fehlendes hoch – auch wenn sich an der Tafel nichts geändert hat.
+- **Grund im Platzhalter:** unter „Bild fehlt auf diesem Gerät“ steht nun z. B. „(nicht auf dem Server)“, „(nicht lesbar)“, „(Notenbuch-Passwort fehlt)“, „(keine Verbindung)“, „(kein lesbares Bild)“ oder „(Fehler: …)“ (`fehlgrund` in `dateien.ts`, `bildFehltGrund` in `bildquellen.ts`).
+- **Korrektur an Teil 1:** `warteAufTafelSchluessel` startet keinen Abgleich mehr selbst (nur warten, höchstens 15 s) – auf Schülergeräten (Mitmachen) darf keiner laufen.
+- **Getestet:** 2 neue Tests in `tafelabgleich.test.tsx`; 48 Dateien, 648 Tests grün; Build grün. **Nicht geprüft:** echter Server, iPad, Text im Platzhalter im Browser.
+
 ## Fehlerbehebung: PDF-Seiten/Bilder „fehlen auf diesem Gerät“ – 12.12.2026 (nicht veröffentlicht, Zweig `claude/wizardly-ramanujan-wurdvw`)
 - **Meldung der Lehrkraft:** PDF auf einem Gerät eingefügt, auf dem iPad zeigten alle Seiten „Bild fehlt auf diesem Gerät“ (Tafel selbst abgeglichen).
 - **Ursache (im Test nachgestellt):** Fehlende Dateien werden beim Zeichnen vom Server geholt; dazu braucht es den Tafel-Schlüssel. `tafelSchluessel()` liefert ihn nur im Stand „bereit“. Beim Öffnen der Tafel läuft aber fast immer gerade ein Abgleich (Stand „läuft“, beim Start noch gar kein Schlüssel) – das Nachladen gab sofort auf, das Bild galt als fehlend. Der zweite Versuch nach 20 s löste kein neues Zeichnen aus; der Platzhalter blieb, bis man die Ansicht bewegte (und konnte dann wieder in einen Abgleich fallen).

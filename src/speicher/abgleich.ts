@@ -129,15 +129,20 @@ export async function entsperre(pw: string, { neu = false }: { neu?: boolean } =
 let laeuft: Promise<void> | null = null
 let nochmal = false
 let schonGelaufen = false
+let nachLauf: (() => void)[] = []
 
 /**
  * Tafel-Schlüssel zum Nachladen von Bildern: Läuft gerade ein Abgleich (beim Öffnen der Tafel fast immer),
- * wird auf sein Ende gewartet statt aufzugeben; ist noch keiner gelaufen, wird einer gestartet.
+ * wird auf sein Ende gewartet statt aufzugeben; ist noch keiner gelaufen, auf den ersten (höchstens 15 s).
+ * Startet selbst nie einen Abgleich – auf Schülergeräten (Mitmachen) darf keiner laufen.
  */
 export async function warteAufTafelSchluessel(): Promise<CryptoKey | null> {
   if (!tafelSchluessel()) {
     if (laeuft) await laeuft
-    else if (!schonGelaufen) await gleicheAb()
+    else if (!schonGelaufen) await new Promise<void>((ok) => {
+      nachLauf.push(ok)
+      setTimeout(ok, 15_000)
+    })
   }
   const key = tafelSchluessel()
   return key ? key : null
@@ -156,6 +161,9 @@ export function gleicheAb(): Promise<void> {
     } finally {
       schonGelaufen = true
       laeuft = null
+      const warten = nachLauf
+      nachLauf = []
+      warten.forEach((ok) => ok())
       if (nochmal) {
         nochmal = false
         void gleicheAb()

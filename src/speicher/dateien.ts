@@ -29,8 +29,8 @@ export const bytesVon = (b: Blob): Promise<ArrayBuffer> =>
         l.readAsArrayBuffer(b)
       })
 
-/** Holt eine fehlende Datei (vom Server) – wird vom Tafel-Abgleich gesetzt */
-let nachladen: ((id: string) => Promise<Datei | null>) | null = null
+/** Holt eine fehlende Datei (vom Server) – wird vom Tafel-Abgleich gesetzt. Ein Text statt der Datei sagt, warum es nicht ging. */
+let nachladen: ((id: string) => Promise<Datei | string>) | null = null
 export function setzeNachladen(tun: typeof nachladen) {
   nachladen = tun
 }
@@ -40,11 +40,19 @@ export async function ladeDateiEintrag(id: string): Promise<Datei | null> {
   return d?.daten instanceof Blob ? d : null
 }
 
+const gruende = new Map<string, string>()
+/** Warum eine Datei zuletzt nicht geholt werden konnte (für den Platzhalter auf der Tafel) */
+export const fehlgrund = (id: string): string | undefined => gruende.get(id)
+
 export async function ladeDatei(id: string): Promise<Blob | null> {
   const d = await ladeDateiEintrag(id)
   if (d) return d.daten
-  const geholt = await nachladen?.(id).catch(() => null)
-  if (!geholt) return null
+  const geholt = nachladen ? await nachladen(id).catch((e: unknown) => 'Fehler: ' + String((e as Error)?.message ?? e).slice(0, 80)) : 'ohne Server'
+  if (typeof geholt === 'string') {
+    gruende.set(id, geholt)
+    return null
+  }
+  gruende.delete(id)
   await vorgang('dateien', 'readwrite', (s) => s.put(geholt))
   return geholt.daten
 }

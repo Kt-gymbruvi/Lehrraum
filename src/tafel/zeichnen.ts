@@ -3,7 +3,7 @@ import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen,
 import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellHintergruende, zellRand } from '../kern/tabelle.ts'
 import { autorGroesse, punktPlakette, DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
-import { bildquelle } from './bildquellen.ts'
+import { bildFehltGrund, bildquelle } from './bildquellen.ts'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
 
@@ -31,6 +31,8 @@ function zeichneBild(ctx: Ctx, dateiId: string, x: number, y: number, b: number,
     ctx.font = `20px ${SCHRIFT}`
     ctx.textBaseline = 'top'
     ctx.fillText('Bild fehlt auf diesem Gerät', x + 12, y + 12)
+    const grund = bildFehltGrund(dateiId)
+    if (grund) ctx.fillText(`(${grund})`, x + 12, y + 40)
   }
 }
 

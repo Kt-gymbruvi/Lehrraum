@@ -135,9 +135,13 @@ async function packeDateiAus(key: CryptoKey, id: string, b: Blob): Promise<Datei
   return { id, typ, daten: new Blob([klar.slice(2 + n)], { type: typ }) }
 }
 
-/** Lädt alle Dateien der Seiten hoch, die noch nicht auf dem Server liegen */
-async function ladeDateienHoch(key: CryptoKey, seiten: Seite[]) {
-  const schon = await ladeHochgeladen()
+/**
+ * Lädt alle Dateien der Seiten hoch, die noch nicht auf dem Server liegen. Gewöhnlich gilt die Liste dieses Geräts;
+ * mit `gegenServer` wird stattdessen nachgesehen, was dort wirklich liegt – fehlt etwas, das hier als hochgeladen
+ * vermerkt ist, geht es noch einmal hoch.
+ */
+async function ladeDateienHoch(key: CryptoKey, seiten: Seite[], gegenServer = false) {
+  const schon = gegenServer ? new Set((await listeDateien()).map((d) => d.name)) : await ladeHochgeladen()
   const neu: string[] = []
   for (const id of benutzteDateien(seiten)) {
     if (schon.has(id)) continue
@@ -146,16 +150,30 @@ async function ladeDateienHoch(key: CryptoKey, seiten: Seite[]) {
     await ladeDateiHoch(id, await packeDatei(key, d))
     neu.push(id)
   }
-  if (neu.length) await vorgang('einstellungen', 'readwrite', (l) => l.put([...schon, ...neu].slice(-5000), HOCHGELADEN))
+  if (neu.length || gegenServer) await vorgang('einstellungen', 'readwrite', (l) => l.put([...schon, ...neu].slice(-5000), HOCHGELADEN))
 }
 
-// Fehlende Dateien beim Zeichnen vom Server holen – auch wenn der Schlüssel gerade erst geladen wird
+/** Tafeln, deren Dateien in dieser Sitzung schon mit dem Server verglichen wurden */
+const geprueft = new Set<string>()
+/** Nur für Tests: wie ein Neustart der Seite */
+export const vergissDateiPruefung = () => geprueft.clear()
+
+// Fehlende Dateien beim Zeichnen vom Server holen – auch wenn der Schlüssel gerade erst geladen wird.
+// Geht es nicht, sagt der Text, warum (steht dann im Platzhalter auf der Tafel).
 setzeNachladen(async (id) => {
-  if (!serverVorhanden()) return null
+  if (!serverVorhanden()) return 'ohne Server'
   const key = await warteAufTafelSchluessel()
-  if (!key) return null
+  if (!key) {
+    const stand = abgleichInfo().stand
+    return stand === 'gesperrt' ? 'Notenbuch-Passwort fehlt' : stand === 'abgemeldet' ? 'nicht angemeldet' : 'keine Verbindung'
+  }
   const b = await holeDatei(id)
-  return b ? packeDateiAus(key, id, b) : null
+  if (!b) return 'nicht auf dem Server'
+  try {
+    return await packeDateiAus(key, id, b)
+  } catch {
+    return 'nicht lesbar'
+  }
 })
 
 // ---------- Ältere Tafel anhängen ----------
@@ -225,6 +243,15 @@ export async function gleicheTafelAb(kennung: string, lokal: Tafelbild): Promise
     if (!keyP) return abgleichInfo().stand === 'fehler' ? KEINE_VERBINDUNG : { art: 'nur-hier' }
     const key = await keyP
     const pruef = await pruefsumme(lokal)
+    // Einmal je Sitzung: Liegen alle Bilder und PDF-Seiten dieser Tafel wirklich auf dem Server?
+    if (!geprueft.has(kennung)) {
+      try {
+        await ladeDateienHoch(key, lokal.seiten, true)
+        geprueft.add(kennung)
+      } catch (e) {
+        console.warn('Dateien der Tafel nicht geprüft', e)
+      }
+    }
     const hochladen = async (inhalt: Inhalt, erwartet: number, p: string) => {
       await ladeDateienHoch(key, inhalt.seiten)
       const { iv, daten } = await packe(key, inhalt)

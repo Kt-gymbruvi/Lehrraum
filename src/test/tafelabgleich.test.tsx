@@ -8,8 +8,8 @@ import { neueSeite, neuesTafelbild, TAFEL_VERSION, type Bild, type Strich, type 
 import { b64 } from '../kern/tresor.ts'
 import { abgleichInfo, beiAbgleich, entsperre, gleicheAb, tafelSchluessel } from '../speicher/abgleich.ts'
 import { ladeTafel, schliesseFuerTests, speichereTafel } from '../speicher/datenbank.ts'
-import { ladeDatei, speichereDatei } from '../speicher/dateien.ts'
-import { gleicheTafelAb, raeumeServerAuf, type Ergebnis } from '../speicher/tafelabgleich.ts'
+import { fehlgrund, ladeDatei, speichereDatei } from '../speicher/dateien.ts'
+import { gleicheTafelAb, raeumeServerAuf, vergissDateiPruefung, type Ergebnis } from '../speicher/tafelabgleich.ts'
 import Tafel from '../tafel/Tafel.tsx'
 
 type Zeile = { rev: number; salt?: string; iv: string; daten: string }
@@ -196,6 +196,29 @@ describe('Bilder und PDF-Seiten', () => {
     expect(abgleichInfo().stand).toBe('laeuft')
     const geholt = await ladeDatei(id)
     expect(await geholt?.text()).toBe('PDF-SEITE')
+  }, 30_000)
+
+  it('fehlt eine Datei auf dem Server, lädt das Gerät mit der Datei sie beim nächsten Öffnen wieder hoch', async () => {
+    const id = await speichereDatei(new Blob(['SEITE-1'], { type: 'image/jpeg' }))
+    const t = { ...neuesTafelbild(), seiten: [neueSeite([{ art: 'bild', id: 'b', x: 0, y: 0, b: 1, h: 1, dateiId: id } as Bild])], geaendertAm: '2026-11-14T10:00:00Z' }
+    await gleicheTafelAb('frei', t)
+    server.dateien.delete(id) // hier als hochgeladen vermerkt, dort aber nicht (mehr) vorhanden
+    expect(await gleicheTafelAb('frei', t)).toEqual({ art: 'gleich' })
+    expect(server.dateien.has(id)).toBe(false) // in derselben Sitzung wird nicht erneut nachgesehen
+    vergissDateiPruefung() // Seite neu geladen
+    expect(await gleicheTafelAb('frei', t)).toEqual({ art: 'gleich' }) // Tafel unverändert – trotzdem:
+    expect(server.dateien.has(id)).toBe(true)
+    await geraetWechseln()
+    expect(await (await ladeDatei(id))?.text()).toBe('SEITE-1')
+  }, 30_000)
+
+  it('sagt, warum eine Datei nicht kommt', async () => {
+    await geraetWechseln()
+    expect(await ladeDatei('gibtsnicht')).toBeNull()
+    expect(fehlgrund('gibtsnicht')).toBe('nicht auf dem Server')
+    server.dateien.set('kaputt00', { daten: new Blob(['kein Geheimtext']), erstellt: '' })
+    expect(await ladeDatei('kaputt00')).toBeNull()
+    expect(fehlgrund('kaputt00')).toBe('nicht lesbar')
   }, 30_000)
 
   it('räumt auf dem Server nur ungebrauchte, ältere Dateien weg', async () => {

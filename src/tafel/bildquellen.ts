@@ -1,12 +1,13 @@
 // Bilder zum Zeichnen bereithalten: Die Zeichenfläche fragt nach einer Kennung; ist das Bild noch nicht im
 // Arbeitsspeicher, wird es aus dem Gerätespeicher geladen und die Fläche danach neu gezeichnet.
-import { ladeDatei } from '../speicher/dateien.ts'
+import { fehlgrund, ladeDatei } from '../speicher/dateien.ts'
 
 type Quelle = ImageBitmap | HTMLImageElement
 const fertig = new Map<string, Quelle | null>() // null = Datei fehlt oder ist kein Bild
 const unterwegs = new Map<string, Promise<Quelle | null>>()
 const hoerer = new Set<() => void>()
 const versuche = new Map<string, number>() // wie oft ein fehlendes Bild schon vergeblich geholt wurde
+const keinBild = new Set<string>() // Datei da, aber nicht als Bild lesbar
 const melde = () => hoerer.forEach((h) => h())
 
 async function entschluessle(daten: Blob): Promise<Quelle> {
@@ -30,7 +31,10 @@ export function ladeBildquelle(id: string): Promise<Quelle | null> {
   if (!p) {
     p = ladeDatei(id)
       .then((daten) => (daten ? entschluessle(daten) : null))
-      .catch(() => null)
+      .catch(() => {
+        keinBild.add(id)
+        return null
+      })
       .then((q) => {
         fertig.set(id, q)
         // Fehlt die Datei, kommt sie vielleicht gleich vom Server (Verbindung, Abgleich): später noch einmal
@@ -74,3 +78,6 @@ export function beiBildGeladen(tun: () => void): () => void {
     hoerer.delete(tun)
   }
 }
+
+/** Warum ein Bild fehlt – für den Platzhalter */
+export const bildFehltGrund = (id: string): string | undefined => (keinBild.has(id) ? 'kein lesbares Bild' : fehlgrund(id))
