@@ -13,11 +13,12 @@ import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, t
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { Materialwahl } from './Materialwahl.tsx'
 import { Klassenfunkwahl } from './Klassenfunkwahl.tsx'
+import { Quizzowahl } from './Quizzowahl.tsx'
 import { pruefePin } from '../kern/klassenfunk.ts'
 import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.ts'
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
-import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause } from '../speicher/server.ts'
+import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause, setzeQuizzo } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
@@ -38,6 +39,12 @@ const FILTER: { wert: Filter; text: string }[] = [
 const pausenFehler = (e: unknown) => {
   const t = fehlerText(e)
   return /lr_sitzung_pause|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 022 (Pause und Stand). Bitte im SQL-Editor von Supabase ausführen.' : t
+}
+
+/** Fehlt Migration 024 auf dem Server, sagt die Meldung das */
+const quizzoFehler = (e: unknown) => {
+  const t = fehlerText(e)
+  return /lr_sitzung_quizzo|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 024 (Quizzo über Mitmachen). Bitte im SQL-Editor von Supabase ausführen.' : t
 }
 
 /** Fehlt Migration 023 auf dem Server, sagt die Meldung das */
@@ -121,6 +128,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [materialMeldung, setMaterialMeldung] = useState('')
   /** PIN eines aus der Tafel gestarteten Klassenfunks an dieser Freigabe (Migration 023) */
   const [funkPin, setFunkPin] = useState<string | null>(null)
+  /** Spiel-PIN eines aus der Tafel gestarteten Quiz an dieser Freigabe (Migration 024) */
+  const [quizPin, setQuizPin] = useState<string | null>(null)
 
   // Beim Öffnen: Server da? angemeldet? läuft schon eine Freigabe dieser Klasse?
   useEffect(() => {
@@ -155,6 +164,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
         setPauseZustand(st.pause)
         setMaterial(pruefeMaterial(st.material))
         setFunkPin(pruefePin(st.klassenfunk))
+        setQuizPin(pruefePin(st.quizzo))
       },
       () => undefined,
     )
@@ -312,6 +322,18 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     }
     setFunkPin(pin)
     setMeldung(pin ? `Klassenfunk läuft (PIN ${pin}) – die Schüler sehen nach höchstens 5 Sekunden „Zum Klassenfunk“.` : 'Der Klassenfunk ist für die Schüler ausgeblendet.')
+  }
+
+  /** Spiel-PIN setzen oder entfernen; wirft weiter, damit das Quizzo-Feld den Fehler zeigt */
+  async function aendereQuiz(pin: string | null) {
+    if (!f) return
+    try {
+      await setzeQuizzo(f.code, pin)
+    } catch (e) {
+      throw new Error(quizzoFehler(e))
+    }
+    setQuizPin(pin)
+    setMeldung(pin ? `Quiz läuft (PIN ${pin}) – die Schüler sehen nach höchstens 5 Sekunden „Zum Quizzo“.` : 'Das Quiz ist für die Schüler ausgeblendet.')
   }
 
   async function allesLoeschen() {
@@ -681,6 +703,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 beiAendern={(neu) => void aendereMaterial(neu)}
               />
               <Klassenfunkwahl pin={funkPin} arbeitet={arbeitet} beiPin={aendereFunk} />
+              <Quizzowahl pin={quizPin} arbeitet={arbeitet} beiPin={aendereQuiz} />
               {materialMeldung && (
                 <p className="schueler-hinweis" role="alert">
                   {materialMeldung}

@@ -3,7 +3,7 @@
  * antippen – das Spiel bzw. die Sitzung startet sofort und der neue Tab zeigt gleich die Lobby mit QR-Code und PIN.
  * Quizzo und Klassenfunk bleiben unverändert; Adressen entstehen nur aus geprüften Kennungen.
  */
-import { istSitzungsId } from './klassenfunk.ts'
+import { istSitzungsId, pruefePin } from './klassenfunk.ts'
 
 export type Quiz = { id: string; titel: string; ordner: string | null; zuletztBenutzt: string | null; geaendert: string | null }
 export type QuizModus = { modus: 'klassisch' } | { modus: 'team'; teams: number }
@@ -48,11 +48,29 @@ export function quizModus(teams: number | null): QuizModus {
   return { modus: 'team', teams: Math.min(TEAMS_MAX, Math.max(TEAMS_MIN, Math.round(teams))) }
 }
 
-/** Kennung des gestarteten Spiels aus der Antwort von `spiel_erstellen` */
-export function pruefeSpielStart(roh: unknown): string | null {
+/** Kennung und PIN des gestarteten Spiels (`spiel_erstellen` liefert `{ id, pin }`); ohne gültige PIN: pin null */
+export function pruefeSpiel(roh: unknown): { id: string; pin: string | null } | null {
   const s = roh as Record<string, unknown> | null
-  return s && istSitzungsId(s.id) ? s.id : null
+  return s && istSitzungsId(s.id) ? { id: s.id, pin: pruefePin(s.pin) } : null
 }
+
+export type LaufendesSpiel = { id: string; pin: string; titel: string }
+
+/** Eigene, noch nicht beendete Spiele (Tabelle `spiele` mit Titel des Quiz), geprüft; Unbrauchbares fällt weg */
+export function pruefeLaufendeSpiele(roh: unknown): LaufendesSpiel[] {
+  if (!Array.isArray(roh)) return []
+  return roh.flatMap((e) => {
+    const s = e as Record<string, unknown> | null
+    const pin = pruefePin(s?.pin)
+    if (!s || !istSitzungsId(s.id) || !pin || s.status === 'ende') return []
+    const q = s.quizze as Record<string, unknown> | null | undefined
+    const titel = q && typeof q.titel === 'string' ? q.titel.slice(0, 120) : 'Quiz'
+    return [{ id: s.id, pin, titel }]
+  })
+}
+
+/** Beitritt der Schüler mit eingetragener PIN (gleiche Herkunft; Spitzname tippen sie selbst, Etappe S9) */
+export const quizzoBeitritt = (pin: string, basis = '/'): string => `${basis}Quizzo/#/mitspielen?pin=${pruefePin(pin) ?? ''}`
 
 /** Beamer-Ansicht (Lobby mit QR-Code) eines laufenden Quizzo-Spiels */
 export function quizzoLeiten(spielId: string, basis = '/'): string {

@@ -33,6 +33,9 @@ const pausenStand = vi.hoisted(() => ({ pause: false, fehlt: false }))
 const materialStand = vi.hoisted(() => ({ material: [] as unknown[], fehlt: false, gesetzt: [] as unknown[][] }))
 const KF_ID = '0f1e2d3c-4b5a-4968-8776-655443322110'
 const funkStand = vi.hoisted(() => ({ pin: null as string | null, gesetzt: [] as (string | null)[], gestartet: [] as string[], laufend: [] as unknown[] }))
+const QZ_SPIEL = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d'
+const QZ_QUIZ = '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d'
+const quizStand = vi.hoisted(() => ({ pin: null as string | null, gesetzt: [] as (string | null)[], gestartet: [] as unknown[][], laufend: [] as unknown[], fehlt: false }))
 vi.mock('../speicher/lernangebote.ts', () => ({
   ladeLernangebote: async () => ({
     angebote: [
@@ -79,7 +82,20 @@ vi.mock('../speicher/server.ts', async (original) => ({
   },
   mitmachenStand: async () => {
     if (pausenStand.fehlt) throw new Error('fehlt')
-    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [], material: materialStand.material, klassenfunk: funkStand.pin }
+    return { ende: store.sitzung?.ende ?? '', pause: pausenStand.pause, plaetze: [], material: materialStand.material, klassenfunk: funkStand.pin, quizzo: quizStand.pin }
+  },
+  setzeQuizzo: async (_code: string, pin: string | null) => {
+    if (quizStand.fehlt) throw { message: 'Could not find the function public.lr_sitzung_quizzo(p_code, p_pin) in the schema cache' }
+    quizStand.gesetzt.push(pin)
+    quizStand.pin = pin
+  },
+  ladeQuizze: async () => [{ id: QZ_QUIZ, titel: 'Zellorganellen', ordner: 'Bio', zuletzt_benutzt: null, geaendert_am: null }],
+  ladeQuizzoSpiele: async () => quizStand.laufend,
+  merkeQuizBenutzt: async () => undefined,
+  starteQuizzo: async (...a: unknown[]) => {
+    quizStand.gestartet.push(a)
+    quizStand.laufend = [{ id: QZ_SPIEL, pin: '246810', status: 'lobby', quizze: { titel: 'Zellorganellen' } }]
+    return { id: QZ_SPIEL, pin: '246810' }
   },
   setzeKlassenfunk: async (_code: string, pin: string | null) => {
     funkStand.gesetzt.push(pin)
@@ -161,6 +177,11 @@ beforeEach(() => {
   funkStand.gesetzt = []
   funkStand.gestartet = []
   funkStand.laufend = []
+  quizStand.pin = null
+  quizStand.gesetzt = []
+  quizStand.gestartet = []
+  quizStand.laufend = []
+  quizStand.fehlt = false
   window.localStorage.clear()
 })
 
@@ -440,6 +461,68 @@ describe('Freigabefenster', () => {
     cleanup()
     zeige(k)
     expect(await within(await screen.findByRole('region', { name: 'Klassenfunk' })).findByText(/„Wortwolke Blut“ · PIN 111222/)).toBeInTheDocument()
+  })
+
+  it('startet ein Quiz im neuen Tab und gibt die Spiel-PIN an die Schüler; ausblenden nimmt sie weg', async () => {
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const oeffne = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    try {
+      zeige(klasse())
+      const nutzer = userEvent.setup()
+      await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+      await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+      const bereich = screen.getByRole('region', { name: 'Quizzo' })
+      await nutzer.click(within(bereich).getByRole('button', { name: 'Quiz starten' }))
+      await nutzer.click(await within(bereich).findByRole('button', { name: '„Zellorganellen“ starten' }))
+      await waitFor(() => expect(quizStand.gesetzt).toEqual(['246810']))
+      expect(quizStand.gestartet).toEqual([[QZ_QUIZ, 'klassisch', null]])
+      expect(tab.location.href).toBe(`/Quizzo/#/leiten/spiel/${QZ_SPIEL}`)
+      expect(await within(bereich).findByText(/„Zellorganellen“ · PIN 246810/)).toBeInTheDocument()
+      expect(within(bereich).getByRole('button', { name: 'Am Beamer öffnen' })).toBeInTheDocument()
+      expect(funkStand.gesetzt).toEqual([]) // Klassenfunk unberührt
+      await nutzer.click(within(bereich).getByRole('button', { name: 'Für Schüler ausblenden' }))
+      await waitFor(() => expect(quizStand.gesetzt.at(-1)).toBeNull())
+      expect(await within(bereich).findByRole('button', { name: 'Quiz starten' })).toBeInTheDocument()
+    } finally {
+      oeffne.mockRestore()
+    }
+  })
+
+  it('holt Schüler zu einem laufenden Quiz; nach dem Neuladen ist die PIN wieder da; beendete Spiele fehlen in der Liste', async () => {
+    quizStand.laufend = [
+      { id: QZ_SPIEL, pin: '135790', status: 'frage', quizze: { titel: 'Blut' } },
+      { id: QZ_SPIEL.replace('1a', '2b'), pin: '999999', status: 'ende', quizze: { titel: 'Alt' } },
+    ]
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    await nutzer.click(screen.getByRole('button', { name: 'Quiz starten' }))
+    expect(screen.queryByRole('button', { name: 'Schüler zu „Alt“ holen' })).toBeNull()
+    await nutzer.click(await screen.findByRole('button', { name: 'Schüler zu „Blut“ holen' }))
+    await waitFor(() => expect(quizStand.gesetzt).toEqual(['135790']))
+    cleanup()
+    zeige(k)
+    expect(await within(await screen.findByRole('region', { name: 'Quizzo' })).findByText(/„Blut“ · PIN 135790/)).toBeInTheDocument()
+  })
+
+  it('sagt, wenn Migration 024 auf dem Server fehlt', async () => {
+    quizStand.fehlt = true
+    const tab = { location: { href: '' }, close: vi.fn() }
+    const oeffne = vi.spyOn(window, 'open').mockReturnValue(tab as unknown as Window)
+    try {
+      zeige(klasse())
+      const nutzer = userEvent.setup()
+      await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+      await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+      await nutzer.click(screen.getByRole('button', { name: 'Quiz starten' }))
+      await nutzer.click(await screen.findByRole('button', { name: '„Zellorganellen“ starten' }))
+      expect(await within(screen.getByRole('region', { name: 'Quizzo' })).findByRole('alert')).toHaveTextContent(/Migration 024/)
+      expect(tab.close).not.toHaveBeenCalled() // das Spiel läuft schon: die Lobby bleibt offen
+    } finally {
+      oeffne.mockRestore()
+    }
   })
 
   it('verlängert und beendet die Zeit', async () => {

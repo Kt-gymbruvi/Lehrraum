@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { materialAdresse } from '../kern/material.ts'
 import { klassenfunkBeitritt } from '../kern/klassenfunk.ts'
+import { quizzoBeitritt } from '../kern/quizzo.ts'
 import { ladeLernangebote } from '../speicher/lernangebote.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 
@@ -41,15 +42,16 @@ function useTitel(brauche: boolean): Map<string, string> {
   return titel
 }
 
-/** Kennung des Klassenfunks in der Liste (kein gültiger Ordnername, kann also nicht mit einem Angebot zusammenfallen) */
+/** Kennungen von Klassenfunk und Quizzo in der Liste (kein gültiger Ordnername, können also nicht mit einem Angebot zusammenfallen) */
 export const KLASSENFUNK = ':klassenfunk'
+export const QUIZZO = ':quizzo'
 
-/** Blatt über der Seite: Liste (bei mehreren) oder das Angebot bzw. der Klassenfunk selbst */
-export function MaterialBlatt({ ordner: angebote, klassenfunk, gezeigt, beiZeigen, beiSchliessen }: { ordner: string[]; /** PIN eines laufenden Klassenfunks */ klassenfunk?: string | null; gezeigt: string | 'liste'; beiZeigen: (o: string) => void; beiSchliessen: () => void }) {
+/** Blatt über der Seite: Liste (bei mehreren) oder das Angebot, der Klassenfunk bzw. Quizzo selbst */
+export function MaterialBlatt({ ordner: angebote, klassenfunk, quizzo, gezeigt, beiZeigen, beiSchliessen }: { ordner: string[]; /** PIN eines laufenden Klassenfunks */ klassenfunk?: string | null; /** PIN eines laufenden Quiz */ quizzo?: string | null; gezeigt: string | 'liste'; beiZeigen: (o: string) => void; beiSchliessen: () => void }) {
   const titel = useTitel(angebote.length > 0)
-  const ordner = klassenfunk ? [KLASSENFUNK, ...angebote] : angebote
-  const name = (o: string) => (o === KLASSENFUNK ? 'Klassenfunk' : (titel.get(o) ?? o))
-  const adresse = (o: string) => (o === KLASSENFUNK && klassenfunk ? klassenfunkBeitritt(klassenfunk) : materialAdresse(o))
+  const ordner = [...(quizzo ? [QUIZZO] : []), ...(klassenfunk ? [KLASSENFUNK] : []), ...angebote]
+  const name = (o: string) => (o === KLASSENFUNK ? 'Klassenfunk' : o === QUIZZO ? 'Quizzo' : (titel.get(o) ?? o))
+  const adresse = (o: string) => (o === KLASSENFUNK && klassenfunk ? klassenfunkBeitritt(klassenfunk) : o === QUIZZO && quizzo ? quizzoBeitritt(quizzo) : materialAdresse(o))
   const zurueck = gezeigt !== 'liste' && ordner.length > 1 ? () => beiZeigen('liste') : beiSchliessen
   return createPortal(
     <div className="schueler-materialblatt" role="dialog" aria-modal="true" aria-label={gezeigt === 'liste' ? 'Material' : name(gezeigt)}>
@@ -70,7 +72,7 @@ export function MaterialBlatt({ ordner: angebote, klassenfunk, gezeigt, beiZeige
           {ordner.map((o) => (
             <li key={o}>
               <button type="button" className="f-knopf" onClick={() => beiZeigen(o)}>
-                <Symbol name={o === KLASSENFUNK ? 'funk' : 'buch'} />
+                <Symbol name={o === KLASSENFUNK ? 'funk' : o === QUIZZO ? 'quiz' : 'buch'} />
                 <span>{name(o)}</span>
               </button>
             </li>
@@ -84,14 +86,15 @@ export function MaterialBlatt({ ordner: angebote, klassenfunk, gezeigt, beiZeige
   )
 }
 
-/** Hinweis unten, sobald die Lehrkraft einen Klassenfunk startet; „Später“ – dann über „Material“ erreichbar */
-export function KlassenfunkHinweis({ beiOeffnen, beiSpaeter }: { beiOeffnen: () => void; beiSpaeter: () => void }) {
+/** Hinweis unten, sobald die Lehrkraft einen Klassenfunk bzw. ein Quiz startet; „Später“ – dann über „Material“ erreichbar */
+export function KlassenfunkHinweis({ art = 'klassenfunk', beiOeffnen, beiSpaeter }: { art?: 'klassenfunk' | 'quizzo'; beiOeffnen: () => void; beiSpaeter: () => void }) {
+  const quiz = art === 'quizzo'
   return createPortal(
-    <div className="schueler-funkhinweis" role="status" aria-label="Klassenfunk gestartet">
-      <Symbol name="funk" />
-      <span>Der Klassenfunk ist gestartet.</span>
+    <div className="schueler-funkhinweis" role="status" aria-label={quiz ? 'Quiz gestartet' : 'Klassenfunk gestartet'}>
+      <Symbol name={quiz ? 'quiz' : 'funk'} />
+      <span>{quiz ? 'Das Quiz ist gestartet.' : 'Der Klassenfunk ist gestartet.'}</span>
       <button type="button" className="f-knopf haupt" onClick={beiOeffnen}>
-        Zum Klassenfunk
+        {quiz ? 'Zum Quizzo' : 'Zum Klassenfunk'}
       </button>
       <button type="button" className="f-knopf" onClick={beiSpaeter}>
         Später

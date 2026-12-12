@@ -404,6 +404,45 @@ describe('Schülerseite: Schreiben', () => {
     }
   })
 
+  it('holt die Schüler in ein Quiz aus der Tafel: Hinweis, Blatt mit eingetragener PIN; mit Klassenfunk zeigt der Hinweis das Neuere', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const a = await sitzung({ endeInMin: 20 })
+      zeige(a)
+      const nutzer = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
+      await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+      await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+      await screen.findByTestId('zeichenflaeche')
+      const ende = new Date(Date.now() + 20 * 60_000).toISOString()
+      const plaetze = a.daten.plaetze.map((p, i) => ({ platz: p.platz, belegt: i === 0 }))
+      // erst der Klassenfunk, „Später“
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [], klassenfunk: '123456', quizzo: null })
+      await vi.advanceTimersByTimeAsync(5100)
+      await nutzer.click(within(await screen.findByRole('status', { name: 'Klassenfunk gestartet' })).getByRole('button', { name: 'Später' }))
+      // dann das Quiz: Hinweis für das Quiz
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [], klassenfunk: '123456', quizzo: '246810' })
+      await vi.advanceTimersByTimeAsync(5100)
+      const hinweis = await screen.findByRole('status', { name: 'Quiz gestartet' })
+      expect(within(hinweis).getByText('Das Quiz ist gestartet.')).toBeInTheDocument()
+      await nutzer.click(within(hinweis).getByRole('button', { name: 'Zum Quizzo' }))
+      const blatt = await screen.findByRole('dialog', { name: 'Quizzo' })
+      expect(blatt.querySelector('iframe')).toHaveAttribute('src', '/Quizzo/#/mitspielen?pin=246810')
+      expect(blatt.querySelector('iframe')!.getAttribute('src')).not.toContain('tafel=')
+      // „Material“ führt zur Liste mit Quiz und Klassenfunk vorn
+      await nutzer.click(within(blatt).getByRole('button', { name: 'Material' }))
+      const liste = await screen.findByRole('list', { name: 'Material von der Lehrkraft' })
+      expect(within(liste).getAllByRole('button').map((b) => b.textContent)).toEqual(['Quizzo', 'Klassenfunk'])
+      await nutzer.click(screen.getByRole('button', { name: 'Zurück zum Blatt' }))
+      // ungültige PIN vom Server: kein Quiz mehr in der Liste
+      stand.mockResolvedValue({ ende, pause: false, plaetze, material: [], klassenfunk: null, quizzo: 'abcdef' })
+      await vi.advanceTimersByTimeAsync(5100)
+      await waitFor(() => expect(screen.queryByRole('button', { name: /^Material/ })).toBeNull())
+      expect(screen.queryByRole('status', { name: 'Quiz gestartet' })).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('zeigt der Lehrkraft „Fertig“ oder „Hilfe“ (verschlüsselt mit der Seite); noch einmal antippen nimmt es zurück', async () => {
     const a = await sitzung()
     zeige(a)

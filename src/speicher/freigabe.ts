@@ -11,7 +11,7 @@ import { bereinigeGruppenSeiten, dateienVonVerteilen, type Verteilen } from '../
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
 import { MAX_MATERIAL, materialHinzu, pruefeMaterial } from '../kern/material.ts'
-import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeMaterial, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
+import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeMaterial, setzeQuizzo, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
 
 export type Freigabe = { code: string; schluesselText: string; schluessel: CryptoKey; daten: Sitzungsdaten; beginn: string; ende: string }
 
@@ -98,13 +98,26 @@ export async function ladeFreigabe(klasseId: string): Promise<Freigabe | null> {
  * Klassenfunks – die Schüler sehen „Zum Klassenfunk“. true = an die Freigabe gegeben. Ohne Freigabe, nach ihrem Ende oder
  * ohne Migration 023 geschieht nichts (der QR-Code am Beamer reicht).
  */
-export async function klassenfunkAnFreigabe(klasseId: string, pin: string, jetzt = Date.now()): Promise<boolean> {
+export function klassenfunkAnFreigabe(klasseId: string, pin: string, jetzt = Date.now()): Promise<boolean> {
+  return pinAnFreigabe(klasseId, jetzt, (code) => setzeKlassenfunk(code, pin))
+}
+
+/**
+ * Etappe S9: wie beim Klassenfunk – läuft in dieser Klasse gerade eine Freigabe, bekommt sie die Spiel-PIN des eben
+ * gestarteten Quiz; die Schüler sehen „Zum Quizzo“. Ohne Freigabe, nach ihrem Ende oder ohne Migration 024 geschieht
+ * nichts (der QR-Code am Beamer reicht).
+ */
+export function quizzoAnFreigabe(klasseId: string, pin: string, jetzt = Date.now()): Promise<boolean> {
+  return pinAnFreigabe(klasseId, jetzt, (code) => setzeQuizzo(code, pin))
+}
+
+async function pinAnFreigabe(klasseId: string, jetzt: number, setze: (code: string) => Promise<void>): Promise<boolean> {
   const m = gemerkteFreigabe(klasseId)
   if (!m) return false
   try {
     const stand = await mitmachenStand(m.code)
     if (!(Date.parse(stand.ende) > jetzt)) return false
-    await setzeKlassenfunk(m.code, pin)
+    await setze(m.code)
     return true
   } catch {
     return false

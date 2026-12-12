@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Unterrichtwahl } from '../tafel/Unterrichtwahl.tsx'
-import { filtereNachTitel, mitRueckweg, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze } from '../kern/quizzo.ts'
+import { filtereNachTitel, mitRueckweg, pruefeLaufendeSpiele, pruefeQuizze, pruefeSpiel, quizModus, quizzoBeitritt, quizzoLeiten, sortiereQuizze } from '../kern/quizzo.ts'
 
 const Q1 = '11111111-1111-4111-8111-111111111111'
 const Q2 = '22222222-2222-4222-8222-222222222222'
@@ -20,6 +20,7 @@ const server = vi.hoisted(() => ({
   starteQuizzo: vi.fn(),
   starteKlassenfunk: vi.fn(),
   setzeKlassenfunk: vi.fn(),
+  setzeQuizzo: vi.fn(),
   merkeQuizBenutzt: vi.fn(),
 }))
 
@@ -40,6 +41,7 @@ vi.mock('../speicher/server.ts', async (original) => ({
   merkeQuizBenutzt: async (id: string) => server.merkeQuizBenutzt(id),
   mitmachenStand: async () => ({ ende: server.ende, pause: false, plaetze: [], material: [], klassenfunk: null }),
   setzeKlassenfunk: async (...a: unknown[]) => server.setzeKlassenfunk(...a),
+  setzeQuizzo: async (...a: unknown[]) => server.setzeQuizzo(...a),
 }))
 
 vi.mock('../speicher/lernangebote.ts', () => ({
@@ -72,10 +74,24 @@ describe('Schnellstart: Quizzo und Klassenfunk (Kern)', () => {
     expect(quizModus(null)).toEqual({ modus: 'klassisch' })
     expect(quizModus(9)).toEqual({ modus: 'team', teams: 6 })
     expect(quizModus(1)).toEqual({ modus: 'team', teams: 2 })
-    expect(pruefeSpielStart({ id: SPIEL, pin: '1' })).toBe(SPIEL)
-    expect(pruefeSpielStart({ id: '../x' })).toBeNull()
+    expect(pruefeSpiel({ id: SPIEL, pin: '1' })).toEqual({ id: SPIEL, pin: null })
+    expect(pruefeSpiel({ id: SPIEL, pin: '123456' })).toEqual({ id: SPIEL, pin: '123456' })
+    expect(pruefeSpiel({ id: '../x' })).toBeNull()
     expect(quizzoLeiten(SPIEL)).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}`)
     expect(() => quizzoLeiten('javascript:alert(1)')).toThrow()
+  })
+
+  it('Quizzo über Mitmachen: Beitritt und laufende Spiele nur aus geprüften Werten', () => {
+    expect(quizzoBeitritt('123456')).toBe('/Quizzo/#/mitspielen?pin=123456')
+    expect(quizzoBeitritt('../x')).toBe('/Quizzo/#/mitspielen?pin=')
+    expect(pruefeLaufendeSpiele([
+      { id: SPIEL, pin: '123456', status: 'lobby', quizze: { titel: 'Zelle' } },
+      { id: SPIEL, pin: '222222', status: 'ende', quizze: { titel: 'vorbei' } },
+      { id: SPIEL, pin: '12', status: 'lobby' },
+      { id: 'x', pin: '333333', status: 'frage' },
+      { id: SPIEL, pin: '444444', status: 'frage', quizze: null },
+    ])).toEqual([{ id: SPIEL, pin: '123456', titel: 'Zelle' }, { id: SPIEL, pin: '444444', titel: 'Quiz' }])
+    expect(pruefeLaufendeSpiele(null)).toEqual([])
   })
 
   it('Rückweg zur Tafel: nur „frei“ oder eine geprüfte Klassenkennung', () => {
@@ -97,7 +113,7 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
       { id: Q2, titel: 'Herz und Kreislauf', ordner: null, zuletzt_benutzt: '2026-12-11T08:00:00Z', geaendert_am: '2026-11-01T08:00:00Z' },
     ]
     server.praes = [{ id: P1, titel: 'Vorwissen Genetik' }]
-    for (const f of [server.starteQuizzo, server.starteKlassenfunk, server.setzeKlassenfunk, server.merkeQuizBenutzt]) f.mockClear()
+    for (const f of [server.starteQuizzo, server.starteKlassenfunk, server.setzeKlassenfunk, server.setzeQuizzo, server.merkeQuizBenutzt]) f.mockClear()
     window.localStorage.clear()
   })
   afterEach(() => oeffne.mockRestore())
@@ -144,6 +160,32 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     await waitFor(() => expect(tab!.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF}?tafel=abc12345`))
     expect(server.starteKlassenfunk).toHaveBeenCalledWith(P1)
     expect(server.setzeKlassenfunk).toHaveBeenCalledWith(CODE, '654321')
+  })
+
+  it('Quizzo in der Klassentafel: Lobby im neuen Tab, Spiel-PIN an die laufende Freigabe (Etappe S9)', async () => {
+    window.localStorage.setItem('lehrraum-freigabe-abc12345', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
+    server.ende = new Date(Date.now() + 600_000).toISOString()
+    render(<Unterrichtwahl klassenName="10G1" klasseId="abc12345" />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Quizzo/ }))
+    await nutzer.click(screen.getByRole('button', { name: '3 Teams' }))
+    await nutzer.click(await screen.findByRole('button', { name: '„Zellorganellen“ starten' }))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}?tafel=abc12345`))
+    expect(server.setzeQuizzo).toHaveBeenCalledWith(CODE, '123456')
+    expect(server.setzeKlassenfunk).not.toHaveBeenCalled()
+  })
+
+  it('Quizzo: ohne laufende Freigabe keine PIN, die Lobby öffnet trotzdem', async () => {
+    window.localStorage.setItem('lehrraum-freigabe-k1', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
+    server.ende = new Date(Date.now() - 60_000).toISOString()
+    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Quizzo/ }))
+    await nutzer.click(await screen.findByRole('button', { name: '„Zellorganellen“ starten' }))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}?tafel=frei`))
+    expect(server.setzeQuizzo).not.toHaveBeenCalled()
   })
 
   it('Klassenfunk: abgelaufene Freigabe bekommt keine PIN; gesperrter Tab → Knopf zur Lobby', async () => {

@@ -18,7 +18,7 @@ import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Vert
 import { darfGruppeWaehlen, gruppeVonPlatz, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { materialFuer, pruefeMaterial, type Material } from '../kern/material.ts'
-import { KLASSENFUNK, KlassenfunkHinweis, MaterialBlatt, MaterialKnopf } from './Materialblatt.tsx'
+import { KLASSENFUNK, KlassenfunkHinweis, MaterialBlatt, MaterialKnopf, QUIZZO } from './Materialblatt.tsx'
 import { pruefePin } from '../kern/klassenfunk.ts'
 import './schueler.css'
 
@@ -207,6 +207,11 @@ export default function Mitmachen() {
   // Klassenfunk aus der Tafel: PIN und für welche PIN „Später“ getippt wurde
   const [funk, setFunk] = useState<string | null>(null)
   const [funkSpaeter, setFunkSpaeter] = useState<string | null>(null)
+  // Quizzo aus der Tafel (Etappe S9, Migration 024): wie der Klassenfunk
+  const [quiz, setQuiz] = useState<string | null>(null)
+  const [quizSpaeter, setQuizSpaeter] = useState<string | null>(null)
+  // Wann eine PIN neu hinzukam – laufen beide, zeigt der Hinweis das zuletzt Gestartete
+  const neuSeit = useRef({ funk: { pin: null as string | null, am: 0 }, quiz: { pin: null as string | null, am: 0 } })
   const schluesselJetzt = kontext?.schluessel
   const listeOffen = useRef(false)
   listeOffen.current = !!kontext && !start && !frage
@@ -223,7 +228,13 @@ export default function Mitmachen() {
         setPause(st.pause)
         const m = pruefeMaterial(st.material)
         setMaterial((alt) => (JSON.stringify(alt) === JSON.stringify(m) ? alt : m))
-        setFunk(pruefePin(st.klassenfunk))
+        const f = pruefePin(st.klassenfunk)
+        const q = pruefePin(st.quizzo)
+        const n = neuSeit.current
+        if (f !== n.funk.pin) n.funk = { pin: f, am: Date.now() }
+        if (q !== n.quiz.pin) n.quiz = { pin: q, am: Date.now() }
+        setFunk(f)
+        setQuiz(q)
         setKontext((k) => (!k || (k.ende === st.ende && gleicheBelegung(k.belegt, st.plaetze)) ? k : { ...k, ende: st.ende, belegt: new Set(st.plaetze.filter((p) => p.belegt).map((p) => p.platz)) }))
       } catch {
         // Server noch ohne Migration 022 (oder kurz keine Verbindung): die Namensliste über den großen Abruf
@@ -268,8 +279,8 @@ export default function Mitmachen() {
     const v = kontext.daten.verteilen
     // Material: alles für alle und das der eigenen Gruppe; ein Eintrag öffnet sich gleich, mehrere als Liste
     const angebote = materialFuer(material, start.gruppe ?? null)
-    // in der Liste steht ein laufender Klassenfunk vorn
-    const sichtbar = funk ? [KLASSENFUNK, ...angebote] : angebote
+    // in der Liste stehen ein laufendes Quiz und ein laufender Klassenfunk vorn
+    const sichtbar = [...(quiz ? [QUIZZO] : []), ...(funk ? [KLASSENFUNK] : []), ...angebote]
     const gezeigt = blatt === 'liste' ? (sichtbar.length > 0 ? 'liste' : null) : blatt && sichtbar.includes(blatt) ? blatt : null
     const knopf: ReactNode = sichtbar.length > 0 && (
       <MaterialKnopf
@@ -281,7 +292,12 @@ export default function Mitmachen() {
         }}
       />
     )
-    const funkHinweis = !!funk && funk !== funkSpaeter && !gezeigt && !pause
+    // Hinweis: noch nicht „Später“ getippt; laufen beide, das zuletzt Gestartete
+    const offenHinweise = [
+      ...(funk && funk !== funkSpaeter ? [{ art: 'klassenfunk' as const, am: neuSeit.current.funk.am }] : []),
+      ...(quiz && quiz !== quizSpaeter ? [{ art: 'quizzo' as const, am: neuSeit.current.quiz.am }] : []),
+    ].sort((a, b) => b.am - a.am)
+    const hinweis = !gezeigt && !pause ? offenHinweise[0]?.art : undefined
     const ansicht = kontext.daten.abstimmen ? (
       <Punkten code={code} kontext={kontext} start={start} abstimmen={kontext.daten.abstimmen} material={knopf} />
     ) : kontext.daten.sammeln ? (
@@ -294,8 +310,8 @@ export default function Mitmachen() {
     return (
       <>
         {ansicht}
-        {gezeigt && <MaterialBlatt ordner={angebote} klassenfunk={funk} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
-        {funkHinweis && (
+        {gezeigt && <MaterialBlatt ordner={angebote} klassenfunk={funk} quizzo={quiz} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
+        {hinweis === 'klassenfunk' && (
           <KlassenfunkHinweis
             beiOeffnen={() => {
               setFunkSpaeter(funk)
@@ -303,6 +319,17 @@ export default function Mitmachen() {
               setBlatt(KLASSENFUNK)
             }}
             beiSpaeter={() => setFunkSpaeter(funk)}
+          />
+        )}
+        {hinweis === 'quizzo' && (
+          <KlassenfunkHinweis
+            art="quizzo"
+            beiOeffnen={() => {
+              setQuizSpaeter(quiz)
+              setGesehen((g) => [...g, QUIZZO])
+              setBlatt(QUIZZO)
+            }}
+            beiSpaeter={() => setQuizSpaeter(quiz)}
           />
         )}
         {pause && <AugenNachVorn />}

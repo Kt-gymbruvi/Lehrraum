@@ -2,8 +2,8 @@
 // Start-Knöpfe auf der Tafel (SPEC-stunden-und-startknoepfe, Etappe K). Der neue Tab wird schon beim Tippen geöffnet
 // (sonst sperrt ihn der Browser nach dem Warten auf den Server, v. a. Safari) und danach auf die Lobby gelenkt.
 import { klassenfunkLeiten, pruefeSitzungen } from '../kern/klassenfunk.ts'
-import { mitRueckweg, pruefeSpielStart, quizModus, quizzoLeiten } from '../kern/quizzo.ts'
-import { klassenfunkAnFreigabe } from '../speicher/freigabe.ts'
+import { mitRueckweg, pruefeSpiel, quizModus, quizzoLeiten } from '../kern/quizzo.ts'
+import { klassenfunkAnFreigabe, quizzoAnFreigabe } from '../speicher/freigabe.ts'
 import { merkeQuizBenutzt, starteKlassenfunk, starteQuizzo } from '../speicher/server.ts'
 
 /** Leeren Tab schon beim Tippen öffnen */
@@ -15,13 +15,14 @@ export function leererTab(): Window | null {
 
 export const neuerTab = (adresse: string) => void window.open(adresse, '_blank', 'noopener')
 
-/** Startet ein Quiz (teams: null = Einzeln) und liefert die Adresse der Lobby */
+/** Startet ein Quiz (teams: null = Einzeln) und liefert die Adresse der Lobby; läuft in der Klasse Mitmachen, bekommt es die PIN */
 export async function quizStarten(quizId: string, teams: number | null | undefined, klasseId?: string): Promise<string> {
   const m = quizModus(teams ?? null)
-  const spiel = pruefeSpielStart(await starteQuizzo(quizId, m.modus, m.modus === 'team' ? m.teams : null))
+  const spiel = pruefeSpiel(await starteQuizzo(quizId, m.modus, m.modus === 'team' ? m.teams : null))
   if (!spiel) throw new Error('Quizzo hat kein Spiel gestartet.')
   void merkeQuizBenutzt(quizId)
-  return mitRueckweg(quizzoLeiten(spiel), klasseId)
+  if (klasseId && spiel.pin) await quizzoAnFreigabe(klasseId, spiel.pin)
+  return mitRueckweg(quizzoLeiten(spiel.id), klasseId)
 }
 
 /** Startet eine Klassenfunk-Präsentation; läuft in der Klasse eine Mitmachen-Freigabe, bekommt sie die PIN */

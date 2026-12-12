@@ -10,6 +10,16 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
+## Quizzo über Mitmachen (SPEC-unterricht-steuern, Etappe S9) – 12.12.2026 (nicht veröffentlicht, Zweig `claude/loving-ptolemy-1ib7bd`)
+- **Wunsch der Lehrkraft:** Quizzo wie den Klassenfunk bei laufendem Mitmachen auf die Schülergeräte bringen. Entscheidungen: immer (gleich wo gestartet), Spitzname selbst tippen, als Blatt über der Seite.
+- **Lehrkraft:** Quiz starten über „Unterricht“, einen Quizzo-Knopf auf der Tafel oder neu im Fenster „Mitmachen“ (Bereich „Quizzo“: Quiz wählen, laufendes Spiel dazuholen, „Am Beamer öffnen“, „Für Schüler ausblenden“). Läuft in der Klasse eine Freigabe, bekommt sie die Spiel-PIN.
+- **Schüler:** Hinweis „Das Quiz ist gestartet. Zum Quizzo / Später“ (nach höchstens 5 s), Blatt mit `/Quizzo/#/mitspielen?pin=…` (PIN eingetragen, Spitzname und „Beitreten“ selbst), danach vorn unter „Material“. Laufen Quiz und Klassenfunk, zeigt der Hinweis das zuletzt Gestartete.
+- **Server:** Migration **024** im Quizzo-Repo (Zweig `claude/loving-ptolemy-1ib7bd`, SQL-Tests grün): Spalte `quizzo`, `lr_sitzung_quizzo`, `lr_mitmachen_stand` mit `quizzo`. **Muss die Lehrkraft im SQL-Editor ausführen.** Ohne 024 läuft alles wie bisher; das Fenster meldet „Migration 024 fehlt“, die Lobby bleibt offen.
+- Neu `schueler/Quizzowahl.tsx`; geändert `kern/quizzo.ts` (`pruefeSpiel` statt `pruefeSpielStart`, `pruefeLaufendeSpiele`, `quizzoBeitritt`), `speicher/server.ts` (`setzeQuizzo`, `ladeQuizzoSpiele`, Stand mit `quizzo`), `speicher/freigabe.ts` (`quizzoAnFreigabe`), `tafel/starten.ts`, `schueler/Freigabefenster.tsx`, `Materialblatt.tsx`, `Mitmachen.tsx`.
+- **Getestet:** 7 neue Tests (Kern: Beitritt, laufende Spiele; „Unterricht“: PIN an laufende Freigabe, keine PIN ohne Freigabe; Fenster „Mitmachen“: starten/ausblenden, dazuholen und nach dem Neuladen, fehlende Migration 024 mit offener Lobby; Schülerseite: Hinweis, Blatt mit PIN ohne `?tafel=`, Liste mit Quiz und Klassenfunk, ungültige PIN verworfen); 52 Dateien, 707 Tests grün; Build grün. Quizzo: 400 Tests grün (2 neue SQL-Tests), Build grün.
+- **Nicht geprüft:** im Browser (Fenster und Schülerseite brauchen einen nachgestellten Server), echter Server mit Migration 024, Quizzo im iframe auf iPhone/iPad (Echtzeit, Safari), Rechte von `ladeQuizzoSpiele` (Tabelle `spiele`, Join auf `quizze`) gegen den echten Server.
+- **Nächster Schritt:** veröffentlichen (Lehrraum zuerst, ist ohne 024 harmlos), Migration 024 ausführen, mit einem Schülergerät prüfen.
+
 ## Schülerseite als PDF – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Wunsch der Lehrkraft:** Schüler sollen ihre bearbeitete Seite (z. B. auf einem PDF) als PDF in GoodNotes o. Ä. übernehmen können. Entscheidung: jederzeit, ohne Freigabe der Lehrkraft.
 - **Bedienung (Schüler):** Knopf „PDF“ in der Kopfzeile (auf schmalen Bildschirmen nur das Symbol). Teilen-Menü, wo das Gerät es kann, sonst Download `<Klasse>-<Datum>.pdf`. Bei verteilten Seiten alle Seiten der Gruppe. Geht auch nach Ablauf der Zeit. Nichts geht an den Server.

@@ -236,6 +236,19 @@ export async function setzeKlassenfunk(code: string, pin: string | null): Promis
   if (error) throw error
 }
 
+/** Spiel-PIN eines gestarteten Quiz an der laufenden Freigabe setzen oder entfernen (Migration 024) */
+export async function setzeQuizzo(code: string, pin: string | null): Promise<void> {
+  const { error } = await db().rpc('lr_sitzung_quizzo', { p_code: code, p_pin: pin })
+  if (error) throw error
+}
+
+/** Eigene, noch nicht beendete Quizzo-Spiele mit Titel des Quiz, neueste zuerst (ungeprüft – `pruefeLaufendeSpiele`) */
+export async function ladeQuizzoSpiele(): Promise<unknown> {
+  const { data, error } = await db().from('spiele').select('id, pin, status, quizze(titel)').neq('status', 'ende').order('erstellt_am', { ascending: false }).limit(20)
+  if (error) throw error
+  return data
+}
+
 // ----- Klassenfunk (gleiche Datenbank und Konten; Tabellen und Funktionen gehören dem Klassenfunk) -----
 /** Eigene Präsentationen, zuletzt geänderte zuerst (ungeprüft – `pruefePraesentationen`) */
 export async function ladeKlassenfunkPraesentationen(): Promise<unknown> {
@@ -318,7 +331,7 @@ export async function mitmachenLaden(code: string): Promise<MitmachenInfo> {
   return data as MitmachenInfo
 }
 
-export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown; /** Migration 023; ungeprüft – `pruefePin` */ klassenfunk: unknown }
+export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown; /** Migration 023; ungeprüft – `pruefePin` */ klassenfunk: unknown; /** Migration 024; ungeprüft – `pruefePin` */ quizzo: unknown }
 
 /** Kleiner Abruf alle paar Sekunden (Migration 022): Ende, Pause, belegte Plätze – ohne Namensliste */
 export async function mitmachenStand(code: string): Promise<MitmachenStand> {
@@ -326,7 +339,7 @@ export async function mitmachenStand(code: string): Promise<MitmachenStand> {
   if (error) throw error
   const d = data as Partial<MitmachenStand> | null
   if (!d || typeof d.ende !== 'string' || !Array.isArray(d.plaetze)) throw new Error('Ungültige Antwort')
-  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [], klassenfunk: d.klassenfunk ?? null }
+  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [], klassenfunk: d.klassenfunk ?? null, quizzo: d.quizzo ?? null }
 }
 
 /** Belegt einen freien Platz (oder bestätigt den eigenen); false = gehört schon einem anderen Gerät */

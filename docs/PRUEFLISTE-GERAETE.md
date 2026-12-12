@@ -60,6 +60,7 @@ In der Klassentafel der Testklasse, iPad als Lehrkraft, Handy als Schüler.
 - [ ] **Seiten verteilen:** 2 Gruppen, Handy wählt Gruppe, blättert, schreibt auf Seite 2 → Abgabe kommt mit beiden Seiten an.
 - [ ] **Material:** Lernangebot freigeben → erscheint am Handy unter „Material“.
 - [ ] **Klassenfunk** aus dem Freigabefenster starten → Handy zeigt „Zum Klassenfunk“, PIN ist eingetragen.
+- [ ] **Quizzo** (nach Migration 024): im Fenster „Mitmachen“ → Quiz starten → Handy zeigt „Zum Quizzo“, PIN eingetragen, Spitzname tippen, mitspielen. Dasselbe über einen Quizzo-Knopf auf der Tafel.
 - [ ] Lernangebot-Knopf auf der Tafel antippen, während Mitmachen läuft → Lernangebot erscheint auch am Handy.
 
 ---

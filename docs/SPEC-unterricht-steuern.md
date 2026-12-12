@@ -93,7 +93,7 @@ führt direkt zurück. Über die Adresse kommt nur `?tafel=frei|<Klassenkennung>
 Seit 12.12.2026 auch für **Lernangebote** (Knopf und Feld „Unterricht“): `?tafel=` an `/lernen/<ordner>/`; die Leiste
 der Lernangebote (`lernen/werkzeug/leiste.mjs` im Startseiten-Repo) macht aus „‹ Lernangebote“ dann „‹ Tafel“.
 
-## Etappe S9 – Quizzo über Mitmachen (Entwurf 12.12.2026, wartet auf Freigabe)
+## Etappe S9 – Quizzo über Mitmachen (freigegeben und umgesetzt 12.12.2026)
 **Wunsch:** Ein Quiz soll bei laufendem Mitmachen wie der Klassenfunk von selbst auf die Schülergeräte kommen.
 **Entscheidungen der Lehrkraft (12.12.2026):**
 1. **Immer, wie Klassenfunk:** Gleich wo das Quiz gestartet wird („Unterricht“ → Quizzo, Quizzo-Knopf auf der Tafel,
@@ -121,8 +121,9 @@ liegt nichts Geheimeres als heute.
 - `speicher/server.ts`: `setzeQuizzo(code, pin)`; `MitmachenStand.quizzo` (ungeprüft, `pruefePin`).
 - `speicher/freigabe.ts`: `quizzoAnFreigabe(klasseId, pin)` wie `klassenfunkAnFreigabe`; Aufruf in `tafel/starten.ts`
   nach jedem Quizzo-Start (Schnellstart und Start-Knopf).
-- `schueler/Freigabefenster.tsx`: Bereich „Quizzo“ (wie `Klassenfunkwahl.tsx`): eigenes Quiz wählen und starten
-  (Lobby im neuen Tab), laufende PIN anzeigen, „Für Schüler ausblenden“.
+- `schueler/Quizzowahl.tsx` im Fenster „Mitmachen“ (wie `Klassenfunkwahl.tsx`): eigenes Quiz wählen und einzeln
+  starten (Teams über „Unterricht“), laufende Spiele „dazuholen“, PIN anzeigen, „Am Beamer öffnen“, „Für Schüler ausblenden“.
+  Klappt nur die Weitergabe der PIN nicht (z. B. Migration 024 fehlt), bleibt die Lobby offen.
 - `schueler/Materialblatt.tsx` und `Mitmachen.tsx`: Eintrag `:quizzo` in der Liste, Hinweis bei neuer PIN.
   Laufen Klassenfunk und Quiz gleichzeitig, stehen beide in der Liste; der Hinweis zeigt das zuletzt Neue.
 - Tests: Kern (Adresse, Prüfung), Freigabe (PIN an Freigabe, ohne/abgelaufene Freigabe, fehlende Migration),
