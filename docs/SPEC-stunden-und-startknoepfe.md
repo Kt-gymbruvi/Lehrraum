@@ -26,7 +26,8 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 - Neue Elementart `start`: `{ art: 'start', ziel: 'quizzo' | 'klassenfunk', zielId, titel, teams?: number | null,
   x, y, groesse, gesperrt? }`. `titel` ist eine Kopie zum Anzeigen (der Knopf muss ohne Server beschriftet sein).
   Umwandlung 17 → 18: nichts zu tun, nur Versionsnummer.
-- Aussehen (gebaut): das **Logo der Anwendung** (`logo-symbol.png` aus Quizzo bzw. Klassenfunk, 256 px, in
+- Aussehen (gebaut): das **Logo der Anwendung** auf weißer Kachel (Klassenfunk: `logo-symbol.png`; Quizzo: das Q aus
+  `logo.png` ohne Schriftzug, freigestellt auf Weiß – `logo-symbol.png` schneidet Q und Rand ab; je 256 px, in
   `src/assets/` mitgeliefert – nichts wird von fremden Servern geladen) als Kachel mit runden Ecken, darunter Titel
   (höchstens zwei Zeilen, sonst „…“) und klein „Quizzo · 3 Teams“ bzw. „Klassenfunk“. Solange das Logo lädt, eine
   gezeichnete Kachel im Stil der Favicons. Neue Knöpfe 180 × 292 Tafel-Einheiten (bei 62 % rund 110 px breit).

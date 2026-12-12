@@ -275,7 +275,7 @@ function zeichneStart(ctx: Ctx, k: Startknopf) {
   ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
   ctx.shadowBlur = q.s * 0.08
   ctx.shadowOffsetY = q.s * 0.03
-  ctx.fillStyle = k.ziel === 'quizzo' ? '#052018' : '#ffffff'
+  ctx.fillStyle = '#ffffff' // beide Logos stehen auf Weiß
   ctx.beginPath()
   ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
   ctx.fill()
@@ -311,7 +311,7 @@ function zeichneStart(ctx: Ctx, k: Startknopf) {
     }
   }
   ctx.restore()
-  // Rand, damit die weiße Klassenfunk-Kachel auf dem weißen Blatt zu sehen ist
+  // Rand, damit die weiße Kachel auf dem weißen Blatt zu sehen ist
   ctx.strokeStyle = 'rgba(15, 92, 71, 0.35)'
   ctx.lineWidth = Math.max(1, q.s * 0.012)
   ctx.beginPath()

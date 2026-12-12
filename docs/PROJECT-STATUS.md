@@ -8,6 +8,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Quizzo-Logo auf den Start-Knöpfen vollständig und auf Weiß – 12.12.2026 (nicht veröffentlicht)
+- **Rückmeldung der Lehrkraft:** Das Quizzo-Logo soll wie Klassenfunk auf Weiß stehen und vollständig sein; Teile des Q und der Umrandung fehlten (`logo-symbol.png` aus Quizzo ist an den Rändern beschnitten und dunkel hinterlegt).
+- **Änderung:** `src/assets/quizzo.png` neu aus Quizzos `public/logo.png` (freigestellt): nur das Q ohne Schriftzug, mittig mit Rand auf Weiß, 256 px. Kachel der Start-Knöpfe für beide Ziele weiß (`zeichnen.ts`).
+- **Getestet:** 51 Dateien, 690 Tests grün; Build grün. Im Browser (Chromium) angesehen: Q mit Strahlen, Rand und Schwanz vollständig. **Nicht geprüft:** iPad, SMART Board, PDF-Export.
+
 ## Bibliothek der Stunden (SPEC-stunden-und-startknoepfe, Etappe B) – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Entscheidungen der Lehrkraft:** Feld im Menü „Datei ▾“; Abgleich wie Tafeln ohne Migration; Liste mit Suche und Fach/Jahrgang; „Als Stunde speichern …“ legt in die Bibliothek, Datei und Teilen als Zusatz.
 - **Bedienung:** „Datei ▾ → Als Stunde speichern …“: Titel, Fach, Jahrgang (Klassentafel: aus der Klasse vorbelegt), Seiten von–bis → **„In die Bibliothek“** (daneben „Als Datei“, „Teilen …“). „Datei ▾ → Bibliothek …“: Suche, Filter Fach/Jahrgang (Klassentafel: Fach vorgewählt, wenn es Stunden dazu gibt), zuletzt benutzte zuerst; je Stunde „Einfügen“ (hinter der aktuellen Seite, Rückgängig nimmt alles zurück), „Bearbeiten“, „Löschen“ (zweiter Tipp bestätigt). Oben der Stand: „Auf allen Geräten“ bzw. „Nur auf diesem Gerät – mit Anmeldung auf allen Geräten“.
