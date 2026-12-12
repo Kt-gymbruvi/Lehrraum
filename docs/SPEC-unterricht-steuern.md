@@ -93,6 +93,48 @@ führt direkt zurück. Über die Adresse kommt nur `?tafel=frei|<Klassenkennung>
 Seit 12.12.2026 auch für **Lernangebote** (Knopf und Feld „Unterricht“): `?tafel=` an `/lernen/<ordner>/`; die Leiste
 der Lernangebote (`lernen/werkzeug/leiste.mjs` im Startseiten-Repo) macht aus „‹ Lernangebote“ dann „‹ Tafel“.
 
+## Etappe S9 – Quizzo über Mitmachen (Entwurf 12.12.2026, wartet auf Freigabe)
+**Wunsch:** Ein Quiz soll bei laufendem Mitmachen wie der Klassenfunk von selbst auf die Schülergeräte kommen.
+**Entscheidungen der Lehrkraft (12.12.2026):**
+1. **Immer, wie Klassenfunk:** Gleich wo das Quiz gestartet wird („Unterricht“ → Quizzo, Quizzo-Knopf auf der Tafel,
+   neuer Bereich im Fenster „Mitmachen“): Läuft in der Klasse eine Freigabe (auf diesem Gerät gemerkt, Ende in der
+   Zukunft), bekommt sie die Spiel-PIN. Sonst bleibt es beim QR-Code am Beamer.
+2. **Spitzname selbst eintippen:** Die PIN ist ausgefüllt, Schüler tippen ihren Spitznamen und „Beitreten“. Kein
+   Vorname wird automatisch weitergegeben, keine Änderung an Quizzo.
+3. **Als Blatt über der Seite:** Hinweis „Das Quiz ist gestartet. Zum Quizzo / Später“, dann Blatt mit
+   `/Quizzo/#/mitspielen?pin=<PIN>` (ohne `?tafel=`), danach unter „Material“ erreichbar – wie beim Klassenfunk.
+
+**Befund (Quizzo-Repo gelesen, 12.12.2026):** `spiel_erstellen` gibt `{ id, pin }` zurück (PIN 6 Ziffern);
+`#/mitspielen?pin=` füllt die PIN vor (`pages/Mitspielen.tsx`). Die PIN steht ohnehin groß am Beamer – an der Freigabe
+liegt nichts Geheimeres als heute.
+
+**Server – Migration 024 (Quizzo-Repo, `supabase/migrations/024_schuelerseiten_quizzo.sql`), nach 023:**
+- `alter table lr_sitzungen add column if not exists quizzo text check (quizzo ~ '^\d{6}$');`
+- `lr_sitzung_quizzo(p_code, p_pin)`: wie `lr_sitzung_klassenfunk` (nur eigene, laufende Freigabe; `null` blendet aus).
+- `lr_mitmachen_stand` liefert zusätzlich `'quizzo', s.quizzo` (sonst wie 023).
+- Rechte wie 023 (`authenticated` für das Setzen, `anon` für den Stand). Ändert keine bestehenden Daten.
+- Ohne Migration 024: Lehrraum läuft weiter wie bisher; der Quizzo-Bereich im Fenster „Mitmachen“ meldet
+  „Auf dem Server fehlt noch Migration 024“, Schülergeräte sehen einfach keinen Hinweis.
+
+**Lehrraum:**
+- `kern/quizzo.ts`: `quizzoBeitritt(pin)` (Adresse nur aus geprüfter PIN, `pruefePin` aus `kern/klassenfunk.ts`).
+- `speicher/server.ts`: `setzeQuizzo(code, pin)`; `MitmachenStand.quizzo` (ungeprüft, `pruefePin`).
+- `speicher/freigabe.ts`: `quizzoAnFreigabe(klasseId, pin)` wie `klassenfunkAnFreigabe`; Aufruf in `tafel/starten.ts`
+  nach jedem Quizzo-Start (Schnellstart und Start-Knopf).
+- `schueler/Freigabefenster.tsx`: Bereich „Quizzo“ (wie `Klassenfunkwahl.tsx`): eigenes Quiz wählen und starten
+  (Lobby im neuen Tab), laufende PIN anzeigen, „Für Schüler ausblenden“.
+- `schueler/Materialblatt.tsx` und `Mitmachen.tsx`: Eintrag `:quizzo` in der Liste, Hinweis bei neuer PIN.
+  Laufen Klassenfunk und Quiz gleichzeitig, stehen beide in der Liste; der Hinweis zeigt das zuletzt Neue.
+- Tests: Kern (Adresse, Prüfung), Freigabe (PIN an Freigabe, ohne/abgelaufene Freigabe, fehlende Migration),
+  Schülerseite (Hinweis, Später, Blatt mit PIN, neue PIN, ungültige PIN verworfen, beide gleichzeitig).
+
+**Risiken / offen:**
+- Quizzo im iframe auf dem Schülergerät ist nicht geprüft (Echtzeitverbindung, Safari). Die Lernangebote und der
+  Klassenfunk laufen dort schon so; gleiche Adresse (kt-gymbruvi.github.io), also kein fremder Speicherbereich.
+- Ein beendetes Spiel bleibt als PIN stehen, bis die Lehrkraft „ausblenden“ tippt oder ein neues Quiz startet
+  (wie beim Klassenfunk). Quizzo meldet dem Schüler dann „Spiel nicht gefunden/beendet“.
+- Migration 024 muss im Quizzo-Repo eingecheckt und von der Lehrkraft im Supabase-Dashboard ausgeführt werden.
+
 ## Etappen (Vorschlag)
 | Etappe | Inhalt | Wo |
 |---|---|---|
@@ -101,6 +143,7 @@ der Lernangebote (`lernen/werkzeug/leiste.mjs` im Startseiten-Repo) macht aus �
 | M3 | Schülerseite: Knopf, Liste, Blatt mit iframe | Lehrraum (+ `leiste.mjs` Startseite) |
 | S1 | Startrampe, Klassenfunk/Quizzo im neuen Tab | Lehrraum |
 | S2 | „Klassenfunk beitreten“ über Mitmachen | Lehrraum, ggf. Klassenfunk |
+| S9 | Quizzo über Mitmachen (Migration 024) | Lehrraum, Quizzo (nur Migration) |
 
 ## Nicht Teil davon
 - Ergebnisse des Klassenfunks auf die Tafel (Roadmap 5b.2), Material nur an einzelne Schüler, Stundenablauf.
