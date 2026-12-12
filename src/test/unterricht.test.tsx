@@ -1,6 +1,46 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Unterrichtwahl } from '../tafel/Unterrichtwahl.tsx'
+import { filtereNachTitel, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze } from '../kern/quizzo.ts'
+
+const Q1 = '11111111-1111-4111-8111-111111111111'
+const Q2 = '22222222-2222-4222-8222-222222222222'
+const P1 = '33333333-3333-4333-8333-333333333333'
+const SPIEL = '44444444-4444-4444-8444-444444444444'
+const KF = '55555555-5555-4555-8555-555555555555'
+const CODE = 'A'.repeat(22)
+const SCHLUESSEL = 'b'.repeat(43)
+
+const server = vi.hoisted(() => ({
+  angemeldet: true,
+  quizze: [] as unknown[],
+  praes: [] as unknown[],
+  ende: '',
+  startFehler: null as Error | null,
+  starteQuizzo: vi.fn(),
+  starteKlassenfunk: vi.fn(),
+  setzeKlassenfunk: vi.fn(),
+  merkeQuizBenutzt: vi.fn(),
+}))
+
+vi.mock('../speicher/server.ts', async (original) => ({
+  ...(await original<typeof import('../speicher/server.ts')>()),
+  istAngemeldet: async () => server.angemeldet,
+  ladeQuizze: async () => server.quizze,
+  ladeKlassenfunkPraesentationen: async () => server.praes,
+  starteQuizzo: async (...a: unknown[]) => {
+    server.starteQuizzo(...a)
+    if (server.startFehler) throw server.startFehler
+    return { id: SPIEL, pin: '123456' }
+  },
+  starteKlassenfunk: async (...a: unknown[]) => {
+    server.starteKlassenfunk(...a)
+    return { id: KF, pin: '654321' }
+  },
+  merkeQuizBenutzt: async (id: string) => server.merkeQuizBenutzt(id),
+  mitmachenStand: async () => ({ ende: server.ende, pause: false, plaetze: [], material: [], klassenfunk: null }),
+  setzeKlassenfunk: async (...a: unknown[]) => server.setzeKlassenfunk(...a),
+}))
 
 vi.mock('../speicher/lernangebote.ts', () => ({
   ladeLernangebote: async () => ({
@@ -13,41 +53,121 @@ vi.mock('../speicher/lernangebote.ts', () => ({
   }),
 }))
 
+describe('Schnellstart: Quizzo und Klassenfunk (Kern)', () => {
+  it('prüft Quizze, sortiert nach „zuletzt benutzt“ und sucht in Titel und Ordner', () => {
+    const q = pruefeQuizze([
+      { id: Q1, titel: 'Zelle', ordner: 'Bio/7', zuletzt_benutzt: null, geaendert_am: '2026-12-10T08:00:00Z' },
+      { id: Q2, titel: 'Herz', ordner: null, zuletzt_benutzt: '2026-12-01T08:00:00Z', geaendert_am: '2026-11-01T08:00:00Z' },
+      { id: 'kaputt', titel: 'x' },
+      null,
+    ])
+    expect(q.map((x) => x.titel)).toEqual(['Zelle', 'Herz'])
+    expect(sortiereQuizze(q).map((x) => x.titel)).toEqual(['Herz', 'Zelle'])
+    expect(filtereNachTitel(q, 'bio').map((x) => x.titel)).toEqual(['Zelle'])
+    expect(filtereNachTitel(q, '  ')).toHaveLength(2)
+    expect(pruefeQuizze('nichts')).toEqual([])
+  })
+
+  it('Modus, Spielkennung und Adresse nur aus geprüften Werten', () => {
+    expect(quizModus(null)).toEqual({ modus: 'klassisch' })
+    expect(quizModus(9)).toEqual({ modus: 'team', teams: 6 })
+    expect(quizModus(1)).toEqual({ modus: 'team', teams: 2 })
+    expect(pruefeSpielStart({ id: SPIEL, pin: '1' })).toBe(SPIEL)
+    expect(pruefeSpielStart({ id: '../x' })).toBeNull()
+    expect(quizzoLeiten(SPIEL)).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}`)
+    expect(() => quizzoLeiten('javascript:alert(1)')).toThrow()
+  })
+})
+
 describe('Knopf „Unterricht“ in der Kopfzeile', () => {
   let oeffne: ReturnType<typeof vi.spyOn>
+  let tab: { location: { href: string }; closed: boolean; opener: unknown; close: ReturnType<typeof vi.fn> } | null
   beforeEach(() => {
-    oeffne = vi.spyOn(window, 'open').mockReturnValue(null)
+    tab = { location: { href: '' }, closed: false, opener: window, close: vi.fn() }
+    oeffne = vi.spyOn(window, 'open').mockImplementation((adresse?: string | URL) => (adresse === '' ? (tab as unknown as Window) : null))
+    Object.assign(server, { angemeldet: true, startFehler: null, ende: '' })
+    server.quizze = [
+      { id: Q1, titel: 'Zellorganellen', ordner: 'Bio/7', zuletzt_benutzt: null, geaendert_am: '2026-12-10T08:00:00Z' },
+      { id: Q2, titel: 'Herz und Kreislauf', ordner: null, zuletzt_benutzt: '2026-12-11T08:00:00Z', geaendert_am: '2026-11-01T08:00:00Z' },
+    ]
+    server.praes = [{ id: P1, titel: 'Vorwissen Genetik' }]
+    for (const f of [server.starteQuizzo, server.starteKlassenfunk, server.setzeKlassenfunk, server.merkeQuizBenutzt]) f.mockClear()
+    window.localStorage.clear()
   })
   afterEach(() => oeffne.mockRestore())
 
-  it('in der Klassentafel: Klassenfunk mit und ohne Mitmachen, Quizzo – kein doppeltes „Mitmachen“ (dafür gibt es den Knopf)', async () => {
-    const mitmachen = vi.fn()
-    render(<Unterrichtwahl klassenName="10G1" beiMitmachen={mitmachen} />)
+  it('Quizzo: Liste der eigenen Quizze (zuletzt benutzt zuerst), Teams wählen, Antippen öffnet gleich die Lobby', async () => {
+    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
     const nutzer = userEvent.setup()
     await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
-    const feld = screen.getByRole('dialog', { name: 'Unterricht' })
-    expect(within(feld).queryByRole('button', { name: /^Mitmachen/ })).toBeNull()
-    await nutzer.click(within(feld).getByRole('button', { name: /Klassenfunk mit Mitmachen/ }))
-    expect(mitmachen).toHaveBeenCalledTimes(1)
+    await nutzer.click(screen.getByRole('button', { name: /^Quizzo/ }))
+    const liste = await screen.findByRole('list', { name: 'Quizze' })
+    expect(within(liste).getAllByRole('button').map((b) => b.getAttribute('aria-label'))).toEqual(['„Herz und Kreislauf“ starten', '„Zellorganellen“ starten'])
+    await nutzer.type(screen.getByRole('searchbox', { name: 'Quizze durchsuchen' }), 'bio')
+    expect(within(liste).getAllByRole('button')).toHaveLength(1)
+    await nutzer.click(screen.getByRole('button', { name: '4 Teams' }))
+    await nutzer.click(within(liste).getByRole('button', { name: '„Zellorganellen“ starten' }))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}`))
+    expect(server.starteQuizzo).toHaveBeenCalledWith(Q1, 'team', 4)
+    expect(server.merkeQuizBenutzt).toHaveBeenCalledWith(Q1)
+    expect(tab!.opener).toBeNull()
     expect(screen.queryByRole('dialog')).toBeNull()
-    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
-    await nutzer.click(screen.getByRole('button', { name: /Klassenfunk allein/ }))
-    expect(oeffne).toHaveBeenLastCalledWith('/Klassenfunk/#/leiten', '_blank', 'noopener')
-    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
-    await nutzer.click(screen.getByRole('button', { name: /Quizzo/ }))
-    expect(oeffne).toHaveBeenLastCalledWith('/Quizzo/#/leiten', '_blank', 'noopener')
   })
 
-  it('in der freien Tafel ohne Mitmachen', async () => {
+  it('Quizzo: Einzeln ist voreingestellt; ein Fehler schließt den vorab geöffneten Tab und bleibt sichtbar', async () => {
+    server.startFehler = new Error('Das Quiz hat keine Fragen.')
     render(<Unterrichtwahl />)
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Unterricht' }))
-    expect(screen.queryByRole('button', { name: /^Mitmachen/ })).toBeNull()
-    expect(screen.queryByRole('button', { name: /Klassenfunk mit Mitmachen/ })).toBeNull()
-    expect(screen.getByRole('button', { name: /^Klassenfunk/ })).toBeInTheDocument()
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Quizzo/ }))
+    expect(await screen.findByRole('button', { name: 'Einzeln' })).toHaveAttribute('aria-pressed', 'true')
+    await nutzer.click(screen.getByRole('button', { name: '„Herz und Kreislauf“ starten' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('keine Fragen')
+    expect(server.starteQuizzo).toHaveBeenCalledWith(Q2, 'klassisch', null)
+    expect(tab!.close).toHaveBeenCalled()
+  })
+
+  it('Klassenfunk in der Klassentafel: Lobby im neuen Tab, PIN an die laufende Freigabe', async () => {
+    window.localStorage.setItem('lehrraum-freigabe-k1', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
+    server.ende = new Date(Date.now() + 600_000).toISOString()
+    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
+    await nutzer.click(await screen.findByRole('button', { name: '„Vorwissen Genetik“ starten' }))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF}`))
+    expect(server.starteKlassenfunk).toHaveBeenCalledWith(P1)
+    expect(server.setzeKlassenfunk).toHaveBeenCalledWith(CODE, '654321')
+  })
+
+  it('Klassenfunk: abgelaufene Freigabe bekommt keine PIN; gesperrter Tab → Knopf zur Lobby', async () => {
+    window.localStorage.setItem('lehrraum-freigabe-k1', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
+    server.ende = new Date(Date.now() - 60_000).toISOString()
+    tab = null
+    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
+    await nutzer.click(await screen.findByRole('button', { name: '„Vorwissen Genetik“ starten' }))
+    await nutzer.click(await screen.findByRole('button', { name: /Lobby von „Vorwissen Genetik“ öffnen/ }))
+    expect(oeffne).toHaveBeenLastCalledWith(`/Klassenfunk/#/leiten/sitzung/${KF}`, '_blank', 'noopener')
+    expect(server.setzeKlassenfunk).not.toHaveBeenCalled()
+  })
+
+  it('ohne Anmeldung: Hinweis statt Liste; die ganze Anwendung bleibt erreichbar', async () => {
+    server.angemeldet = false
+    render(<Unterrichtwahl />)
+    const nutzer = userEvent.setup()
+    await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
+    await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
+    expect(await screen.findByText(/Nicht angemeldet/)).toBeInTheDocument()
+    expect(screen.queryByRole('list')).toBeNull()
+    await nutzer.click(screen.getByRole('button', { name: /Klassenfunk öffnen/ }))
+    expect(oeffne).toHaveBeenLastCalledWith('/Klassenfunk/#/leiten', '_blank', 'noopener')
   })
 
   it('Lernangebot am Beamer: passend zum Jahrgang, abschaltbar, öffnet im neuen Tab mit Leiste', async () => {
-    render(<Unterrichtwahl klassenName="10G1" beiMitmachen={() => undefined} />)
+    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
     const nutzer = userEvent.setup()
     await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
     await nutzer.click(screen.getByRole('button', { name: /Lernangebot am Beamer/ }))

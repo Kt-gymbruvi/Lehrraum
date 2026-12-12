@@ -10,7 +10,7 @@ import type { Abstimmen } from '../kern/abstimmen.ts'
 import { bereinigeGruppenSeiten, dateienVonVerteilen, type Verteilen } from '../kern/verteilen.ts'
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
-import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
+import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
 
 export type Freigabe = { code: string; schluesselText: string; schluessel: CryptoKey; daten: Sitzungsdaten; beginn: string; ende: string }
 
@@ -90,6 +90,24 @@ export async function ladeFreigabe(klasseId: string): Promise<Freigabe | null> {
     return null
   }
   return { code: m.code, schluesselText: m.schluessel, schluessel, daten, beginn: zeile.beginn, ende: zeile.ende }
+}
+
+/**
+ * Schnellstart (Etappe S7): Läuft in dieser Klasse gerade eine Freigabe, bekommt sie die PIN des eben gestarteten
+ * Klassenfunks – die Schüler sehen „Zum Klassenfunk“. true = an die Freigabe gegeben. Ohne Freigabe, nach ihrem Ende oder
+ * ohne Migration 023 geschieht nichts (der QR-Code am Beamer reicht).
+ */
+export async function klassenfunkAnFreigabe(klasseId: string, pin: string, jetzt = Date.now()): Promise<boolean> {
+  const m = gemerkteFreigabe(klasseId)
+  if (!m) return false
+  try {
+    const stand = await mitmachenStand(m.code)
+    if (!(Date.parse(stand.ende) > jetzt)) return false
+    await setzeKlassenfunk(m.code, pin)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** Neues Ende (verlängern oder jetzt beenden) */

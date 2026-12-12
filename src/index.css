@@ -2477,7 +2477,7 @@ input {
 
 /* ---------- Unterricht (Knopf in der Kopfzeile: Mitmachen, Klassenfunk, Quizzo, Lernangebot am Beamer) ---------- */
 .unterrichtfeld {
-  width: min(24rem, calc(100vw - 1rem));
+  width: min(26rem, calc(100vw - 1rem));
   max-height: calc(100dvh - 5rem);
   overflow-y: auto;
   transform-origin: right top;
@@ -2550,6 +2550,55 @@ input {
   list-style: none;
   margin: 0;
   padding: 0;
+}
+/* Schnellstart (S7): Spielmodus als Pillen, Hinweis auf gesperrten Tab, Weg in die ganze Anwendung */
+.unterricht-modus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  padding: 0.25rem 0.25rem 0.5rem;
+}
+.unterricht-pille {
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border: 1px solid var(--linie);
+  border-radius: 999px;
+  background: var(--leiste);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+.unterricht-pille[aria-pressed='true'] {
+  background: var(--gewaehlt);
+  border-color: var(--gewaehlt);
+  color: var(--gewaehlt-text);
+}
+.unterricht-zahl {
+  min-width: 2.75rem;
+  padding: 0;
+}
+.unterricht-modus-text {
+  align-self: center;
+  margin-left: 0.375rem;
+  font-size: 0.85rem;
+  color: var(--text-2);
+}
+.unterricht-pille:focus-visible {
+  outline: 3px solid var(--fokus);
+  outline-offset: 1px;
+}
+.unterricht-eintrag:disabled {
+  opacity: 0.55;
+  cursor: progress;
+}
+.unterricht-gesperrt {
+  background: var(--leiste-2);
+}
+.unterricht-app {
+  margin-top: 0.25rem;
+  border-top: 1px solid var(--linie);
+  border-radius: 0 0 0.9rem 0.9rem;
 }
 .unterricht-hinweis {
   margin: 0.25rem 0.5rem;

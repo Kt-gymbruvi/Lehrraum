@@ -250,6 +250,32 @@ export async function starteKlassenfunk(praesentationId: string): Promise<unknow
   return data
 }
 
+// ----- Quizzo (gleiche Datenbank und Konten; Tabellen und Funktionen gehören Quizzo) -----
+/** Eigene Quizze (ungeprüft – `pruefeQuizze`); ohne Migration 008 von Quizzo ohne Ordner und „zuletzt benutzt“ */
+export async function ladeQuizze(): Promise<unknown> {
+  const abfrage = (spalten: string) => db().from('quizze').select(spalten).order('geaendert_am', { ascending: false })
+  let { data, error } = await abfrage('id, titel, ordner, zuletzt_benutzt, geaendert_am')
+  if (error && /ordner|zuletzt_benutzt/.test(error.message ?? '')) ({ data, error } = await abfrage('id, titel, geaendert_am'))
+  if (error) throw error
+  return data
+}
+
+/** Startet ein Quizzo-Spiel (dessen Funktion `spiel_erstellen`); liefert Kennung und PIN */
+export async function starteQuizzo(quizId: string, modus: 'klassisch' | 'team', teams: number | null): Promise<unknown> {
+  const { data, error } = await db().rpc('spiel_erstellen', { p_quiz_id: quizId, p_modus: modus, p_teams: modus === 'team' ? teams : null })
+  if (error) throw error
+  return data
+}
+
+/** „Zuletzt benutzt“ am Quiz setzen, wie Quizzo es beim Starten tut (nur zum Sortieren; Fehler sind egal) */
+export async function merkeQuizBenutzt(quizId: string): Promise<void> {
+  try {
+    await db().from('quizze').update({ zuletzt_benutzt: new Date().toISOString() }).eq('id', quizId)
+  } catch {
+    /* nur eine Komfortfunktion */
+  }
+}
+
 /** Löscht die Freigabe samt aller Seiten sofort */
 export async function loescheSitzung(code: string): Promise<void> {
   const { error } = await db().from('lr_sitzungen').delete().eq('code', code)

@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-12 – Schnellstart für Quizzo und Klassenfunk (SPEC-unterricht-steuern, Etappe S7)
+- **Starten in der Tafel, steuern im neuen Tab:** Die Tafel listet Quizze/Präsentationen und startet über die vorhandenen Datenbankfunktionen (`spiel_erstellen`, `kf_sitzung_starten`); der Tab öffnet direkt die Lobby. Grund: zwei bis drei Schritte und ein Wechsel in die Startliste der anderen Anwendung fallen weg, ohne Quizzo oder Klassenfunk zu ändern. Verworfen: QR-Code zuerst in einem Fenster der Tafel (ein Wechsel mehr).
+- **Quizzo-Modus als Pillen über der Liste (Einzeln voreingestellt)** statt Rückfrage nach jedem Antippen. Challenge bleibt in Quizzo selbst.
+- **Klassenfunk-PIN automatisch an eine laufende Freigabe** statt eigenem Eintrag „mit Mitmachen“. Nur wenn die Freigabe auf diesem Gerät gemerkt ist und ihr Ende in der Zukunft liegt (der Server nimmt die PIN bis zum Löschen 48 h danach an). Fehler dabei bleiben still – der QR-Code am Beamer reicht.
+- **Kein Vorname als Quizzo-Spitzname** (Datenschutzregel von Quizzo: keine Klarnamen); Quizzo über Mitmachen deshalb vorerst nicht.
+
 ## 2026-12-11 – Unterricht von der Tafel aus steuern (SPEC-unterricht-steuern)
 - **Steuern statt einbetten:** Die Tafel schiebt Material und Klassenfunk-Beitritt über die laufende Mitmachen-Freigabe auf die Schülergeräte; Klassenfunk/Quizzo laufen im neuen Tab. Die Entscheidung vom 18.11.2026 (keine eingebetteten Anwendungen in der Tafel) bleibt.
 - **Ein QR-Code je Stunde:** Transport über den kleinen Stand (`lr_mitmachen_stand`), den die Schülergeräte ohnehin alle 5 s abrufen.

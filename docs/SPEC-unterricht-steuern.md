@@ -1,6 +1,6 @@
 # SPEC – Unterricht von der Tafel aus steuern
 
-Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen M1–M3, S1 und S2 gebaut (nicht veröffentlicht)
+Stand: 12.12.2026 · freigegeben von der Lehrkraft (11.12.2026, Schnellstart S7 am 12.12.2026) · Etappen M1–M3, S1–S6 veröffentlicht, S7 gebaut (nicht veröffentlicht)
 
 ## Wunsch der Lehrkraft (11.12.2026)
 - Den Unterricht **von einer Stelle aus** gestalten und lenken: aus der Tafel einer Klasse heraus z. B. schnell einen
@@ -65,6 +65,26 @@ Migration 022 – **muss vorher ausgeführt und veröffentlicht sein**).
   unten „Zum Klassenfunk“, danach unter „Material“.
 - **S2 gebaut:** Knopf „Unterricht“ in der Kopfzeile (ab 56 rem Breite). „Lernangebot am Beamer“ öffnet nur am Beamer;
   auf die Schülergeräte kommt es über „Mitmachen“ → „Material“ (dort ist die Freigabe).
+
+## Etappe S7 – Schnellstart (Wunsch der Lehrkraft, 12.12.2026)
+Wunsch: Quizzo und Klassenfunk aus der Tafel „effizienter und einfacher“ starten – beim Antippen von Quizzo bzw.
+Klassenfunk gleich die eigenen Quizze bzw. Präsentationen sehen und nach der Wahl direkt den QR-Code des richtigen Ziels.
+
+Entscheidungen der Lehrkraft (12.12.2026):
+1. **QR-Code im neuen Tab:** Antippen startet das Spiel bzw. die Sitzung sofort, der neue Tab öffnet direkt die Lobby
+   (`/Quizzo/#/leiten/spiel/<id>` bzw. `/Klassenfunk/#/leiten/sitzung/<id>`), die QR-Code und PIN zeigt. Nichts eingebettet.
+2. **Quizzo-Modus:** „Einzeln“ voreingestellt; Pillen „Teams 2–6“ über der Liste.
+3. **Mitmachen automatisch:** Der Eintrag „Klassenfunk mit Mitmachen“ entfällt. Läuft in der Klasse eine Freigabe (auf
+   diesem Gerät gemerkt, Ende in der Zukunft), bekommt sie die Klassenfunk-PIN von selbst; sonst reicht der QR-Code am Beamer.
+   Der Klassenfunk-Bereich im Fenster „Mitmachen“ bleibt (Schüler dazuholen, ausblenden).
+
+Umsetzung: `kern/quizzo.ts` (Quizze prüfen, sortieren wie „Zuletzt benutzt“ in Quizzo, Suche, Modus, Adresse nur aus
+geprüfter Kennung), `ladeQuizze`/`starteQuizzo` (`spiel_erstellen`)/`merkeQuizBenutzt` in `speicher/server.ts`,
+`klassenfunkAnFreigabe` in `speicher/freigabe.ts`, Ansichten „Quiz starten“ und „Klassenfunk starten“ in
+`tafel/Unterrichtwahl.tsx` (Suche, ohne Anmeldung ein Hinweis, darunter „Quizzo öffnen“/„Klassenfunk öffnen“ für alles
+Weitere). Der Tab wird schon beim Tippen geöffnet; sperrt der Browser ihn trotzdem, erscheint „Lobby von … öffnen“.
+**Keine Migration, keine Änderung an Quizzo oder Klassenfunk.** Quizzo über Mitmachen (PIN an die Freigabe) ist
+nicht Teil davon.
 
 ## Etappen (Vorschlag)
 | Etappe | Inhalt | Wo |

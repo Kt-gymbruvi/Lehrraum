@@ -1500,7 +1500,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               <Symbol name="praesentieren" />
             </button>
           )}
-          {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} beiMitmachen={klasseId && klasse ? () => setFreigabeOffen(true) : undefined} />}
+          {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} klasseId={klasseId && klasse ? klasseId : undefined} />}
           {!schueler && klasseId && klasse && (
             <button type="button" className="kopf-haupt" aria-label="Mitmachen freigeben" title="Die Klasse schreibt auf eigenen Seiten mit: QR-Code zeigen, Seiten ansehen und übernehmen" onClick={() => setFreigabeOffen(true)}>
               <Symbol name="mitmachen" />
