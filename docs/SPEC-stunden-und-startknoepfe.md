@@ -1,6 +1,6 @@
 # SPEC – Start-Knöpfe und gespeicherte Stunden
 
-Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappen K und D veröffentlicht (12.12.2026), Etappe B gebaut (nicht veröffentlicht)
+Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappen K und D veröffentlicht (12.12.2026), Etappe B veröffentlicht (12.12.2026)
 Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schritt zum „vorbereiteten Stundenablauf“ (Roadmap Phase 7).
 
 ## Wunsch der Lehrkraft (12.12.2026)
