@@ -10,6 +10,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
+## Prüfliste am echten Gerät – 12.12.2026 (nicht veröffentlicht, nur Dokumentation)
+- Neu `docs/PRUEFLISTE-GERAETE.md`: alle bisher „nicht geprüften“ Punkte als Checkliste (Teil A iPad ca. 20 Min., B Mitmachen mit Handy, C SMART Board), Rückmeldung mit ✅/❌.
+- Weitere Vorschläge aus der Durchsicht (noch nicht beauftragt): Hinweis „Neue Fassung – neu laden“; Hauptpaket (943 kB, 287 kB gepackt) teilweise erst bei Bedarf laden; Kopfzeile/Kapsel auf schmalen Bildschirmen; wackelnden Test `seiten-formen.test.tsx` beheben.
+- **Nächster Schritt:** Lehrkraft arbeitet Teil A ab; je ❌ eine Behebung.
+
 ## Lernangebote: Rückweg zur Tafel – 12.12.2026 (veröffentlicht 12.12.2026, auch im Startseiten-Repo)
 - Aus der Tafel geöffnete Lernangebote (Knopf und „Unterricht“ → Lernangebot) bekommen `?tafel=frei` bzw. `?tafel=<Klassenkennung>` (`mitRueckweg`). Im Startseiten-Repo macht die Leiste daraus „‹ Tafel“ (Tab schließen, sonst Tafel öffnen) – auch in den 14 Angeboten mit eigener Kopfzeile.
 - **Getestet:** Tests in `unterricht.test.tsx` und `lernknopf.test.tsx` angepasst; Startseite im Browser (Chromium) geprüft, Einzelheiten dort im Projektstand. **Nicht geprüft:** Safari am iPad (Schließen des Tabs).
