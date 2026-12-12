@@ -47,6 +47,18 @@ vi.mock('../tafel/bilder.ts', async (original) => ({
     return { dateiId: 'abcd1234ef', b: 800, h: 600 }
   },
 }))
+// jsdom kann keine PDFs bauen: Export und Teilen nachgemacht
+const pdfProbe = vi.hoisted(() => ({ teilbar: false, aufrufe: [] as unknown[][] }))
+vi.mock('../tafel/pdf.ts', async (original) => ({
+  ...(await original<typeof import('../tafel/pdf.ts')>()),
+  kannTeilen: () => pdfProbe.teilbar,
+  exportierePdf: async (seiten: Seite[], titel: string, _f: unknown, format: string) => {
+    pdfProbe.aufrufe.push(['export', seiten.map((x) => x.elemente.length), titel, format])
+    return new Blob(['%PDF'], { type: 'application/pdf' })
+  },
+  teile: async (_d: Blob, name: string) => void pdfProbe.aufrufe.push(['teile', name]),
+  ladeHerunter: (_d: Blob, name: string) => void pdfProbe.aufrufe.push(['herunter', name]),
+}))
 
 // jsdom kann nicht zeichnen: Canvas und Path2D durch Attrappen ersetzen (wie in tafel.test.tsx)
 beforeAll(() => {
@@ -109,6 +121,8 @@ beforeEach(() => {
   bilderHolen.mockResolvedValue([])
   bildAblegen.mockResolvedValue(undefined)
   probe.nimmBild.length = 0
+  pdfProbe.teilbar = false
+  pdfProbe.aufrufe.length = 0
   probe.dateien.clear()
   window.localStorage.clear()
   belegen.mockResolvedValue(true)
@@ -197,6 +211,36 @@ describe('Schülerseite: Schreiben', () => {
     expect(offen?.seite.elemente).toHaveLength(1)
     expect(offen?.stand).toBe(stand)
     expect(await screen.findByText('Gesendet')).toBeInTheDocument()
+  })
+
+  it('speichert die eigene Seite samt Vorlage als PDF – auch nach Ablauf der Zeit', async () => {
+    const a = await sitzung({ vorlage: neueSeite([strich('v1')]) })
+    zeige(a)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+    await screen.findByTestId('zeichenflaeche')
+    ziehe([20, 20], [220, 80])
+    await nutzer.click(screen.getByRole('button', { name: 'Deine Seite als PDF' }))
+    expect(await screen.findByText('PDF gespeichert.')).toBeInTheDocument()
+    expect(pdfProbe.aufrufe[0]).toEqual(['export', [2], '10G1', 'a4-quer'])
+    expect(pdfProbe.aufrufe[1][0]).toBe('herunter')
+    expect(pdfProbe.aufrufe[1][1]).toMatch(/^10G1-\d{1,2}-\d{1,2}-\d{4}\.pdf$/)
+  })
+
+  it('teilt das PDF über das Teilen-Menü, wo das Gerät es kann (z. B. an GoodNotes)', async () => {
+    pdfProbe.teilbar = true
+    const a = await sitzung({ endeInMin: -1 }) // Zeit schon um: Export geht trotzdem
+    zeige(a)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+    await screen.findByTestId('zeichenflaeche')
+    const knopf = screen.getByRole('button', { name: 'Deine Seite als PDF' })
+    expect(knopf).toBeEnabled()
+    expect(knopf).toHaveAttribute('title', 'Als PDF teilen, z. B. an GoodNotes')
+    await nutzer.click(knopf)
+    await waitFor(() => expect(pdfProbe.aufrufe.map((x) => x[0])).toEqual(['export', 'teile']))
   })
 
   it('fängt mit der Vorlage der Lehrkraft an (als Kopie mit neuen Kennungen)', async () => {
@@ -571,6 +615,19 @@ describe('Schülerseite: Seiten an Gruppen verteilt', () => {
     expect(offen.seiten![1].elemente).toHaveLength(2) // auf Seite 2 geschrieben
     // nach dem Schreiben kein Wechsel der Gruppe mehr
     expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
+  })
+
+  it('nimmt beim PDF alle Seiten der Gruppe mit', async () => {
+    const a = await sitzung({ verteilen: neueVerteilung('selbst', pdf, neueGruppen(2, pdf.map((p) => p.id)))! })
+    zeige(a)
+    const nutzer = await anmelden()
+    await nutzer.click(await screen.findByRole('button', { name: /Gruppe 1/ }))
+    await screen.findByTestId('zeichenflaeche')
+    await nutzer.click(screen.getByRole('button', { name: 'Nächste Seite' }))
+    await screen.findByText('Seite 2 von 2')
+    ziehe([20, 20], [220, 80])
+    await nutzer.click(screen.getByRole('button', { name: 'Deine Seiten als PDF' }))
+    await waitFor(() => expect(pdfProbe.aufrufe[0]).toEqual(['export', [1, 2], '10G1', 'a4-quer']))
   })
 
   it('zeigt Material der eigenen Gruppe', async () => {

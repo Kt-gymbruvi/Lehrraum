@@ -10,6 +10,7 @@ import { erzeugeAbgabeSpeicher, type AbgabeSpeicher, type SendeStand } from '../
 import { bytesVon, ladeDatei, legeDateiAb } from '../speicher/dateien.ts'
 import { abgabeLaden, bildSpeichern, bilderLaden, fehlerText, mitmachenLaden, mitmachenStand, platzBelegen, serverVorhanden, vorlageBildLaden } from '../speicher/server.ts'
 import Tafel from '../tafel/Tafel.tsx'
+import { exportierePdf, kannTeilen, ladeHerunter, pdfName, teile } from '../tafel/pdf.ts'
 import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
@@ -499,6 +500,26 @@ function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code
 
   const aus = zeitUm || sende === 'zeit-um' || sende === 'verloren'
   const mehrere = seiten.length > 1
+  // Eigene Seite(n) als PDF behalten, z. B. für GoodNotes – entsteht nur auf dem Gerät, auch nach Ablauf der Zeit
+  const [teilbar] = useState(() => kannTeilen())
+  const [pdfStand, setPdfStand] = useState<{ laeuft?: boolean; text?: string }>({})
+  const alsPdf = async () => {
+    const titel = kontext.daten.klasse || 'Mitmachen'
+    setPdfStand({ laeuft: true })
+    try {
+      const pdf = await exportierePdf(seitenRef.current, titel, () => {}, 'a4-quer')
+      const name = pdfName(`${titel} ${new Date().toLocaleDateString('de-DE').replace(/\./g, '-')}`)
+      if (teilbar) {
+        setPdfStand({})
+        await teile(pdf, name, titel)
+      } else {
+        ladeHerunter(pdf, name)
+        setPdfStand({ text: 'PDF gespeichert.' })
+      }
+    } catch {
+      setPdfStand({ text: 'Das PDF ließ sich nicht erstellen.' })
+    }
+  }
   // „Fertig“ und „Hilfe“: noch einmal antippen nimmt es zurück; geht mit dem nächsten Stand der Seite (sofort)
   const [meldung, setMeldung] = useState<Meldung | undefined>(start.meldung)
   const zeige = (m: Meldung) => {
@@ -562,6 +583,22 @@ function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code
                 <span className="lang">Hilfe</span>
               </button>
             </div>
+            <button
+              type="button"
+              className="f-knopf schueler-pdf"
+              disabled={pdfStand.laeuft}
+              aria-label={mehrere ? 'Deine Seiten als PDF' : 'Deine Seite als PDF'}
+              title={(teilbar ? 'Als PDF teilen, z. B. an GoodNotes' : 'Als PDF speichern') + (mehrere ? ' (alle Seiten deiner Gruppe)' : '')}
+              onClick={() => void alsPdf()}
+            >
+              <Symbol name={teilbar ? 'teilen' : 'pdfSpeichern'} />
+              <span className="lang">{pdfStand.laeuft ? 'PDF …' : 'PDF'}</span>
+            </button>
+            {pdfStand.text && (
+              <span className="schueler-pdf-stand" role="status">
+                {pdfStand.text}
+              </span>
+            )}
             {wechseln && (
               <button type="button" className="f-knopf schueler-wechseln" aria-label="Andere Gruppe" title="Andere Gruppe wählen (nur, solange du noch nichts geschrieben hast)" onClick={wechseln}>
                 <span className="lang">Andere Gruppe</span>

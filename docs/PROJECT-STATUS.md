@@ -10,6 +10,14 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
+## Schülerseite als PDF – 12.12.2026 (nicht veröffentlicht, Zweig `claude/loving-ptolemy-1ib7bd`)
+- **Wunsch der Lehrkraft:** Schüler sollen ihre bearbeitete Seite (z. B. auf einem PDF) als PDF in GoodNotes o. Ä. übernehmen können. Entscheidung: jederzeit, ohne Freigabe der Lehrkraft.
+- **Bedienung (Schüler):** Knopf „PDF“ in der Kopfzeile (auf schmalen Bildschirmen nur das Symbol). Teilen-Menü, wo das Gerät es kann, sonst Download `<Klasse>-<Datum>.pdf`. Bei verteilten Seiten alle Seiten der Gruppe. Geht auch nach Ablauf der Zeit. Nichts geht an den Server.
+- Geändert: `schueler/Mitmachen.tsx`, `schueler/schueler.css`.
+- **Getestet:** 3 neue Tests in `mitmachen.test.tsx` (Download mit Vorlage und eigenem Strich, Teilen nach Ablauf der Zeit, alle Seiten der Gruppe); 52 Dateien, 700 Tests grün; Build grün.
+- **Nicht geprüft:** im Browser (Schülerseite braucht einen nachgestellten Server), echtes PDF mit PDF-Hintergrund vom Schülergerät, Teilen-Menü in Safari am iPad/iPhone und Übergabe an GoodNotes, Platz in der Kopfzeile am Handy.
+- **Nächster Schritt:** in der Prüfliste Teil B mitprüfen (Punkt ergänzt).
+
 ## Prüfliste am echten Gerät – 12.12.2026 (nicht veröffentlicht, nur Dokumentation)
 - Neu `docs/PRUEFLISTE-GERAETE.md`: alle bisher „nicht geprüften“ Punkte als Checkliste (Teil A iPad ca. 20 Min., B Mitmachen mit Handy, C SMART Board), Rückmeldung mit ✅/❌.
 - Weitere Vorschläge aus der Durchsicht (noch nicht beauftragt): Hinweis „Neue Fassung – neu laden“; Hauptpaket (943 kB, 287 kB gepackt) teilweise erst bei Bedarf laden; Kopfzeile/Kapsel auf schmalen Bildschirmen; wackelnden Test `seiten-formen.test.tsx` beheben.

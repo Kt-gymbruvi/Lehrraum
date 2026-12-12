@@ -54,6 +54,7 @@ In der Klassentafel der Testklasse, iPad als Lehrkraft, Handy als Schüler.
 - [ ] „Mitmachen“ → QR-Code mit dem Handy einlesen → Namenswahl erscheint.
 - [ ] **Seite bearbeiten:** Name wählen, auf dem Handy schreiben → Seite erscheint in der Übersicht der Lehrkraft → „auf die Klassentafel kopieren“.
 - [ ] Am Handy: Farben und Stärke in der Kapsel **vollständig** zu sehen? (bekannter Mangel: Kapsel breiter als der Bildschirm)
+- [ ] Am Handy „PDF“ antippen → Teilen-Menü → in GoodNotes (oder „Dateien“) übernehmen: Hintergrund-PDF und eigene Striche sind drin, gut lesbar. Auch nach Ablauf der Zeit noch möglich.
 - [ ] **Zettel sammeln:** zwei Zettel vom Handy → als Abschnitt auf die Tafel legen.
 - [ ] **Abstimmen:** Punkte verteilen → Rangliste → Punkte an die Zettel.
 - [ ] **Seiten verteilen:** 2 Gruppen, Handy wählt Gruppe, blättert, schreibt auf Seite 2 → Abgabe kommt mit beiden Seiten an.
