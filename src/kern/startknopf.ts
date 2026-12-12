@@ -1,7 +1,7 @@
-// Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K): Knopf im Aussehen von Quizzo bzw. Klassenfunk, der beim
-// Planen mit einem Quiz bzw. einer Präsentation verknüpft wird und im Unterricht mit einem Tipp startet.
+// Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappen K und L): Knopf im Aussehen von Quizzo bzw. Klassenfunk – oder
+// als Kachel mit Buch für ein Lernangebot –, der beim Planen verknüpft wird und im Unterricht mit einem Tipp startet.
 // Reine Logik: Anlegen, Maße, Beschriftung, Tipp erkennen, Knöpfe für Schülerseiten weglassen.
-import { MAX_STARTTITEL, neueId, type Element, type Seite, type Startknopf, type Startziel } from './modell.ts'
+import { MAX_STARTFACH, MAX_STARTTITEL, neueId, type Element, type Seite, type Startknopf, type Startziel } from './modell.ts'
 import { umbrechen, geschaetzt, type Messung } from './bloecke.ts'
 
 /** Kantenlänge des Symbols eines neuen Knopfs in Tafel-Einheiten */
@@ -9,19 +9,28 @@ export const STARTKNOPF_GROESSE = 180
 /** Höhe des ganzen Knopfs im Verhältnis zur Breite: Symbol oben, zwei Zeilen Titel und eine Zeile Art darunter */
 export const STARTKNOPF_HOEHE = 1.62
 
-export const zielName = (z: Startziel) => (z === 'quizzo' ? 'Quizzo' : 'Klassenfunk')
+export const zielName = (z: Startziel) => (z === 'quizzo' ? 'Quizzo' : z === 'klassenfunk' ? 'Klassenfunk' : 'Lernangebot')
 
-/** Kleine Zeile unter dem Titel: „Quizzo“, „Quizzo · 3 Teams“ oder „Klassenfunk“ */
-export const startUntertitel = (k: Pick<Startknopf, 'ziel' | 'teams'>): string =>
-  k.ziel === 'quizzo' && k.teams ? `Quizzo · ${k.teams} Teams` : zielName(k.ziel)
+/** Kleine Zeile unter dem Titel: „Quizzo“, „Quizzo · 3 Teams“, „Klassenfunk“ oder „Lernangebot · Biologie“ */
+export const startUntertitel = (k: Pick<Startknopf, 'ziel' | 'teams' | 'fach'>): string =>
+  k.ziel === 'quizzo' && k.teams ? `Quizzo · ${k.teams} Teams` : k.ziel === 'lernangebot' && k.fach ? `Lernangebot · ${k.fach}` : zielName(k.ziel)
+
+/** Zusatz je Ziel: Teams nur bei Quizzo (2–6), Fach nur beim Lernangebot */
+export type Startzusatz = { teams?: number | null; fach?: string | null }
+function mitZusatz(k: Startknopf, z: Startzusatz): Startknopf {
+  delete k.teams
+  delete k.fach
+  if (k.ziel === 'quizzo' && z.teams && z.teams >= 2 && z.teams <= 6) k.teams = Math.round(z.teams)
+  const fach = z.fach?.trim().slice(0, MAX_STARTFACH)
+  if (k.ziel === 'lernangebot' && fach) k.fach = fach
+  return k
+}
 
 /** Neuer Knopf, mittig um (mx, my) */
-export function neuerStartknopf(ziel: Startziel, zielId: string, titel: string, mx: number, my: number, teams?: number | null): Startknopf {
+export function neuerStartknopf(ziel: Startziel, zielId: string, titel: string, mx: number, my: number, zusatz: Startzusatz = {}): Startknopf {
   const b = STARTKNOPF_GROESSE
   const h = Math.round(b * STARTKNOPF_HOEHE)
-  const k: Startknopf = { art: 'start', id: neueId(), x: mx - b / 2, y: my - h / 2, b, h, ziel, zielId, titel: titel.trim().slice(0, MAX_STARTTITEL) }
-  if (ziel === 'quizzo' && teams && teams >= 2 && teams <= 6) k.teams = Math.round(teams)
-  return k
+  return mitZusatz({ art: 'start', id: neueId(), x: mx - b / 2, y: my - h / 2, b, h, ziel, zielId, titel: titel.trim().slice(0, MAX_STARTTITEL) }, zusatz)
 }
 
 /** Bereiche des Knopfs: Symbol (quadratisch, oben) und Schrift darunter */
@@ -60,12 +69,9 @@ export const ohneStartknoepfe = (elemente: Element[]): Element[] => elemente.fil
 export const seitenOhneStartknoepfe = (seiten: Seite[]): Seite[] =>
   seiten.map((s) => (s.elemente.some((e) => e.art === 'start') ? { ...s, elemente: ohneStartknoepfe(s.elemente) } : s))
 
-/** Verknüpfung eines Knopfs ändern (Ziel, Titel, Teams), Lage und Größe bleiben */
-export function umverknuepft(k: Startknopf, ziel: Startziel, zielId: string, titel: string, teams?: number | null): Startknopf {
-  const neu: Startknopf = { ...k, ziel, zielId, titel: titel.trim().slice(0, MAX_STARTTITEL) }
-  delete neu.teams
-  if (ziel === 'quizzo' && teams && teams >= 2 && teams <= 6) neu.teams = Math.round(teams)
-  return neu
+/** Verknüpfung eines Knopfs ändern (Ziel, Titel, Teams bzw. Fach), Lage und Größe bleiben */
+export function umverknuepft(k: Startknopf, ziel: Startziel, zielId: string, titel: string, zusatz: Startzusatz = {}): Startknopf {
+  return mitZusatz({ ...k, ziel, zielId, titel: titel.trim().slice(0, MAX_STARTTITEL) }, zusatz)
 }
 
 /** Der oberste Start-Knopf an dieser Stelle (auch gesperrte – gesperrt schützt nur vor Verschieben) */

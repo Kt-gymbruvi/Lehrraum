@@ -16,7 +16,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 18
+export const TAFEL_VERSION = 19
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -220,13 +220,18 @@ export type Tabelle = Gemeinsam & {
 }
 
 /** Anwendungen, die ein Start-Knopf öffnen kann */
-export const STARTZIELE = ['quizzo', 'klassenfunk'] as const
+export const STARTZIELE = ['quizzo', 'klassenfunk', 'lernangebot'] as const
 export type Startziel = (typeof STARTZIELE)[number]
 export const MAX_STARTTITEL = 120
+export const MAX_STARTFACH = 40
+/** Ordnername eines Lernangebots der Startseite (wie `istOrdner` in kern/material.ts) */
+const istLernOrdner = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)
 
 /**
  * Start-Knopf (seit Version 18): Symbol von Quizzo bzw. Klassenfunk mit Titel darunter, verknüpft mit einem Quiz bzw.
  * einer Präsentation im Konto der Lehrkraft. Ein Tipp darauf startet sie sofort (SPEC-stunden-und-startknoepfe).
+ * Seit Version 19 auch für ein Lernangebot der Startseite (`zielId` = Ordnername, dazu `fach`): ein Tipp öffnet es am
+ * Beamer und gibt es bei laufendem Mitmachen an die Schülergeräte.
  * Quadratisch (b = h), nie gedreht. `titel` ist eine Kopie zum Anzeigen, damit der Knopf ohne Server beschriftet ist.
  */
 export type Startknopf = Gemeinsam & {
@@ -237,11 +242,13 @@ export type Startknopf = Gemeinsam & {
   b: number
   h: number
   ziel: Startziel
-  /** Kennung des Quizzes bzw. der Präsentation */
+  /** Kennung des Quizzes bzw. der Präsentation; beim Lernangebot der Ordnername */
   zielId: string
   titel: string
   /** nur Quizzo: Anzahl der Teams (2–6); fehlt: Einzeln */
   teams?: number
+  /** nur Lernangebot: Fach zum Anzeigen (z. B. „Biologie“) */
+  fach?: string
 }
 
 export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt | Startknopf
@@ -461,9 +468,11 @@ function pruefeElement(x: unknown): Element | null {
   if (x.art === 'start') {
     const ziel = STARTZIELE.find((z) => z === x.ziel)
     if (!ziel || !istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || !istStartId(x.zielId)) return null
+    if (ziel === 'lernangebot' && !istLernOrdner(x.zielId)) return null
     const titel = typeof x.titel === 'string' ? x.titel.trim().slice(0, MAX_STARTTITEL) : ''
     const k: Startknopf = { art: 'start', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, ziel, zielId: x.zielId, titel, ...zusatz(x, false) }
     if (ziel === 'quizzo' && istZahl(x.teams) && Number.isInteger(x.teams) && x.teams >= 2 && x.teams <= 6) k.teams = x.teams
+    if (ziel === 'lernangebot' && typeof x.fach === 'string' && x.fach.trim()) k.fach = x.fach.trim().slice(0, MAX_STARTFACH)
     return k
   }
   if (!istFarbe(x.farbe)) return null
@@ -572,7 +581,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 18.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 19.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -581,7 +590,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

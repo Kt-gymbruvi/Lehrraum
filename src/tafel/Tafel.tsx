@@ -52,7 +52,9 @@ import { Zoomwahl } from './Zoomwahl.tsx'
 import { Unterrichtwahl } from './Unterrichtwahl.tsx'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
 import { fehlerText, istAngemeldet } from '../speicher/server.ts'
-import { neuerStartknopf, umverknuepft, zielName } from '../kern/startknopf.ts'
+import { neuerStartknopf, umverknuepft, zielName, type Startzusatz } from '../kern/startknopf.ts'
+import { lernangebotAdresse, MAX_MATERIAL } from '../kern/material.ts'
+import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import type { Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
@@ -595,14 +597,14 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const startKlasse = klasseId && klasse ? klasseId : undefined
   const knopfAllein = gewaehlte.length === 1 && gewaehlte[0].art === 'start' ? gewaehlte[0] : null
   /** Knopf auf die Seite legen (Mitte der Ansicht) – oder den einen ausgewählten neu verknüpfen */
-  const legeStartknopf = (ziel: Startziel, id: string, titel: string, teams: number | null) => {
+  const legeStartknopf = (ziel: Startziel, id: string, titel: string, zusatz: Startzusatz) => {
     if (knopfAllein) {
-      beiErsetzen([knopfAllein], [umverknuepft(knopfAllein, ziel, id, titel, teams)])
+      beiErsetzen([knopfAllein], [umverknuepft(knopfAllein, ziel, id, titel, zusatz)])
       setMeldung({ text: `Der Knopf startet jetzt „${titel}“.` })
       return
     }
     const [mx, my] = sichtMitte()
-    const k = neuerStartknopf(ziel, id, titel, mx, my, teams)
+    const k = neuerStartknopf(ziel, id, titel, mx, my, zusatz)
     fuehreAus({ art: 'hinzufuegen', elemente: [k] })
     setWerkzeug('auswahl')
     setAuswahl([k.id])
@@ -620,6 +622,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       return
     }
     if (knopfStartet.current) return // zweimal schnell getippt: nur ein Spiel
+    if (k.ziel === 'lernangebot') return void starteLernangebot(k, titel)
     knopfStartet.current = true
     setMeldung({ text: `„${titel}“ startet …`, laeuft: true })
     let angemeldet = true
@@ -637,6 +640,24 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     } catch (e) {
       const art = k.ziel === 'quizzo' ? 'das Quiz' : 'die Präsentation'
       setMeldung({ text: angemeldet ? `„${titel}“ ließ sich nicht starten: ${fehlerText(e)} Gibt es ${art} noch in deinem Konto?` : (e as Error).message, fehler: true })
+    } finally {
+      knopfStartet.current = false
+    }
+  }
+  /** Lernangebot: sofort am Beamer (neuer Tab, ohne Anmeldung), bei laufendem Mitmachen auch an alle Schülergeräte */
+  const starteLernangebot = async (k: Startknopf, titel: string) => {
+    knopfStartet.current = true
+    try {
+      neuerTab(lernangebotAdresse(k.zielId))
+      if (!startKlasse) return setMeldung({ text: `„${titel}“ ist am Beamer offen (neuer Tab).` })
+      setMeldung({ text: `„${titel}“ ist am Beamer offen …`, laeuft: true })
+      const an = await lernangebotAnFreigabe(startKlasse, k.zielId)
+      setMeldung(
+        an === 'freigegeben' ? { text: `„${titel}“ ist am Beamer offen und auf den Schülergeräten unter „Material“.` }
+        : an === 'schon' ? { text: `„${titel}“ ist am Beamer offen – auf den Schülergeräten war es schon freigegeben.` }
+        : an === 'voll' ? { text: `„${titel}“ ist am Beamer offen. Für die Schüler ist kein Platz mehr: höchstens ${MAX_MATERIAL} Lernangebote – unter „Mitmachen“ eines zurücknehmen.`, fehler: true }
+        : { text: `„${titel}“ ist am Beamer offen (neuer Tab).` },
+      )
     } finally {
       knopfStartet.current = false
     }
@@ -1455,7 +1476,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       }]
     : []
   const startKnoepfe: Befehlsknopf[] = knopfAllein && !schueler
-    ? [{ name: 'Starten', symbol: 'praesentieren', titel: `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
+    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
     : []
   const auswahlKnoepfe: Befehlsknopf[] = [
     ...startKnoepfe,

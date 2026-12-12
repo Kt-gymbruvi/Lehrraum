@@ -269,8 +269,13 @@ function zeichneAbschnitt(ctx: Ctx, a: Abschnitt, ohneText: boolean) {
  * Start-Knopf: Logo von Quizzo bzw. Klassenfunk als Kachel mit runden Ecken, darunter Titel und Art.
  * Solange das Logo lädt (und im Test), eine gezeichnete Kachel im Stil der Favicons.
  */
+/** Buch wie `buch` in ui/Symbol.tsx (24 × 24) – Kachel des Lernangebot-Knopfs */
+const BUCH = 'M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20'
+let buchPfad: Path2D | null = null
+
 function zeichneStart(ctx: Ctx, k: Startknopf) {
-  const { symbol: q, schrift, klein, textY } = startLayout(k)
+  if (k.ziel === 'lernangebot') return zeichneLernKnopf(ctx, k)
+  const { symbol: q } = startLayout(k)
   ctx.save()
   ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
   ctx.shadowBlur = q.s * 0.08
@@ -317,6 +322,37 @@ function zeichneStart(ctx: Ctx, k: Startknopf) {
   ctx.beginPath()
   ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
   ctx.stroke()
+  startSchrift(ctx, k)
+}
+
+/** Lernangebot-Knopf: dunkelgrüne Kachel mit weißem Buch, darunter Titel und „Lernangebot · Fach“ */
+function zeichneLernKnopf(ctx: Ctx, k: Startknopf) {
+  const { symbol: q } = startLayout(k)
+  ctx.save()
+  ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
+  ctx.shadowBlur = q.s * 0.08
+  ctx.shadowOffsetY = q.s * 0.03
+  ctx.fillStyle = '#0f5c47'
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  const e = (q.s * 0.56) / 24
+  ctx.translate(q.x + (q.s - 24 * e) / 2, q.y + (q.s - 24 * e) / 2)
+  ctx.scale(e, e)
+  ctx.strokeStyle = '#ffffff'
+  ctx.lineWidth = 1.8
+  ctx.lineCap = 'round'
+  ctx.lineJoin = 'round'
+  ctx.stroke((buchPfad ??= new Path2D(BUCH)))
+  ctx.restore()
+  startSchrift(ctx, k)
+}
+
+/** Titel (höchstens zwei Zeilen) und kleine Zeile mit der Art unter der Kachel */
+function startSchrift(ctx: Ctx, k: Startknopf) {
+  const { schrift, klein, textY } = startLayout(k)
   const mitte = k.x + k.b / 2
   const zeilen = startTitelZeilen(k, messungAuf(ctx, '600 '))
   ctx.fillStyle = DUNKEL

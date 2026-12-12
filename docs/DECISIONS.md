@@ -450,3 +450,6 @@ Drei PDF-Symbole wurden zu einem beschrifteten Knopf „PDF ▾“ mit Menü (En
 - **Grabsteine statt Löschen auf dem Server:** Ein anderes Gerät, das die Stunde noch hat, würde sie sonst wieder hochladen.
 - **„Zuletzt benutzt“ nur je Gerät:** Einfügen soll keinen Abgleich und keine neue Fassung auslösen.
 - **Abgleich beim Öffnen des Felds und nach jeder Änderung**, nicht beim Start der Tafel: Die Bibliothek kann groß werden, und im Unterricht soll die Tafel schnell bereit sein.
+
+## 12.12.2026 – Lernangebot als Knopf auf der Tafel
+Kein eigenes Element, sondern eine dritte Art des Start-Knopfs (`ziel: 'lernangebot'`): Anlegen, Verknüpfen, Tipp-Erkennung, Auswahlleiste, Stunden und Schülerseiten gelten damit wie bei Quizzo und Klassenfunk. Ein Tipp öffnet am Beamer und gibt bei laufendem Mitmachen an alle frei (Entscheidung der Lehrkraft) – analog zur Klassenfunk-PIN. Freigabe nur „für alle“; für einzelne Gruppen bleibt das Feld „Material“ im Fenster „Mitmachen“. Neue Version 19, weil ein Gerät mit Version 18 den unbekannten Knopf sonst still verwerfen und beim Speichern löschen würde.

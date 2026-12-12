@@ -46,6 +46,21 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 - Tests: Prüfung/Umwandlung, Geometrie (Rahmen, Treffer, Verschieben, Strecken), Kopie, Tipp startet / Strich startet
   nicht, Präsentieren, Fehlermeldungen.
 
+## Etappe L – Lernangebot als Knopf (Datenmodell Version 19; Entscheidungen der Lehrkraft vom 12.12.2026)
+Wunsch: auch Lernangebote als Knopf auf die Tafel legen, um ihre Nutzung vorzubereiten.
+Entscheidungen: **Tipp öffnet am Beamer und gibt bei laufendem Mitmachen an alle Schülergeräte frei**; Aussehen:
+**dunkelgrüne Kachel mit Buch-Symbol**.
+- Start-Knopf mit `ziel: 'lernangebot'`, `zielId` = Ordnername des Lernangebots (nur `[a-z0-9-]{1,60}`, wie in
+  `kern/material.ts`), dazu `fach?` (höchstens 40 Zeichen) für die Zeile „Lernangebot · Biologie“. Umwandlung
+  18 → 19: nichts zu tun; ein altes Gerät lehnt Version 19 ab, statt den Knopf still zu verwerfen.
+- Anlegen: „Unterricht“ → „Lernangebot“ → **„Auf die Tafel“** neben jedem Eintrag (bzw. „Knopf verknüpfen“, wenn ein
+  Knopf ausgewählt ist – auch zwischen Quizzo, Klassenfunk und Lernangebot).
+- Tipp (wie bei den anderen Knöpfen, mit jedem Werkzeug und in „Präsentieren“; Auswahlleiste „Starten“): öffnet
+  `/lernen/<ordner>/` sofort im neuen Tab (ohne Anmeldung, kein Warten – Safari sperrt den Tab nicht). In der
+  Klassentafel mit laufender Freigabe wird das Lernangebot zusätzlich **für alle** unter „Material“ freigegeben
+  (`lernangebotAnFreigabe` in `speicher/freigabe.ts`, zu Bestehendem dazu). Meldung: freigegeben, schon freigegeben,
+  voll (höchstens 10 – unter „Mitmachen“ eines zurücknehmen) oder nur am Beamer. Auf Schülergeräten gibt es keine Knöpfe.
+
 ## Etappe D – Stunde als Datei (gebaut)
 - Kopfzeile: **„Datei ▾“** (früher „PDF ▾“) mit PDF öffnen / Als PDF speichern / Als PDF teilen, Trenner,
   **„Als Stunde speichern …“** und **„Stunde einspielen …“**.

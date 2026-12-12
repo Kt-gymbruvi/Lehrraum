@@ -48,9 +48,9 @@ vi.mock('../speicher/server.ts', async (original) => ({
 const knopf = (x: Partial<Startknopf> = {}): Startknopf => ({ art: 'start', id: 'k', x: 100, y: 100, b: 140, h: 227, ziel: 'quizzo', zielId: Q1, titel: 'Zellorganellen', ...x })
 const roh = (elemente: unknown[], version = TAFEL_VERSION) => pruefeTafel({ schema: 'lehrraum/tafel', version, id: 't', seiten: [{ id: 's', elemente }] })
 
-describe('Start-Knopf – Datenmodell Version 18', () => {
+describe('Start-Knopf – Datenmodell Version 19', () => {
   it('Version 18; Knöpfe werden geprüft, Unbrauchbares fällt weg, Teams nur bei Quizzo', () => {
-    expect(TAFEL_VERSION).toBe(18)
+    expect(TAFEL_VERSION).toBe(19)
     const t = roh([
       knopf(),
       knopf({ id: 'k2', ziel: 'klassenfunk', zielId: P1, titel: '  Vorwissen  ', teams: 3 } as Partial<Startknopf>),
@@ -70,19 +70,20 @@ describe('Start-Knopf – Datenmodell Version 18', () => {
     expect(e[4]).not.toHaveProperty('drehung') // Knöpfe drehen sich nie
     expect(e[4].gesperrt).toBe(true)
     // Version 17 wird übernommen, Version 19 abgelehnt (ein altes Gerät verwirft den Knopf nicht stillschweigend)
-    expect(roh([knopf()], 17)!.version).toBe(18)
-    expect(roh([knopf()], 19)).toBeNull()
+    expect(roh([knopf()], 17)!.version).toBe(19)
+    expect(roh([knopf()], 18)!.version).toBe(19)
+    expect(roh([knopf()], 20)).toBeNull()
   })
 
   it('neuer Knopf mittig um den Punkt, mit Teams nur für Quizzo; neu verknüpfen behält Lage und Größe', () => {
-    const k = neuerStartknopf('quizzo', Q1, ' Herz ', 500, 400, 3)
+    const k = neuerStartknopf('quizzo', Q1, ' Herz ', 500, 400, { teams: 3 })
     expect(k.b).toBe(STARTKNOPF_GROESSE)
     expect(k.x + k.b / 2).toBe(500)
     expect(k.y + k.h / 2).toBe(400)
     expect(k.titel).toBe('Herz')
     expect(k.teams).toBe(3)
-    expect(neuerStartknopf('klassenfunk', P1, 'x', 0, 0, 3).teams).toBeUndefined()
-    const n = umverknuepft({ ...k, x: 7 }, 'klassenfunk', P1, 'Genetik', 5)
+    expect(neuerStartknopf('klassenfunk', P1, 'x', 0, 0, { teams: 3 }).teams).toBeUndefined()
+    const n = umverknuepft({ ...k, x: 7 }, 'klassenfunk', P1, 'Genetik', { teams: 5 })
     expect(n).toMatchObject({ id: k.id, x: 7, b: k.b, ziel: 'klassenfunk', zielId: P1, titel: 'Genetik' })
     expect(n).not.toHaveProperty('teams')
     expect(startUntertitel(k)).toBe('Quizzo · 3 Teams')
@@ -258,7 +259,7 @@ describe('Start-Knopf – Bedienung', () => {
     await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
     const liste = await screen.findByRole('list', { name: 'Präsentationen' })
     await nutzer.click(within(liste).getByRole('button', { name: 'Knopf verknüpfen: „Vorwissen Genetik“' }))
-    expect(beiAufTafel).toHaveBeenCalledWith('klassenfunk', P1, 'Vorwissen Genetik', null)
+    expect(beiAufTafel).toHaveBeenCalledWith('klassenfunk', P1, 'Vorwissen Genetik', {})
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

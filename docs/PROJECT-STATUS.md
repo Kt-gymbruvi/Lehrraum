@@ -8,6 +8,13 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+
+## Etappe L: Lernangebot als Knopf auf der Tafel – 12.12.2026 (nicht veröffentlicht, Zweig `claude/jolly-babbage-4n7jv6`)
+- **Wunsch:** Lernangebote wie Quizzo/Klassenfunk als Knopf auf die Tafel legen, um die Stunde vorzubereiten. **Entscheidungen:** Tipp öffnet am Beamer und gibt bei laufendem Mitmachen an alle Schülergeräte frei; dunkelgrüne Kachel mit Buch.
+- **Datenmodell Version 19** (Start-Knopf mit `ziel: 'lernangebot'`, Ordnername, `fach`) – nach dem Veröffentlichen auf jedem Gerät einmal neu laden.
+- Neu: `lernangebotAnFreigabe` (`speicher/freigabe.ts`), „Auf die Tafel“ in der Lernangebot-Liste (`Unterrichtwahl.tsx`), Kachel in `zeichnen.ts`, Start in `Tafel.tsx`. SPEC Etappe L.
+- **Getestet:** neue Datei `lernknopf.test.tsx` (7 Tests: Prüfung, Untertitel, Verknüpfen, Freigabe inkl. schon/voll/abgelaufen/offline/ohne Freigabe, „Auf die Tafel“, Tipp öffnet den Beamer-Tab); Versionsnummern in älteren Tests angepasst; 52 Dateien, 697 Tests grün; Build grün. **Im Browser (Chromium, 1180 × 820):** Kachel neben Quizzo- und Klassenfunk-Knopf gezeichnet, keine Konsolenfehler. **Nicht geprüft:** Freigabe mit echtem Server und Schülergerät, Tipp mit Stift am iPad, Safari-Tab.
+
 ## Quizzo-Logo auf den Start-Knöpfen vollständig und auf Weiß – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Rückmeldung der Lehrkraft:** Das Quizzo-Logo soll wie Klassenfunk auf Weiß stehen und vollständig sein; Teile des Q und der Umrandung fehlten (`logo-symbol.png` aus Quizzo ist an den Rändern beschnitten und dunkel hinterlegt).
 - **Änderung:** `src/assets/quizzo.png` neu aus Quizzos `public/logo.png` (freigestellt): nur das Q ohne Schriftzug, mittig mit Rand auf Weiß, 256 px. Kachel der Start-Knöpfe für beide Ziele weiß (`zeichnen.ts`).

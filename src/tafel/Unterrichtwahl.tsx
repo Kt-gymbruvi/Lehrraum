@@ -11,6 +11,7 @@ import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/mat
 import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.ts'
 import { filtereNachTitel, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
 import type { Startknopf, Startziel } from '../kern/modell.ts'
+import type { Startzusatz } from '../kern/startknopf.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
 import { fehlerText, istAngemeldet, ladeKlassenfunkPraesentationen, ladeQuizze } from '../speicher/server.ts'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
@@ -28,7 +29,7 @@ type Props = {
   /** Kennung der Klasse: eine laufende Mitmachen-Freigabe bekommt die Klassenfunk-PIN; fehlt in der freien Tafel */
   klasseId?: string
   /** Knopf auf die Tafel legen (fehlt: kein Knopf „Auf die Tafel“, z. B. ohne bearbeitbare Tafel) */
-  beiAufTafel?: (ziel: Startziel, id: string, titel: string, teams: number | null) => void
+  beiAufTafel?: (ziel: Startziel, id: string, titel: string, zusatz: Startzusatz) => void
   /** Der eine ausgewählte Start-Knopf: „Auf die Tafel“ verknüpft dann ihn neu, statt einen weiteren anzulegen */
   knopf?: Startknopf | null
 }
@@ -137,8 +138,8 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
   const starteQuiz = (q: Quiz) => starte(q.id, q.titel, () => quizStarten(q.id, teams, klasseId))
   const startePraesentation = (p: Praesentation) => starte(p.id, p.titel, () => praesentationStarten(p.id, p.titel, klasseId))
   /** Start-Knopf auf die Tafel legen (bzw. den ausgewählten neu verknüpfen) – das Feld schließt sich */
-  const legeAuf = (art: Startziel, x: { id: string; titel: string }) => {
-    beiAufTafel?.(art, x.id, x.titel, art === 'quizzo' ? teams : null)
+  const legeAuf = (art: Startziel, x: { id: string; titel: string; fach?: string }) => {
+    beiAufTafel?.(art, x.id, x.titel, art === 'quizzo' ? { teams } : art === 'lernangebot' ? { fach: x.fach } : {})
     schliessen()
   }
   const aufTafelText = gewaehlterKnopf ? 'Knopf verknüpfen' : 'Auf die Tafel'
@@ -273,7 +274,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 <Symbol name="buch" />
                 <span>
                   <strong>Lernangebot am Beamer</strong>
-                  <small>Im neuen Tab – auf die Schülergeräte über „Mitmachen“ → „Material“</small>
+                  <small>Im neuen Tab oder als Knopf auf die Tafel – auf die Schülergeräte über „Mitmachen“ → „Material“</small>
                 </span>
               </button>
             </>
@@ -285,6 +286,13 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 </button>
                 <p className="feld-titel">Lernangebot am Beamer</p>
               </div>
+              {beiAufTafel && (
+                <p className="unterricht-hinweis">
+                  {gewaehlterKnopf
+                    ? `Ausgewählter Knopf „${gewaehlterKnopf.titel || 'Ohne Titel'}“: „Knopf verknüpfen“ legt fest, was er öffnet.`
+                    : '„Auf die Tafel“ legt einen Knopf auf die Seite – im Unterricht öffnet ein Tipp das Lernangebot am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten.'}
+                </p>
+              )}
               <input type="search" className="unterricht-suche" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Titel oder Stichwort" aria-label="Lernangebote durchsuchen" />
               {stufe && (
                 <label className="unterricht-schalter">
@@ -302,13 +310,25 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
               {liste && treffer.length > 0 && (
                 <ul className="unterricht-liste" aria-label="Lernangebote">
                   {treffer.slice(0, TREFFER).map((a) => (
-                    <li key={a.ordner}>
+                    <li key={a.ordner} className={beiAufTafel ? 'unterricht-zeile' : undefined}>
                       <button type="button" className="unterricht-eintrag" onClick={tippe(() => neuerTab(lernangebotAdresse(a.ordner)))}>
                         <span>
                           <strong>{a.titel}</strong>
                           {a.text && <small>{a.text}</small>}
                         </span>
                       </button>
+                      {beiAufTafel && (
+                        <button
+                          type="button"
+                          className="unterricht-auftafel"
+                          aria-label={`${aufTafelText}: „${a.titel}“`}
+                          title={gewaehlterKnopf ? 'Den ausgewählten Knopf mit diesem Lernangebot verknüpfen' : 'Als Knopf auf die Seite legen – ein Tipp darauf öffnet es im Unterricht am Beamer und bei laufendem Mitmachen auf den Schülergeräten'}
+                          onClick={() => legeAuf('lernangebot', { id: a.ordner, titel: a.titel, fach: a.fach })}
+                        >
+                          <Symbol name={gewaehlterKnopf ? 'haken' : 'plus'} />
+                          <small>{aufTafelText}</small>
+                        </button>
+                      )}
                     </li>
                   ))}
                 </ul>

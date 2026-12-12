@@ -10,7 +10,8 @@ import type { Abstimmen } from '../kern/abstimmen.ts'
 import { bereinigeGruppenSeiten, dateienVonVerteilen, type Verteilen } from '../kern/verteilen.ts'
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
-import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
+import { MAX_MATERIAL, materialHinzu, pruefeMaterial } from '../kern/material.ts'
+import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeMaterial, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
 
 export type Freigabe = { code: string; schluesselText: string; schluessel: CryptoKey; daten: Sitzungsdaten; beginn: string; ende: string }
 
@@ -107,6 +108,28 @@ export async function klassenfunkAnFreigabe(klasseId: string, pin: string, jetzt
     return true
   } catch {
     return false
+  }
+}
+
+/**
+ * Lernangebot-Knopf auf der Tafel (SPEC-stunden-und-startknoepfe, Etappe L): Läuft in dieser Klasse gerade eine
+ * Freigabe, wird das Lernangebot für alle unter „Material“ freigegeben (zu dem, was schon freigegeben ist).
+ * 'keine' = keine laufende Freigabe (oder ohne Migration 023 bzw. ohne Verbindung) – der Beamer reicht dann.
+ */
+export async function lernangebotAnFreigabe(klasseId: string, ordner: string, jetzt = Date.now()): Promise<'freigegeben' | 'schon' | 'voll' | 'keine'> {
+  const m = gemerkteFreigabe(klasseId)
+  if (!m) return 'keine'
+  try {
+    const stand = await mitmachenStand(m.code)
+    if (!(Date.parse(stand.ende) > jetzt)) return 'keine'
+    const bisher = pruefeMaterial(stand.material)
+    if (bisher.some((x) => x.ordner === ordner && x.gruppe === undefined)) return 'schon'
+    const neu = materialHinzu(bisher, ordner)
+    if (!neu.some((x) => x.ordner === ordner && x.gruppe === undefined)) return bisher.length >= MAX_MATERIAL ? 'voll' : 'keine'
+    await setzeMaterial(m.code, neu)
+    return 'freigegeben'
+  } catch {
+    return 'keine'
   }
 }
 
