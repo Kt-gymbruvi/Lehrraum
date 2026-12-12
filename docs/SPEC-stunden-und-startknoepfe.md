@@ -1,6 +1,6 @@
 # SPEC – Start-Knöpfe und gespeicherte Stunden
 
-Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · noch nichts gebaut
+Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappe K gebaut (nicht veröffentlicht), Etappe D offen
 Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schritt zum „vorbereiteten Stundenablauf“ (Roadmap Phase 7).
 
 ## Wunsch der Lehrkraft (12.12.2026)
@@ -24,12 +24,19 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 - Neue Elementart `start`: `{ art: 'start', ziel: 'quizzo' | 'klassenfunk', zielId, titel, teams?: number | null,
   x, y, groesse, gesperrt? }`. `titel` ist eine Kopie zum Anzeigen (der Knopf muss ohne Server beschriftet sein).
   Umwandlung 17 → 18: nichts zu tun, nur Versionsnummer.
-- Aussehen: rundes Symbol der Anwendung (eigene SVG-Zeichnung wie in `ui/Symbol.tsx`, kein fremdes Logo-Bild) mit
-  Titel darunter; mindestens 56 px am Bildschirm. Zeichnen in `zeichnen.ts` (auch PDF-Export: dort nur Bild + Titel).
-- Anlegen: Kontextmenü bzw. Feld „Unterricht“ → „Als Knopf auf die Tafel“ neben jedem Quiz/jeder Präsentation;
-  Knopf erscheint in der Mitte der Ansicht. Auswahlleiste am Knopf: „Verknüpfung ändern“, Modus.
-- Start: Treffer bei Tipp (Bewegung < Schwelle, kurze Dauer) in `Zeichenflaeche.tsx` → gleicher Ablauf wie
-  `Unterrichtwahl.starte` (Tab vorab öffnen, starten, lenken). Gemeinsame Funktion aus `Unterrichtwahl.tsx` herauslösen.
+- Aussehen (gebaut): das **Logo der Anwendung** (`logo-symbol.png` aus Quizzo bzw. Klassenfunk, 256 px, in
+  `src/assets/` mitgeliefert – nichts wird von fremden Servern geladen) als Kachel mit runden Ecken, darunter Titel
+  (höchstens zwei Zeilen, sonst „…“) und klein „Quizzo · 3 Teams“ bzw. „Klassenfunk“. Solange das Logo lädt, eine
+  gezeichnete Kachel im Stil der Favicons. Neue Knöpfe 180 × 292 Tafel-Einheiten (bei 62 % rund 110 px breit).
+- Anlegen (gebaut): Feld „Unterricht“ → Quizzo bzw. Klassenfunk → **„Auf die Tafel“** neben jedem Eintrag (Quizzo mit
+  dem gewählten Modus); Knopf erscheint in der Mitte der Ansicht und ist gleich ausgewählt. Ist genau ein Knopf
+  ausgewählt, heißt der Knopf **„Knopf verknüpfen“** und ändert dessen Ziel (Lage und Größe bleiben). Modus ändern =
+  neu verknüpfen. Auswahlleiste am Knopf: **„Starten“**.
+- Start (gebaut): Setzt ein Zeiger (außer mit der Auswahl) auf einem Knopf auf, wartet die Fläche: abheben nach
+  höchstens 10 px und 600 ms → Start; weiter bewegt → das Werkzeug beginnt am Aufsetzpunkt wie sonst (Text, Zettel,
+  Füllen, Tabelle tun dann nichts). Langes Drücken auf einem Knopf öffnet kein Menü. Gemeinsamer Ablauf in
+  `tafel/starten.ts` (auch für den Schnellstart). Zweimal schnell getippt startet nur ein Spiel. Hat der Browser den
+  Tab gesperrt, öffnet der nächste Tipp auf denselben Knopf die schon laufende Lobby.
 - Fehlerfälle mit klarer Meldung statt Stille: nicht angemeldet; Quiz/Präsentation gelöscht oder fremd
   („gehört zu einem anderen Konto“); Schülermodus (Mitmachen): Knopf nur sichtbar, startet nicht; Knopf wird beim
   Verteilen an Schüler weggelassen.

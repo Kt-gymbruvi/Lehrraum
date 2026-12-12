@@ -17,6 +17,7 @@ export function textVon(e: Element): string {
     case 'verbinder':
       return e.beschriftung ?? ''
     case 'abschnitt':
+    case 'start':
       return e.titel
     case 'tabelle':
       return e.zellen.map((z) => z.join('\t')).join('\n')

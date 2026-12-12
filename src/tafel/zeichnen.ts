@@ -1,9 +1,12 @@
 // Zeichnet Elemente der Tafel auf ein Canvas – für die Zeichenfläche und für den PDF-Export.
 import { abschnittKopf, beschriftungsGroesse, titelGroesse, beschriftungsRahmen, verbinderPfad, verbinderSpitzen, blockUmriss, blockZusatzlinie, breite, dreieckPunkte, drehungVon, pfadAusPunkten, pfadAusUmriss, kontrollpunkt, pfeilspitze, rechteckEcken, stiftUmriss, strichmuster, ZEILENHOEHE } from '../kern/geometrie.ts'
-import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
+import { hintergrundMass, istBlockform, MARKER_DECKKRAFT, type Element, type Form, type Zettel, type Verbinder, type Abschnitt, type Startknopf, type Hintergrund, type Muster, type Seite, type Strich, type Tabelle } from '../kern/modell.ts'
 import { gitter, zellHintergruende, zellRand } from '../kern/tabelle.ts'
 import { autorGroesse, punktPlakette, DUNKEL, formSatz, geschaetzt, hellerTon, textFarbe, textfeld, zettelFeld, zettelSatz, type Messung } from '../kern/bloecke.ts'
-import { bildFehltGrund, bildquelle } from './bildquellen.ts'
+import { bildFehltGrund, bildquelle, logoquelle } from './bildquellen.ts'
+import { startLayout, startTitelZeilen, startUntertitel } from '../kern/startknopf.ts'
+import quizzoLogo from '../assets/quizzo.png'
+import klassenfunkLogo from '../assets/klassenfunk.png'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
 
@@ -115,9 +118,9 @@ function zeichneTabelle(ctx: Ctx, t: Tabelle) {
 
 /** Misst Text mit der Schrift der Tafel auf diesem Canvas */
 const messungAuf =
-  (ctx: Ctx): Messung =>
+  (ctx: Ctx, stil = ''): Messung =>
   (text, groesse) => {
-    ctx.font = `${groesse}px ${SCHRIFT}`
+    ctx.font = `${stil}${groesse}px ${SCHRIFT}`
     const b = ctx.measureText(text)?.width
     return typeof b === 'number' && Number.isFinite(b) ? b : geschaetzt(text, groesse) // ohne Messung (Tests): schätzen
   }
@@ -262,6 +265,70 @@ function zeichneAbschnitt(ctx: Ctx, a: Abschnitt, ohneText: boolean) {
   ctx.restore()
 }
 
+/**
+ * Start-Knopf: Logo von Quizzo bzw. Klassenfunk als Kachel mit runden Ecken, darunter Titel und Art.
+ * Solange das Logo lädt (und im Test), eine gezeichnete Kachel im Stil der Favicons.
+ */
+function zeichneStart(ctx: Ctx, k: Startknopf) {
+  const { symbol: q, schrift, klein, textY } = startLayout(k)
+  ctx.save()
+  ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
+  ctx.shadowBlur = q.s * 0.08
+  ctx.shadowOffsetY = q.s * 0.03
+  ctx.fillStyle = k.ziel === 'quizzo' ? '#052018' : '#ffffff'
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.fill()
+  ctx.restore()
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.clip()
+  const logo = logoquelle(k.ziel === 'quizzo' ? quizzoLogo : klassenfunkLogo)
+  if (logo) ctx.drawImage(logo, q.x, q.y, q.s, q.s)
+  else {
+    ctx.fillStyle = '#0f5c47'
+    ctx.fillRect(q.x, q.y, q.s, q.s)
+    ctx.strokeStyle = ctx.fillStyle = '#ff8a14'
+    ctx.lineCap = 'round'
+    const e = q.s / 64
+    if (k.ziel === 'quizzo') {
+      ctx.font = `900 ${40 * e}px Arial, Helvetica, sans-serif`
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'alphabetic'
+      ctx.fillText('Q', q.x + 32 * e, q.y + 45 * e)
+    } else {
+      ctx.lineWidth = 5 * e
+      ctx.beginPath()
+      ctx.arc(q.x + 32 * e, q.y + 52 * e, 17 * e, Math.PI * 1.25, Math.PI * 1.75)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(q.x + 32 * e, q.y + 52 * e, 25 * e, Math.PI * 1.25, Math.PI * 1.75)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(q.x + 32 * e, q.y + 46 * e, 5 * e, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+  ctx.restore()
+  // Rand, damit die weiße Klassenfunk-Kachel auf dem weißen Blatt zu sehen ist
+  ctx.strokeStyle = 'rgba(15, 92, 71, 0.35)'
+  ctx.lineWidth = Math.max(1, q.s * 0.012)
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.stroke()
+  const mitte = k.x + k.b / 2
+  const zeilen = startTitelZeilen(k, messungAuf(ctx, '600 '))
+  ctx.fillStyle = DUNKEL
+  ctx.font = `600 ${schrift}px ${SCHRIFT}`
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'top'
+  zeilen.forEach((z, i) => ctx.fillText(z, mitte, textY + i * schrift * 1.15))
+  ctx.fillStyle = '#5b6578'
+  ctx.font = `${klein}px ${SCHRIFT}`
+  ctx.fillText(startUntertitel(k), mitte, textY + zeilen.length * schrift * 1.15 + klein * 0.2)
+  ctx.textAlign = 'start'
+}
 
 /**
  * frisch = true: der Strich entsteht oder wird bewegt – seinen Pfad nicht merken.
@@ -271,6 +338,7 @@ export function zeichne(ctx: Ctx, e: Element, frisch = false, ohneText = false) 
   if (e.art === 'zettel') return zeichneZettel(ctx, e, ohneText)
   if (e.art === 'verbinder') return zeichneVerbinder(ctx, e, ohneText)
   if (e.art === 'abschnitt') return zeichneAbschnitt(ctx, e, ohneText)
+  if (e.art === 'start') return zeichneStart(ctx, e)
   if (e.art === 'bild') return gedrehtBei(ctx, e.x, e.y, drehungVon(e), () => zeichneBild(ctx, e.dateiId, 0, 0, e.b, e.h))
   if (e.art === 'tabelle') return zeichneTabelle(ctx, e)
   if (e.art === 'text') {

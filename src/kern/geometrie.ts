@@ -1,6 +1,6 @@
 // Geometrie der Tafel: Kamera (Verschieben, Zoomen), Treffer des Radierers, Umriss eines Strichs als Pfad.
 import { getStroke } from 'perfect-freehand'
-import { DREHBARE_FORMEN, hintergrundMass, istBlockform, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text, type Zettel, type Formart, type Verbinder, type Abschnitt } from './modell.ts'
+import { DREHBARE_FORMEN, hintergrundMass, istBlockform, MARKER_FAKTOR, normiereWinkel, ZOOM_MAX, ZOOM_MIN, type Bild, type Element, type Form, type Kamera, type Punkt, type Seite, type Strich, type Tabelle, type Text, type Zettel, type Formart, type Verbinder, type Abschnitt, type Startknopf } from './modell.ts'
 import { tabellenMass } from './tabelle.ts'
 
 /** Bildschirmpunkt (Pixel in der Zeichenfläche) → Tafel-Koordinaten */
@@ -125,7 +125,7 @@ export function drehePunkt(x: number, y: number, cx: number, cy: number, grad: n
 
 /** Eigene Drehung eines Elements in Grad (Striche, Linien und Pfeile haben keine – sie werden über ihre Punkte gedreht) */
 export function drehungVon(e: Element): number {
-  if (e.art === 'strich' || e.art === 'verbinder' || e.art === 'abschnitt') return 0
+  if (e.art === 'strich' || e.art === 'verbinder' || e.art === 'abschnitt' || e.art === 'start') return 0
   if (e.art === 'form' && !DREHBARE_FORMEN.includes(e.form)) return 0
   return e.drehung ?? 0
 }
@@ -133,9 +133,9 @@ export function drehungVon(e: Element): number {
 /** Mitte des ungedrehten Rahmens einer Form – um sie wirkt ihre Drehung */
 const formMitte = (f: Form): [number, number] => [(f.x1 + f.x2) / 2, (f.y1 + f.y2) / 2]
 
-/** Text, Bild, Tabelle, Zettel und Abschnitt: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke (Abschnitte nie) */
-type Kasten = Text | Bild | Tabelle | Zettel | Abschnitt
-const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel' || e.art === 'abschnitt'
+/** Text, Bild, Tabelle, Zettel, Abschnitt und Start-Knopf: ein Kasten ab der linken oberen Ecke, gedreht um diese Ecke (Abschnitte und Start-Knöpfe nie) */
+type Kasten = Text | Bild | Tabelle | Zettel | Abschnitt | Startknopf
+const istKasten = (e: Element): e is Kasten => e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'zettel' || e.art === 'abschnitt' || e.art === 'start'
 
 /** Ungedrehter Rahmen von Text, Bild, Tabelle und Zettel; ihre Drehung wirkt um die linke obere Ecke */
 function grundRahmen(e: Kasten): Rechteck {
@@ -261,8 +261,8 @@ function huelle(punkte: [number, number][], rand = 0): Rechteck {
 export function gedreht<T extends Element>(e: T, cx: number, cy: number, grad: number): T {
   if (e.art === 'strich') return { ...e, punkte: e.punkte.map(([x, y, d]) => [...drehePunkt(x, y, cx, cy, grad), d]), ...(e.loecher ? { loecher: e.loecher.map((l) => l.map(([x, y, d]): Punkt => [...drehePunkt(x, y, cx, cy, grad), d])) } : {}) }
   if (e.art === 'verbinder') return { ...e, punkte: e.punkte.map(([x, y]) => drehePunkt(x, y, cx, cy, grad)) }
-  if (e.art === 'abschnitt') {
-    // Abschnitte drehen sich nicht – ihre Mitte wandert mit
+  if (e.art === 'abschnitt' || e.art === 'start') {
+    // Abschnitte und Start-Knöpfe drehen sich nicht – ihre Mitte wandert mit
     const [mx, my] = [e.x + e.b / 2, e.y + e.h / 2]
     const [nx, ny] = drehePunkt(mx, my, cx, cy, grad)
     return { ...e, x: e.x + nx - mx, y: e.y + ny - my }
@@ -519,6 +519,10 @@ export function skaliert<T extends Element>(e: T, ax: number, ay: number, sx: nu
   const y = (v: number) => ay + (v - ay) * sy
   if (e.art === 'text') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, groesse: klemme(e.groesse * sx, 6, 400) }
   if (e.art === 'bild') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx }
+  if (e.art === 'start') {
+    const f = klemme(e.b * sx, 20, 2000) / e.b // gleichmäßig, damit der Knopf quadratisch bleibt
+    return { ...e, x: x(e.x), y: ay + (e.y - ay) * f, b: e.b * f, h: e.h * f }
+  }
   if (e.art === 'zettel') return { ...e, x: x(e.x), y: ay + (e.y - ay) * sx, b: e.b * sx, h: e.h * sx, groesse: klemme(e.groesse * sx, 6, 400) }
   if (e.art === 'abschnitt') return { ...e, x: x(e.x), y: y(e.y), b: Math.max(1, e.b * sx), h: Math.max(1, e.h * sy) }
   if (e.art === 'tabelle') {

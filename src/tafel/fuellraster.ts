@@ -18,7 +18,7 @@ export function linienRaster(elemente: Element[], kamera: Kamera, b: number, h: 
     if (!ctx) return null
     ctx.setTransform(kamera.zoom, 0, 0, kamera.zoom, kamera.x, kamera.y)
     for (const e of elemente) {
-      if (e.art === 'bild' || (e.art === 'strich' && e.flaeche)) continue
+      if (e.art === 'bild' || e.art === 'start' || (e.art === 'strich' && e.flaeche)) continue
       if (e.art === 'form' && e.gefuellt) {
         const { gefuellt: _weg, ...umriss } = e
         zeichne(ctx, umriss, true)

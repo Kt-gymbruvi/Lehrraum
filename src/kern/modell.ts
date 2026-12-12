@@ -16,7 +16,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 17
+export const TAFEL_VERSION = 18
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -219,7 +219,32 @@ export type Tabelle = Gemeinsam & {
   drehung?: number
 }
 
-export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt
+/** Anwendungen, die ein Start-Knopf öffnen kann */
+export const STARTZIELE = ['quizzo', 'klassenfunk'] as const
+export type Startziel = (typeof STARTZIELE)[number]
+export const MAX_STARTTITEL = 120
+
+/**
+ * Start-Knopf (seit Version 18): Symbol von Quizzo bzw. Klassenfunk mit Titel darunter, verknüpft mit einem Quiz bzw.
+ * einer Präsentation im Konto der Lehrkraft. Ein Tipp darauf startet sie sofort (SPEC-stunden-und-startknoepfe).
+ * Quadratisch (b = h), nie gedreht. `titel` ist eine Kopie zum Anzeigen, damit der Knopf ohne Server beschriftet ist.
+ */
+export type Startknopf = Gemeinsam & {
+  art: 'start'
+  /** linke obere Ecke und Kantenlänge des Symbols; der Titel steht darunter innerhalb von h */
+  x: number
+  y: number
+  b: number
+  h: number
+  ziel: Startziel
+  /** Kennung des Quizzes bzw. der Präsentation */
+  zielId: string
+  titel: string
+  /** nur Quizzo: Anzahl der Teams (2–6); fehlt: Einzeln */
+  teams?: number
+}
+
+export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt | Startknopf
 
 /**
  * Hintergrund einer Seite (ein eigenes Bild): liegt bei (0, 0), lässt sich nicht auswählen oder radieren.
@@ -332,6 +357,8 @@ export const neueSeite = (elemente: Element[] = [], hintergrund?: Hintergrund): 
 export const istDateiId = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{8,64}$/.test(x)
 /** Kennung wie von neueId() (oder älter): kurz und unbedenklich */
 const istKennung = (x: unknown): x is string => typeof x === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(x)
+/** Kennung eines Quizzes bzw. einer Präsentation (UUID oder ähnlich – nur Buchstaben, Ziffern, - und _) */
+export const istStartId = (x: unknown): x is string => typeof x === 'string' && /^[0-9A-Za-z_-]{1,64}$/.test(x)
 const istMass = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x) && x > 0 && x <= 100000
 
 /** Gültiges Muster oder undefined (unbekannte Arten fallen weg, die Seite bleibt dann leer) */
@@ -430,6 +457,14 @@ function pruefeElement(x: unknown): Element | null {
   if (x.art === 'bild') {
     if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || !istDateiId(x.dateiId)) return null
     return { art: 'bild', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, dateiId: x.dateiId, ...zusatz(x, true), ...(istKennung(x.pdf) ? { pdf: x.pdf } : {}) }
+  }
+  if (x.art === 'start') {
+    const ziel = STARTZIELE.find((z) => z === x.ziel)
+    if (!ziel || !istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || !istStartId(x.zielId)) return null
+    const titel = typeof x.titel === 'string' ? x.titel.trim().slice(0, MAX_STARTTITEL) : ''
+    const k: Startknopf = { art: 'start', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, ziel, zielId: x.zielId, titel, ...zusatz(x, false) }
+    if (ziel === 'quizzo' && istZahl(x.teams) && Number.isInteger(x.teams) && x.teams >= 2 && x.teams <= 6) k.teams = x.teams
+    return k
   }
   if (!istFarbe(x.farbe)) return null
   if (x.art === 'tabelle') {
@@ -537,7 +572,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 17.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 18.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -546,7 +581,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

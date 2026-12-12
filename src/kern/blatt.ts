@@ -136,7 +136,9 @@ export function aufsBlattBefehl(seite: Seite, blatt: Blatt): Befehl | null {
  * eigenes Blattmaß, das allen Inhalt umfasst – bei der unendlichen Fläche mindestens A4 quer, Inhalt oben links.
  * Seiten mit Hintergrund (PDF-Seite, Bild) behalten dessen Größe.
  */
-export function fuerSchueler(seite: Seite, format: Format): Seite {
+export function fuerSchueler(roh: Seite, format: Format): Seite {
+  // Start-Knöpfe starten nur im Konto der Lehrkraft – sie gehören nicht aufs Aufgabenblatt
+  const seite = roh.elemente.some((e) => e.art === 'start') ? { ...roh, elemente: roh.elemente.filter((e) => e.art !== 'start') } : roh
   if (seite.hintergrund) return seite
   const basis = blattVon(format, seite)
   const r = gesamtRahmen(seite.elemente)

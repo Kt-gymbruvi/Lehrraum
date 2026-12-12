@@ -16,7 +16,7 @@ import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, weichBegrenzt, type Blatt } from '../kern/blatt.ts'
 import { geaendert, klassenName, vorlageAus, type Klasse } from '../kern/klassen.ts'
-import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
+import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Startknopf, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
 import type { Radierer } from '../kern/radieren.ts'
 import { istFarbwert, mitEigenerFarbe, normiereFarbe } from '../kern/farben.ts'
@@ -44,6 +44,10 @@ import { Formatwahl } from './Formatwahl.tsx'
 import { Pdfwahl } from './Pdfwahl.tsx'
 import { Zoomwahl } from './Zoomwahl.tsx'
 import { Unterrichtwahl } from './Unterrichtwahl.tsx'
+import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
+import { fehlerText, istAngemeldet } from '../speicher/server.ts'
+import { neuerStartknopf, umverknuepft, zielName } from '../kern/startknopf.ts'
+import type { Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
@@ -576,6 +580,58 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
   /** Mitte des sichtbaren Ausschnitts (Tafel-Koordinaten) */
   const sichtMitte = () => zuTafel(kamera, (flaeche.current?.clientWidth || 800) / 2, (flaeche.current?.clientHeight || 600) / 2)
+
+  // ---------- Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K) ----------
+  /** Kennung der Klasse für Rückweg und Klassenfunk-PIN an die Freigabe – wie beim Feld „Unterricht“ */
+  const startKlasse = klasseId && klasse ? klasseId : undefined
+  const knopfAllein = gewaehlte.length === 1 && gewaehlte[0].art === 'start' ? gewaehlte[0] : null
+  /** Knopf auf die Seite legen (Mitte der Ansicht) – oder den einen ausgewählten neu verknüpfen */
+  const legeStartknopf = (ziel: Startziel, id: string, titel: string, teams: number | null) => {
+    if (knopfAllein) {
+      beiErsetzen([knopfAllein], [umverknuepft(knopfAllein, ziel, id, titel, teams)])
+      setMeldung({ text: `Der Knopf startet jetzt „${titel}“.` })
+      return
+    }
+    const [mx, my] = sichtMitte()
+    const k = neuerStartknopf(ziel, id, titel, mx, my, teams)
+    fuehreAus({ art: 'hinzufuegen', elemente: [k] })
+    setWerkzeug('auswahl')
+    setAuswahl([k.id])
+    setMeldung({ text: 'Start-Knopf liegt auf der Seite – ein Tipp darauf startet im Unterricht sofort.' })
+  }
+  const knopfStartet = useRef(false)
+  /** Lobbys, deren Tab der Browser gesperrt hat: der nächste Tipp auf denselben Knopf öffnet sie (je Knopf) */
+  const gesperrteLobby = useRef(new Map<string, string>())
+  const starteKnopf = async (k: Startknopf) => {
+    const titel = k.titel || zielName(k.ziel)
+    const wartet = gesperrteLobby.current.get(k.id)
+    if (wartet) {
+      gesperrteLobby.current.delete(k.id)
+      neuerTab(wartet)
+      return
+    }
+    if (knopfStartet.current) return // zweimal schnell getippt: nur ein Spiel
+    knopfStartet.current = true
+    setMeldung({ text: `„${titel}“ startet …`, laeuft: true })
+    let angemeldet = true
+    try {
+      const erg = await imNeuenTab(async () => {
+        angemeldet = await istAngemeldet()
+        if (!angemeldet) throw new Error(`Nicht angemeldet – bitte in ${zielName(k.ziel)} anmelden, dann startet der Knopf.`)
+        return k.ziel === 'quizzo' ? quizStarten(k.zielId, k.teams, startKlasse) : praesentationStarten(k.zielId, k.titel, startKlasse)
+      })
+      if (erg.offen) setMeldung({ text: `„${titel}“ läuft – QR-Code im neuen Tab.` })
+      else {
+        gesperrteLobby.current.set(k.id, erg.adresse)
+        setMeldung({ text: `„${titel}“ läuft, aber der Browser hat den neuen Tab gesperrt – Knopf noch einmal antippen.`, fehler: true })
+      }
+    } catch (e) {
+      const art = k.ziel === 'quizzo' ? 'das Quiz' : 'die Präsentation'
+      setMeldung({ text: angemeldet ? `„${titel}“ ließ sich nicht starten: ${fehlerText(e)} Gibt es ${art} noch in deinem Konto?` : (e as Error).message, fehler: true })
+    } finally {
+      knopfStartet.current = false
+    }
+  }
   /** Fügt die Kopie ein – mittig um `ort` (langes Drücken, Rechtsklick), sonst in der Mitte des Ausschnitts – und wählt sie aus */
   const fuegeEin = (ort?: Ort) => {
     if (!ablage) return
@@ -674,7 +730,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const waehleFarbe = (f: string) => {
     setFarbe(f)
     if (werkzeug === 'radierer' || werkzeug === 'laser') setWerkzeug('stift')
-    const andere = gewaehlte.filter((e): e is Exclude<Element, Bild> => e.art !== 'bild' && e.farbe !== f)
+    const andere = gewaehlte.filter((e): e is Exclude<Element, Bild | Startknopf> => e.art !== 'bild' && e.art !== 'start' && e.farbe !== f)
     if (andere.length) beiErsetzen(andere, andere.map((e) => ({ ...e, farbe: f })))
   }
   // Eigene Farbplätze (je Gerät): laden; eine Farbe aus dem Farbwähler kommt vorne dazu
@@ -698,7 +754,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Stärke wählen: gilt für Neues – und ändert Strichbreite bzw. Schriftgröße der Auswahl */
   const waehleStaerke = (s: number) => {
     setStaerke(s)
-    const neu = gewaehlte.map((e): Element => (e.art === 'bild' || e.art === 'zettel' || e.art === 'abschnitt' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
+    const neu = gewaehlte.map((e): Element => (e.art === 'bild' || e.art === 'zettel' || e.art === 'abschnitt' || e.art === 'start' ? e : e.art === 'text' || e.art === 'tabelle' ? mitSchrift(e, schriftgroesse(s)) : { ...e, staerke: s }))
     const geaendert = gewaehlte.filter((e, i) => JSON.stringify(e) !== JSON.stringify(neu[i]))
     if (geaendert.length) beiErsetzen(geaendert, neu.filter((_, i) => geaendert.includes(gewaehlte[i])))
   }
@@ -1271,7 +1327,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         tun: () => setBearbeiten((b) => ({ id: beschreibbar.id, n: (b?.n ?? 0) + 1 })),
       }]
     : []
+  const startKnoepfe: Befehlsknopf[] = knopfAllein && !schueler
+    ? [{ name: 'Starten', symbol: 'praesentieren', titel: `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
+    : []
   const auswahlKnoepfe: Befehlsknopf[] = [
+    ...startKnoepfe,
     ...textKnoepfe,
     { name: 'Kopieren', symbol: 'kopieren', titel: 'Kopieren – einfügen lässt es sich auch in einer anderen Tafel (Strg + C)', tun: () => kopiereAuswahl() },
     { name: 'Ausschneiden', symbol: 'ausschneiden', titel: 'Ausschneiden (Strg + X)', tun: () => schneideAus() },
@@ -1480,7 +1540,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               <Symbol name="praesentieren" />
             </button>
           )}
-          {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} klasseId={klasseId && klasse ? klasseId : undefined} />}
+          {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} klasseId={startKlasse} beiAufTafel={legeStartknopf} knopf={knopfAllein} />}
           {!schueler && klasseId && klasse && (
             <button type="button" className="kopf-haupt" aria-label="Mitmachen freigeben" title="Die Klasse schreibt auf eigenen Seiten mit: QR-Code zeigen, Seiten ansehen und übernehmen" onClick={() => setFreigabeOffen(true)}>
               <Symbol name="mitmachen" />
@@ -1540,6 +1600,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               kontext={buehne || schueler?.gesperrt ? undefined : { punkte: kontextPunkte, tabelle: !schueler }}
               bearbeiten={bearbeiten ?? undefined}
               klassenNamen={!schueler && klasseId ? klasse?.schueler : undefined}
+              beiStart={schueler ? undefined : (k) => void starteKnopf(k)}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}

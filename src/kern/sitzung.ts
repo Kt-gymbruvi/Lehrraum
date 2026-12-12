@@ -138,7 +138,11 @@ function pruefeSeite(roh: unknown): Seite | null {
 /** Aufgabenblatt der Lehrkraft: Striche, Texte, Formen, Tabellen, Bilder, Hintergrund (Dateien nur als Kennung) */
 export const pruefeSchuelerSeite = (roh: unknown): Seite | null => pruefeSeite(roh)
 /** Seite eines Schülers: wie das Aufgabenblatt, dazu seine Fotos (als Bild-Elemente mit Kennung der Datei) */
-export const pruefeAbgabeSeite = (roh: unknown): Seite | null => pruefeSeite(roh)
+/** Seite eines Schülers prüfen – Start-Knöpfe fallen weg (sie gehören nur auf die Tafel der Lehrkraft) */
+export function pruefeAbgabeSeite(roh: unknown): Seite | null {
+  const s = pruefeSeite(roh)
+  return s && s.elemente.some((e) => e.art === 'start') ? { ...s, elemente: s.elemente.filter((e) => e.art !== 'start') } : s
+}
 
 export type Platz = { platz: string; vorname: string; nachname: string; /** Platz für Schüler, die nicht in der Liste stehen */ gast?: true }
 

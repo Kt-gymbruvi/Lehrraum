@@ -91,7 +91,7 @@ describe('Zettel sammeln – Logik', () => {
   })
 
   it('Datenmodell Version 16: Vorname am Zettel; unten bleibt Platz für ihn', () => {
-    expect(TAFEL_VERSION).toBe(17)
+    expect(TAFEL_VERSION).toBe(18)
     const z = zettel('a', 'Licht', { autor: '  Anna  ' })
     const t = pruefeTafel({ schema: 'lehrraum/tafel', version: 16, id: 't', seiten: [{ id: 's', elemente: [z, { ...z, id: 'b', autor: 5 }] }] })!
     expect(t.seiten[0].elemente[0]).toMatchObject({ autor: 'Anna' })

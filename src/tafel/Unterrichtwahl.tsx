@@ -3,13 +3,17 @@
 // Präsentationen; Antippen startet das Spiel bzw. die Sitzung sofort, und der neue Tab zeigt gleich die Lobby mit QR-Code
 // und PIN. Läuft in der Klasse eine Mitmachen-Freigabe, bekommt sie die Klassenfunk-PIN automatisch. Nichts wird in die
 // Tafel eingebettet (Entscheidung vom 18.11.2026); Quizzo und Klassenfunk bleiben unverändert.
+// Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K): neben jedem Eintrag legt „Auf die Tafel“ einen Knopf auf die
+// Seite, der genau dieses Quiz (mit dem gewählten Modus) bzw. diese Präsentation startet; ist ein Knopf ausgewählt,
+// wird er stattdessen neu verknüpft.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/material.ts'
-import { klassenfunkLeiten, pruefePraesentationen, pruefeSitzungen, type Praesentation } from '../kern/klassenfunk.ts'
-import { filtereNachTitel, mitRueckweg, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
+import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.ts'
+import { filtereNachTitel, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
+import type { Startknopf, Startziel } from '../kern/modell.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
-import { klassenfunkAnFreigabe } from '../speicher/freigabe.ts'
-import { fehlerText, istAngemeldet, ladeKlassenfunkPraesentationen, ladeQuizze, merkeQuizBenutzt, starteKlassenfunk, starteQuizzo } from '../speicher/server.ts'
+import { fehlerText, istAngemeldet, ladeKlassenfunkPraesentationen, ladeQuizze } from '../speicher/server.ts'
+import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 
@@ -23,19 +27,15 @@ type Props = {
   klassenName?: string
   /** Kennung der Klasse: eine laufende Mitmachen-Freigabe bekommt die Klassenfunk-PIN; fehlt in der freien Tafel */
   klasseId?: string
+  /** Knopf auf die Tafel legen (fehlt: kein Knopf „Auf die Tafel“, z. B. ohne bearbeitbare Tafel) */
+  beiAufTafel?: (ziel: Startziel, id: string, titel: string, teams: number | null) => void
+  /** Der eine ausgewählte Start-Knopf: „Auf die Tafel“ verknüpft dann ihn neu, statt einen weiteren anzulegen */
+  knopf?: Startknopf | null
 }
 
 type Ansicht = 'start' | 'lernen' | 'quizzo' | 'klassenfunk'
 type Liste<T> = { stand: 'laedt' } | { stand: 'abgemeldet' } | { stand: 'fehler'; text: string } | { stand: 'da'; eintraege: T[] }
 
-const neuerTab = (adresse: string) => void window.open(adresse, '_blank', 'noopener')
-
-/** Leeren Tab schon beim Tippen öffnen – nach dem Warten auf den Server sperrt der Browser (v. a. Safari) ihn sonst */
-function leererTab(): Window | null {
-  const tab = window.open('', '_blank')
-  if (tab) tab.opener = null
-  return tab
-}
 
 /** Lädt eine Liste der eigenen Einträge, sobald die Ansicht offen ist; ohne Anmeldung kein Abruf */
 function useEigeneListe<T>(aktiv: boolean, laden: () => Promise<T[]>): Liste<T> {
@@ -63,7 +63,7 @@ function useEigeneListe<T>(aktiv: boolean, laden: () => Promise<T[]>): Liste<T> 
 const ladeQuizListe = async () => sortiereQuizze(pruefeQuizze(await ladeQuizze()))
 const ladePraesListe = async () => pruefePraesentationen(await ladeKlassenfunkPraesentationen())
 
-export function Unterrichtwahl({ klassenName, klasseId }: Props) {
+export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewaehlterKnopf }: Props) {
   const [lage, setLage] = useState<{ rechts: number; oben: number } | null>(null)
   const [ansicht, setAnsicht] = useState<Ansicht>('start')
   const [liste, setListe] = useState<Angebotsliste | null>(null)
@@ -121,39 +121,27 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
 
   /** Gemeinsamer Ablauf: Tab vorab öffnen, starten, Tab auf die Lobby lenken; bei einem Fehler Tab wieder schließen */
   async function starte(id: string, titel: string, los: () => Promise<string>) {
-    const tab = leererTab()
     setStartet(id)
     setStartFehler('')
     try {
-      const adresse = await los()
-      if (tab && !tab.closed) {
-        tab.location.href = adresse
-        schliessen()
-      } else setGesperrt({ titel, adresse })
+      const erg = await imNeuenTab(los)
+      if (erg.offen) schliessen()
+      else setGesperrt({ titel, adresse: erg.adresse })
     } catch (e) {
-      tab?.close()
       setStartFehler(fehlerText(e))
     } finally {
       setStartet(null)
     }
   }
 
-  const starteQuiz = (q: Quiz) =>
-    starte(q.id, q.titel, async () => {
-      const m = quizModus(teams)
-      const spiel = pruefeSpielStart(await starteQuizzo(q.id, m.modus, m.modus === 'team' ? m.teams : null))
-      if (!spiel) throw new Error('Quizzo hat kein Spiel gestartet.')
-      void merkeQuizBenutzt(q.id)
-      return mitRueckweg(quizzoLeiten(spiel), klasseId)
-    })
-
-  const startePraesentation = (p: Praesentation) =>
-    starte(p.id, p.titel, async () => {
-      const s = pruefeSitzungen([{ ...((await starteKlassenfunk(p.id)) as object), titel: p.titel }])[0]
-      if (!s) throw new Error('Der Klassenfunk hat keine Sitzung gestartet.')
-      if (klasseId) await klassenfunkAnFreigabe(klasseId, s.pin)
-      return mitRueckweg(klassenfunkLeiten(s.id), klasseId)
-    })
+  const starteQuiz = (q: Quiz) => starte(q.id, q.titel, () => quizStarten(q.id, teams, klasseId))
+  const startePraesentation = (p: Praesentation) => starte(p.id, p.titel, () => praesentationStarten(p.id, p.titel, klasseId))
+  /** Start-Knopf auf die Tafel legen (bzw. den ausgewählten neu verknüpfen) – das Feld schließt sich */
+  const legeAuf = (art: Startziel, x: { id: string; titel: string }) => {
+    beiAufTafel?.(art, x.id, x.titel, art === 'quizzo' ? teams : null)
+    schliessen()
+  }
+  const aufTafelText = gewaehlterKnopf ? 'Knopf verknüpfen' : 'Auf die Tafel'
 
   /** Kopf, Suche, Zustände und Liste einer Schnellstart-Ansicht */
   function schnellstart<T extends { id: string; titel: string; ordner?: string | null }>(art: 'quizzo' | 'klassenfunk', l: Liste<T>, beiStart: (x: T) => void) {
@@ -167,6 +155,13 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
           </button>
           <p className="feld-titel">{art === 'quizzo' ? 'Quiz starten' : 'Klassenfunk starten'}</p>
         </div>
+        {beiAufTafel && l.stand === 'da' && l.eintraege.length > 0 && (
+          <p className="unterricht-hinweis">
+            {gewaehlterKnopf
+              ? `Ausgewählter Knopf „${gewaehlterKnopf.titel || 'Ohne Titel'}“: „Knopf verknüpfen“ legt fest, was er startet.`
+              : '„Auf die Tafel“ legt einen Start-Knopf auf die Seite – im Unterricht startet ein Tipp darauf sofort.'}
+          </p>
+        )}
         {l.stand === 'da' && l.eintraege.length > 0 && (
           <input type="search" className="unterricht-suche" value={suche} onChange={(e) => setSuche(e.target.value)} placeholder="Titel suchen" aria-label={art === 'quizzo' ? 'Quizze durchsuchen' : 'Präsentationen durchsuchen'} />
         )}
@@ -211,7 +206,7 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
         {gefiltert.length > 0 && (
           <ul className="unterricht-liste" aria-label={art === 'quizzo' ? 'Quizze' : 'Präsentationen'}>
             {gefiltert.slice(0, TREFFER).map((x) => (
-              <li key={x.id}>
+              <li key={x.id} className={beiAufTafel ? 'unterricht-zeile' : undefined}>
                 <button type="button" className="unterricht-eintrag" disabled={startet !== null} aria-label={`„${x.titel}“ starten`} onClick={() => beiStart(x)}>
                   <Symbol name={art === 'quizzo' ? 'quiz' : 'funk'} />
                   <span>
@@ -219,6 +214,18 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
                     <small>{startet === x.id ? 'Startet …' : x.ordner ? x.ordner : 'Antippen startet – QR-Code im neuen Tab'}</small>
                   </span>
                 </button>
+                {beiAufTafel && (
+                  <button
+                    type="button"
+                    className="unterricht-auftafel"
+                    aria-label={`${aufTafelText}: „${x.titel}“${art === 'quizzo' ? (teams ? `, ${teams} Teams` : ', Einzeln') : ''}`}
+                    title={gewaehlterKnopf ? 'Den ausgewählten Knopf mit diesem Eintrag verknüpfen' : 'Als Start-Knopf auf die Seite legen – ein Tipp darauf startet im Unterricht sofort'}
+                    onClick={() => legeAuf(art, x)}
+                  >
+                    <Symbol name={gewaehlterKnopf ? 'haken' : 'plus'} />
+                    <small>{aufTafelText}</small>
+                  </button>
+                )}
               </li>
             ))}
           </ul>

@@ -70,6 +70,7 @@ export async function speichereTresor(art: TresorArt, revErwartet: number, salt:
 export function fehlerText(fehler: unknown): string {
   const msg = fehler instanceof Error ? fehler.message : typeof fehler === 'object' && fehler && 'message' in fehler ? String((fehler as { message: unknown }).message) : String(fehler)
   if (msg.startsWith('QUIZZO: ')) return msg.slice('QUIZZO: '.length) // Meldungen aus den Datenbank-Funktionen sind schon deutsch
+  if (msg.startsWith('KF: ')) return msg.slice('KF: '.length) // ebenso die des Klassenfunks
   if (/invalid login credentials/i.test(msg)) return 'E-Mail-Adresse oder Passwort ist falsch.'
   if (/rate limit|too many/i.test(msg)) return 'Zu viele Versuche. Bitte warte einen Moment.'
   if (/failed to fetch|network/i.test(msg)) return 'Keine Verbindung zum Server.'

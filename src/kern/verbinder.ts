@@ -5,7 +5,7 @@ import { istBlockform, neueId, type Abschnitt, type Element, type Form, type Lin
 
 /** Kann ein Verbinder an diesem Element hängen? Blöcke (geschlossene Formen), Zettel, Text, Bild und Tabelle */
 export const kannVerbinden = (e: Element): boolean =>
-  e.art === 'zettel' || e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || (e.art === 'form' && e.form !== 'linie' && e.form !== 'pfeil')
+  e.art === 'zettel' || e.art === 'text' || e.art === 'bild' || e.art === 'tabelle' || e.art === 'start' || (e.art === 'form' && e.form !== 'linie' && e.form !== 'pfeil')
 
 /** Das oberste Element, an dem ein Verbinder hier hängen kann (auch im leeren Inneren einer Form) */
 export function endeBei(elemente: Element[], x: number, y: number, r: number): Element | null {

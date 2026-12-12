@@ -146,7 +146,7 @@ describe('Abstimmen – Logik', () => {
 
 describe('Datenmodell Version 17: Punkte am Zettel', () => {
   it('prüft Punkte (ganze Zahl 0 bis 9999), lässt Unbrauchbares weg und versteht Version 16', () => {
-    expect(TAFEL_VERSION).toBe(17)
+    expect(TAFEL_VERSION).toBe(18)
     const t = pruefeTafel({
       schema: 'lehrraum/tafel',
       version: 17,

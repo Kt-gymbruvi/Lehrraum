@@ -80,7 +80,7 @@ export function kritzelZiele(s: Strich, elemente: Element[], zoom = 1): string[]
   const punkte = stuetzpunkte(s, Math.max(r, 2 / zoom))
   const ziele: string[] = []
   for (const e of elemente) {
-    if (e.id === s.id || e.art === 'bild' || e.art === 'tabelle') continue
+    if (e.id === s.id || e.art === 'bild' || e.art === 'tabelle' || e.art === 'start') continue
     const [l, o, re, u] = rahmen(e)
     // auch schmale Elemente (waagerechte Linie) haben so eine Fläche
     const er = [l - r, o - r, re + r, u + r]

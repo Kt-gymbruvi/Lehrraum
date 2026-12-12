@@ -137,3 +137,20 @@ export function beiBildGeladen(tun: () => void): () => void {
 
 /** Warum ein Bild fehlt – für den Platzhalter */
 export const bildFehltGrund = (id: string): string | undefined => (keinBild.get(id) ?? fehlgrund(id))
+
+// Logos für Start-Knöpfe (Quizzo, Klassenfunk): mitgeliefert, einmal geladen, danach neu zeichnen
+const logos = new Map<string, HTMLImageElement | null>()
+/** Logo der Anwendung zum Zeichnen – undefined, solange es lädt (oder ohne Browser, z. B. in Tests) */
+export function logoquelle(adresse: string): HTMLImageElement | undefined {
+  const da = logos.get(adresse)
+  if (da) return da
+  if (da === null || typeof Image === 'undefined') return undefined
+  logos.set(adresse, null)
+  const bild = new Image()
+  bild.onload = () => {
+    logos.set(adresse, bild)
+    melde()
+  }
+  bild.src = adresse
+  return undefined
+}

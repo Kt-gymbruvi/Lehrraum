@@ -50,7 +50,8 @@ import { formAllein, fuelleFlaeche } from '../kern/fuellen.ts'
 import { anKante, fangeKante, type Instrument, type Kante } from '../kern/instrumente.ts'
 import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
-import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text } from '../kern/modell.ts'
+import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text, type Startknopf } from '../kern/modell.ts'
+import { istTipp, startknopfBei, TIPP_WEG as KNOPF_TIPP_WEG } from '../kern/startknopf.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
@@ -104,6 +105,8 @@ type Props = {
   dehne?: (k: Kamera) => Kamera
   /** Die Ansicht sanft zu dieser Kamera fahren (n zählt jede neue Fahrt); ohne Animation springt sie hin */
   fahrtZiel?: { kamera: Kamera; n: number } | null
+  /** Ein Start-Knopf wurde angetippt (fehlt: Knöpfe starten nicht, z. B. auf Schülergeräten) */
+  beiStart?: (k: Startknopf) => void
   /** Lineal, Geodreieck, Winkelmesser: ein Strich, der dicht an einer Kante beginnt, wird angelegt */
   instrumente?: Instrument[]
   /**
@@ -145,7 +148,7 @@ const blockAllein = (gewaehlt: Element[]): Form | Zettel | null => (gewaehlt.len
 function rahmenGriffe(gewaehlt: Element[], r: Rechteck, zoom: number) {
   if (linieAllein(gewaehlt) || verbinderAllein(gewaehlt)) return []
   const alle = griffe(r, zoom, nurEcken(gewaehlt))
-  return gewaehlt.every((e) => e.art === 'abschnitt') ? alle.filter((g) => g.name !== 'drehen') : alle
+  return gewaehlt.every((e) => e.art === 'abschnitt' || e.art === 'start') ? alle.filter((g) => g.name !== 'drehen') : alle
 }
 const biegeGriffVon = (v: Verbinder) => (v.eckig ? null : verbinderMitte(v))
 /** Plus-Griff an der Stelle (Tafel) oder null */
@@ -211,6 +214,11 @@ type Aktiv =
   /** Eine Linie oder einen Pfeil am Griff in der Mitte biegen – oder ein Ende verschieben */
   | { art: 'biegen'; zeiger: number; f: Form; neu: Form; punkt: Linienpunkt }
   | { art: 'geste'; mitteX: number; mitteY: number; abstand: number; roh: Kamera; proben: Probe[] }
+  /**
+   * Auf einem Start-Knopf aufgesetzt (jedes Werkzeug außer der Auswahl): Hebt der Zeiger gleich wieder ab, startet der
+   * Knopf; bewegt er sich, beginnt an der Stelle (x, y, Bildschirm) das gewählte Werkzeug wie sonst auch.
+   */
+  | { art: 'antippen'; zeiger: number; x: number; y: number; t: number; knopf: Startknopf }
   /** Abschnitt aufziehen (Tafel-Koordinaten) */
   | { art: 'abschnitt'; zeiger: number; x1: number; y1: number; x2: number; y2: number }
   /** Aus einem Plus-Griff weiterbauen: Zeiger bei x/y (Tafel); weit: schon gezogen (sonst Antippen) */
@@ -246,6 +254,9 @@ export const setzeHaltezeit = (ms: number) => {
 
 const keineGrenze = (k: Kamera) => k
 /** Uhr für Geschwindigkeiten (ms) – derselbe Takt wie die Bildwechsel */
+/** Werkzeuge, die schon beim Aufsetzen handeln (kein Ziehen): vom Start-Knopf weggezogen tun sie nichts */
+const SOFORT_WERKZEUGE: readonly Werkzeug[] = ['text', 'zettel', 'fuellen', 'tabelle']
+
 const jetzt = () => (typeof performance !== 'undefined' ? performance.now() : Date.now())
 /** Darf sich die Ansicht von selbst bewegen? Nicht bei „Bewegung reduzieren“ und nicht ohne Bildwechsel-Takt (Tests). */
 const sanft = () =>
@@ -275,7 +286,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, bearbeiten, klassenNamen = [] }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, beiStart, bearbeiten, klassenNamen = [] }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -314,8 +325,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const kameraOffen = useRef<Kamera | null>(null)
   // Aktuelle Werte für die Eingabe-Funktionen (die sich sonst bei jedem Zeichnen neu anmelden müssten)
   const dehnen = dehne ?? begrenze
-  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext })
-  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext }
+  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart })
+  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart }
   /** Wo Maus oder schwebender Stift gerade ist (Bildschirm) – dort zeigt ein Kreis die Größe des Radierers (beim Laserpointer: ein roter Punkt) */
   const schwebe = useRef<{ x: number; y: number } | null>(null)
   /** Spuren des Laserpointers: nur hier auf der oberen Ebene, nie gespeichert, nicht im Verlauf */
@@ -1210,6 +1221,17 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
     if (aktiv.current) return // es wird schon mit einem anderen Zeiger gearbeitet
 
+    // Start-Knopf: erst abwarten, ob es ein Tipp ist (mit der Auswahl wird er ausgewählt wie alles andere)
+    const knopf = stand.current.beiStart && stand.current.werkzeug !== 'auswahl' ? startknopfBei(stand.current.elemente, ...zuTafel(stand.current.kamera, x, y)) : null
+    if (knopf) {
+      aktiv.current = { art: 'antippen', zeiger: e.pointerId, x, y, t: jetzt(), knopf }
+      return
+    }
+    beginneWerkzeug(e, x, y)
+  }
+
+  /** Das gewählte Werkzeug setzt bei (x, y) (Bildschirm) auf */
+  function beginneWerkzeug(e: ReactPointerEvent<HTMLDivElement>, x: number, y: number) {
     const s = stand.current
     const [tx, ty] = zuTafel(s.kamera, x, y)
     const fang = FANG_RADIUS / s.kamera.zoom
@@ -1329,6 +1351,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       zeiger = linie && linienGriffBei(linie, tx, ty, stand.current.kamera.zoom) ? 'grab' : griff ? GRIFF_ZEIGER[griff.name] : trenner !== null ? 'col-resize' : tx >= l && tx <= r && ty >= o && ty <= u ? 'move' : ''
     }
     if (stand.current.werkzeug === 'laser' && !leer.current) zeiger = 'none' // der rote Punkt ersetzt den Mauszeiger
+    if (stand.current.beiStart && stand.current.werkzeug !== 'auswahl') {
+      const [x, y] = ort(e)
+      if (startknopfBei(stand.current.elemente, ...zuTafel(stand.current.kamera, x, y))) zeiger = 'pointer'
+    }
     if (el.style.cursor !== zeiger) el.style.cursor = zeiger
   }
 
@@ -1370,6 +1396,17 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return
     }
     if (a.zeiger !== e.pointerId) return
+    if (a.art === 'antippen') {
+      if (Math.hypot(x - a.x, y - a.y) <= KNOPF_TIPP_WEG) return
+      // Doch kein Tipp: das Werkzeug beginnt dort, wo der Zeiger aufgesetzt hat – und folgt ihm dann
+      aktiv.current = null
+      if (SOFORT_WERKZEUGE.includes(stand.current.werkzeug)) zeiger.current.delete(e.pointerId) // Text, Zettel …: nur durch Antippen
+      else {
+        beginneWerkzeug(e, a.x, a.y)
+        if (aktiv.current) bewegt(e)
+      }
+      return
+    }
     const [tx, ty] = zuTafel(k, x, y)
 
     if (a.art === 'schwenken') {
@@ -1481,6 +1518,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     aktiv.current = null
     if (haltUhr.current) clearTimeout(haltUhr.current)
     haltUhr.current = null
+    if (a.art === 'antippen') {
+      const [x, y] = ort(e)
+      if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.beiStart?.(a.knopf)
+      return
+    }
     if (a.art === 'schwenken') {
       loslassen(a.roh, abgebrochen ? [] : a.proben)
       return
