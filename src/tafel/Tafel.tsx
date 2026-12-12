@@ -41,6 +41,8 @@ import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
+import { Pdfwahl } from './Pdfwahl.tsx'
+import { Zoomwahl } from './Zoomwahl.tsx'
 import { Unterrichtwahl } from './Unterrichtwahl.tsx'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
@@ -1455,19 +1457,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           <input ref={bildWahl} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple hidden aria-label="Bilddatei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
           {!schueler && (
             <>
-              <div className="zoom" role="group" aria-label="PDF">
-                <button type="button" className="kopf-knopf" aria-label="PDF öffnen" title="PDF öffnen – jede Seite wird eine Tafelseite zum Beschriften" disabled={meldung?.laeuft} onClick={() => pdfWahl.current?.click()}>
-                  <Symbol name="pdfOeffnen" />
-                </button>
-                <button type="button" className="kopf-knopf" aria-label="Als PDF speichern" title="Alle Seiten als PDF speichern" disabled={meldung?.laeuft} onClick={() => void alsPdf(false)}>
-                  <Symbol name="pdfSpeichern" />
-                </button>
-                {teilbar && (
-                  <button type="button" className="kopf-knopf" aria-label="Als PDF teilen" title="Als PDF teilen, z. B. an Goodnotes" disabled={meldung?.laeuft} onClick={() => void alsPdf(true)}>
-                    <Symbol name="teilen" />
-                  </button>
-                )}
-              </div>
+              <Pdfwahl beschaeftigt={!!meldung?.laeuft} teilbar={teilbar} beiOeffnen={() => pdfWahl.current?.click()} beiSpeichern={() => void alsPdf(false)} beiTeilen={() => void alsPdf(true)} />
               <input ref={pdfWahl} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF-Datei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
               <input
                 ref={hintergrundBildWahl}
@@ -1484,17 +1474,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               <Formatwahl format={format} ueberstand={ueberstand} beiFormat={setFormat} beiEinpassen={inhaltEinpassen} />
             </>
           )}
-          <div className="zoom" role="group" aria-label="Ansicht">
-            <button type="button" className="kopf-knopf" aria-label="Verkleinern" onClick={() => zoomen(1 / 1.25)}>
-              −
-            </button>
-            <button type="button" className="kopf-knopf breit" aria-label={blatt ? 'Ganzes Blatt zeigen' : 'Ansicht zurücksetzen'} title={blatt ? 'Ganzes Blatt zeigen' : 'Ansicht zurücksetzen'} onClick={ansichtZurueck}>
-              {Math.round(kamera.zoom * 100)} %
-            </button>
-            <button type="button" className="kopf-knopf" aria-label="Vergrößern" onClick={() => zoomen(1.25)}>
-              +
-            </button>
-          </div>
+          <Zoomwahl zoom={kamera.zoom} blatt={!!blatt} beiZoom={zoomen} beiZurueck={ansichtZurueck} />
           {!schueler && (
             <button type="button" className="kopf-knopf" aria-label="Präsentieren" title="Präsentieren: dunkle Bühne, großes Blatt, nur Stift, Radierer und Laser (Esc beendet)" onClick={betreteBuehne}>
               <Symbol name="praesentieren" />

@@ -426,3 +426,6 @@ Einzelheiten und Abnahmekriterien in `docs/SPEC-zeichenwerkzeuge-und-auswahl.md`
 
 ## 11.12.2026 – „Mitmachen“ nur einmal in der Kopfzeile
 Das Feld „Unterricht“ zeigt keinen eigenen Eintrag „Mitmachen“ mehr; dafür gibt es den orangen Knopf daneben (Entscheidung der Lehrkraft, doppelt war verwirrend). „Klassenfunk mit Mitmachen“ bleibt als Hinweis, wie Schüler ohne zweiten QR-Code in den Klassenfunk kommen.
+
+## 12.12.2026 – Kopfzeile: „PDF ▾“ und Zoom als Menüs
+Drei PDF-Symbole wurden zu einem beschrifteten Knopf „PDF ▾“ mit Menü (Entscheidung der Lehrkraft): Die Symbole unterschieden sich nur durch die Pfeilrichtung; bei selten gebrauchten Befehlen ist ein Wort schneller erfasst. Zoom −/+ sind ins Menü der %-Anzeige gewandert, weil am iPad mit zwei Fingern gezoomt wird. Format, Präsentieren, Unterricht und Mitmachen bleiben direkt erreichbar; Startseite und Klassen bleiben getrennt.

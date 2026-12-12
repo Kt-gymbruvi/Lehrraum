@@ -98,8 +98,10 @@ const ZEICHNUNGEN = {
   archiv: 'M4 5h16v4H4zM6 9v10h12V9M10 13h4',
   tafel: 'M3 4h18v12H3zM8 20l2-4M16 20l-2-4',
   bild: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01',
-  pdfOeffnen: 'M6 3h8l4 4v14H6zM14 3v4h4M12 17v-6M9 14l3-3 3 3',
-  pdfSpeichern: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14l3 3 3-3',
+  // PDF auf die Tafel holen: Blatt mit Plus
+  pdfOeffnen: 'M6 3h8l4 4v14H6zM14 3v4h4M12 11v6M9 14h6',
+  // Als PDF speichern: Pfeil in die Ablage
+  pdfSpeichern: 'M12 4v11M8 11l4 4 4-4M5 15v5h14v-5',
   teilen: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',
   nachVorne: 'M11 6l-6 6 6 6M5 12h9M19 5v14',
   nachHinten: 'M13 6l6 6-6 6M19 12h-9M5 5v14',

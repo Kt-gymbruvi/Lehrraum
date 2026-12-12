@@ -246,6 +246,23 @@ describe('PDF öffnen und speichern', () => {
     expect(screen.getByText(`Seite 2 von ${MAX_SEITEN}`)).toBeInTheDocument()
   })
 
+  it('„PDF ▾“ ist ein beschrifteter Knopf; „PDF öffnen …“ im Menü öffnet die Dateiwahl für PDFs', async () => {
+    const nutzer = userEvent.setup()
+    render(<Tafel />)
+    await bereit()
+    const pdf = knopf('PDF')
+    expect(pdf).toHaveTextContent('PDF')
+    expect(pdf).toHaveAttribute('aria-expanded', 'false')
+    const wahl = screen.getByLabelText('PDF-Datei wählen') as HTMLInputElement
+    const geklickt = vi.fn()
+    wahl.addEventListener('click', geklickt)
+    await nutzer.click(pdf)
+    expect(pdf).toHaveAttribute('aria-expanded', 'true')
+    await nutzer.click(screen.getByRole('menuitem', { name: /PDF öffnen/ }))
+    expect(geklickt).toHaveBeenCalledTimes(1)
+    expect(pdf).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('meldet unlesbare PDFs und lässt die Tafel unverändert', async () => {
     const nutzer = userEvent.setup()
     render(<Tafel />)
@@ -261,8 +278,10 @@ describe('PDF öffnen und speichern', () => {
     await speichereTafel({ ...neuesTafelbild('Herz und Kreislauf'), seiten: [neueSeite([strich('a')]), neueSeite()] })
     render(<Tafel />)
     await bereit()
-    expect(screen.queryByRole('button', { name: 'Als PDF teilen' })).not.toBeInTheDocument() // dieses Gerät kann nicht teilen
-    await nutzer.click(knopf('Als PDF speichern'))
+    await nutzer.click(knopf('PDF'))
+    expect(screen.queryByRole('menuitem', { name: /Als PDF teilen/ })).not.toBeInTheDocument() // dieses Gerät kann nicht teilen
+    await nutzer.click(screen.getByRole('menuitem', { name: /Als PDF speichern/ }))
+    expect(screen.queryByRole('menu', { name: 'PDF' })).not.toBeInTheDocument() // das Menü schließt sich
     expect(await screen.findByText('PDF gespeichert.')).toBeInTheDocument()
     expect(probe.aufrufe).toEqual([
       ['exportierePdf', 2, 'Herz und Kreislauf'],
@@ -275,7 +294,8 @@ describe('PDF öffnen und speichern', () => {
     const nutzer = userEvent.setup()
     render(<Tafel />)
     await bereit()
-    await nutzer.click(knopf('Als PDF teilen'))
+    await nutzer.click(knopf('PDF'))
+    await nutzer.click(screen.getByRole('menuitem', { name: /Als PDF teilen/ }))
     await waitFor(() => expect(probe.aufrufe).toEqual([['exportierePdf', 1, 'Tafel'], ['teile', 'Tafel.pdf']]))
   })
 })

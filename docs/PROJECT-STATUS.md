@@ -8,6 +8,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Kopfzeile entlastet: „PDF ▾“ und Zoom „47 % ▾“ – 12.12.2026 (nicht veröffentlicht, Zweig `claude/jolly-babbage-4n7jv6`)
+- **Rückmeldung (Bildschirmfoto iPad quer):** Kopfzeile zu voll, Titel nur noch „1..“; die PDF-Symbole (Blatt mit Pfeil hoch/runter) nicht erkennbar.
+- **Entscheidung der Lehrkraft:** ein beschrifteter Knopf **„PDF ▾“** mit Menü (PDF öffnen … / Als PDF speichern / Als PDF teilen …, je mit Symbol und Erklärung) statt drei Symbolen; Zoom nur noch als **„47 % ▾“** mit Menü (Ganzes Blatt zeigen bzw. Ansicht zurücksetzen, Originalgröße 100 %, − / +; bei − und + bleibt das Menü offen). 16 → 12 Knöpfe.
+- Neu `tafel/Pdfwahl.tsx`, `tafel/Zoomwahl.tsx`; Symbole `pdfOeffnen` (Blatt mit Plus) und `pdfSpeichern` (Pfeil in die Ablage) neu gezeichnet. Die Menüs hängen neben dem Knopf, nicht in einem Glas-Element (sonst sitzen sie falsch und unter der Kapsel).
+- **Getestet:** Tests in `bilder-pdf.test.tsx` (1 neu) und `tafel.test.tsx` angepasst; 48 Dateien, 652 Tests grün; Build grün. **Im Browser (Chromium, 1180 × 820 und 1024 × 768):** Titel und Speicherstand wieder ganz lesbar, beide Menüs öffnen unter ihrem Knopf über der Kapsel. **Nicht geprüft:** iPad (Safari, Finger und Stift), dunkler Modus, Klassentafel mit „Mitmachen“ und „Unterricht“ (ohne Server nicht nachstellbar).
+
 ## Fehlerbehebung Teil 3: Bilder robuster öffnen, als Bytes speichern – 12.12.2026 (veröffentlicht)
 - **Rückmeldung:** iPad zeigt nach Teil 2 „Bild fehlt auf diesem Gerät (kein lesbares Bild)“ – die Datei kommt also an und lässt sich entschlüsseln, aber nicht als Bild öffnen.
 - **Befund:** Das Gerät, das ein PDF einfügt, zeigt die Seiten aus dem Arbeitsspeicher (`merkeBildquelle`) und öffnet die gespeicherte Datei nie – eine kaputte Datei fällt dort nicht auf. Bekannt: Safari verliert Blobs in IndexedDB gelegentlich.

@@ -2662,3 +2662,55 @@ input {
     flex-basis: 100%;
   }
 }
+
+/* ---------- Menüs in der Kopfzeile: „PDF ▾“ und Zoom „47 % ▾“ ---------- */
+.kopf-knopf.kopf-menue {
+  gap: 0.2rem;
+  padding: 0 0.6rem 0 0.9rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+.kopf-knopf.kopf-menue .symbol {
+  width: 1rem;
+  height: 1rem;
+  color: var(--text-2);
+  transition: transform 0.2s ease;
+}
+.kopf-knopf.kopf-menue[aria-expanded='true'] .symbol {
+  transform: rotate(180deg);
+}
+@media (prefers-reduced-motion: reduce) {
+  .kopf-knopf.kopf-menue .symbol {
+    transition: none;
+  }
+}
+.menuefeld {
+  width: min(20rem, calc(100vw - 1rem));
+  transform-origin: right top;
+  gap: 0.125rem;
+}
+.zoomfeld {
+  width: min(16rem, calc(100vw - 1rem));
+}
+.zoom-zahl {
+  flex: none;
+  width: 1.5rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-align: center;
+}
+.zoom-schritte {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem;
+  border-top: 1px solid var(--linie);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.zoom-schritte .kopf-knopf {
+  min-width: 3.5rem;
+  height: 3.5rem;
+}
