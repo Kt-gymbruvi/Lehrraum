@@ -59,3 +59,12 @@ export function quizzoLeiten(spielId: string, basis = '/'): string {
   if (!istSitzungsId(spielId)) throw new Error('Ungültiges Spiel')
   return `${basis}Quizzo/#/leiten/spiel/${spielId}`
 }
+
+/**
+ * Rückweg zur Tafel (Etappe S8): Quizzo und Klassenfunk zeigen „‹ Tafel“, wenn die Adresse `?tafel=frei` bzw.
+ * `?tafel=<Kennung der Klasse>` trägt, und bauen die Adresse der Tafel selbst daraus – nie eine Adresse übernehmen.
+ */
+export function mitRueckweg(adresse: string, klasseId?: string): string {
+  const tafel = klasseId && /^[0-9a-f]{8,64}$/.test(klasseId) ? klasseId : 'frei'
+  return `${adresse}${adresse.includes('?') ? '&' : '?'}tafel=${tafel}`
+}

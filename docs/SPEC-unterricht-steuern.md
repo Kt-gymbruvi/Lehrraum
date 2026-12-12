@@ -86,6 +86,11 @@ Weitere). Der Tab wird schon beim Tippen geöffnet; sperrt der Browser ihn trotz
 **Keine Migration, keine Änderung an Quizzo oder Klassenfunk.** Quizzo über Mitmachen (PIN an die Freigabe) ist
 nicht Teil davon.
 
+## Etappe S8 – Rückweg zur Tafel (12.12.2026)
+Aus der Tafel gestartet zeigen Quizzo und Klassenfunk „‹ Tafel“ (Tab schließen, sonst Tafel im selben Tab); „Beenden“
+führt direkt zurück. Über die Adresse kommt nur `?tafel=frei|<Klassenkennung>`. Änderung in Quizzo und Klassenfunk
+(eigene Etappe dort, entschieden von der Lehrkraft am 12.12.2026).
+
 ## Etappen (Vorschlag)
 | Etappe | Inhalt | Wo |
 |---|---|---|

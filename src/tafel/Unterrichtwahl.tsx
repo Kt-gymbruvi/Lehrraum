@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/material.ts'
 import { klassenfunkLeiten, pruefePraesentationen, pruefeSitzungen, type Praesentation } from '../kern/klassenfunk.ts'
-import { filtereNachTitel, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
+import { filtereNachTitel, mitRueckweg, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
 import { klassenfunkAnFreigabe } from '../speicher/freigabe.ts'
 import { fehlerText, istAngemeldet, ladeKlassenfunkPraesentationen, ladeQuizze, merkeQuizBenutzt, starteKlassenfunk, starteQuizzo } from '../speicher/server.ts'
@@ -144,7 +144,7 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
       const spiel = pruefeSpielStart(await starteQuizzo(q.id, m.modus, m.modus === 'team' ? m.teams : null))
       if (!spiel) throw new Error('Quizzo hat kein Spiel gestartet.')
       void merkeQuizBenutzt(q.id)
-      return quizzoLeiten(spiel)
+      return mitRueckweg(quizzoLeiten(spiel), klasseId)
     })
 
   const startePraesentation = (p: Praesentation) =>
@@ -152,7 +152,7 @@ export function Unterrichtwahl({ klassenName, klasseId }: Props) {
       const s = pruefeSitzungen([{ ...((await starteKlassenfunk(p.id)) as object), titel: p.titel }])[0]
       if (!s) throw new Error('Der Klassenfunk hat keine Sitzung gestartet.')
       if (klasseId) await klassenfunkAnFreigabe(klasseId, s.pin)
-      return klassenfunkLeiten(s.id)
+      return mitRueckweg(klassenfunkLeiten(s.id), klasseId)
     })
 
   /** Kopf, Suche, Zustände und Liste einer Schnellstart-Ansicht */

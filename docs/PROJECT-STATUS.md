@@ -8,6 +8,10 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Unterricht von der Tafel aus steuern, Etappe S8: Rückweg zur Tafel – 12.12.2026 (nicht veröffentlicht, Zweig `claude/brave-archimedes-lfzqbg`)
+- Der Schnellstart hängt `?tafel=frei` bzw. `?tafel=<Klassenkennung>` an die Lobby-Adresse (`mitRueckweg` in `kern/quizzo.ts`). Quizzo und Klassenfunk zeigen dann **„‹ Tafel“** (schließt den Tab, die Tafel ist wieder vorn) und kehren nach **„Beenden“** direkt zur Tafel zurück (je eine Etappe in beiden Repos, gleicher Zweig).
+- Tests: 646 grün, Build grün; im Chromium geprüft, dass sich der von der Tafel geöffnete Tab schließt. Nicht geprüft: Safari auf dem iPad.
+
 ## Unterricht von der Tafel aus steuern, Etappe S7: Schnellstart für Quizzo und Klassenfunk – 12.12.2026 (nicht veröffentlicht, Zweig `claude/brave-archimedes-lfzqbg`)
 - **Feld „Unterricht“:** „Quizzo“ listet die eigenen Quizze (zuletzt benutzt zuerst, Suche, Modus Einzeln oder 2–6 Teams), „Klassenfunk“ die eigenen Präsentationen. Antippen startet sofort (`spiel_erstellen` bzw. `kf_sitzung_starten`) und öffnet im neuen Tab direkt die Lobby mit QR-Code und PIN. Darunter „Quizzo öffnen“/„Klassenfunk öffnen“ für alles Weitere. Ohne Anmeldung ein Hinweis statt der Liste.
 - **Mitmachen automatisch:** „Klassenfunk mit Mitmachen“ entfällt; läuft in der Klasse eine Freigabe, bekommt sie die PIN von selbst (Schüler sehen „Zum Klassenfunk“). Klassenfunk-Bereich im Fenster „Mitmachen“ unverändert.
