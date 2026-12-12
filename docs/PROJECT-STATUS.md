@@ -8,6 +8,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+## Fehlerbehebung Teil 3: Bilder robuster öffnen, als Bytes speichern – 12.12.2026 (nicht veröffentlicht, Zweig `claude/wizardly-ramanujan-wurdvw`)
+- **Rückmeldung:** iPad zeigt nach Teil 2 „Bild fehlt auf diesem Gerät (kein lesbares Bild)“ – die Datei kommt also an und lässt sich entschlüsseln, aber nicht als Bild öffnen.
+- **Befund:** Das Gerät, das ein PDF einfügt, zeigt die Seiten aus dem Arbeitsspeicher (`merkeBildquelle`) und öffnet die gespeicherte Datei nie – eine kaputte Datei fällt dort nicht auf. Bekannt: Safari verliert Blobs in IndexedDB gelegentlich.
+- **Änderungen:** `dateien.ts` legt Dateien als Bytes (ArrayBuffer) ab, alte Blob-Einträge bleiben lesbar. `bildquellen.ts` liest die Bytes, erkennt die Bildart an den ersten Bytes, öffnet über `createImageBitmap`, sonst über `<img>`; misslingt das mit der Kopie auf dem Gerät, wird die Datei noch einmal vom Server geholt. Der Platzhalter nennt jetzt Typ, Größe und die ersten 4 Bytes.
+- **Getestet:** 2 neue Tests; 48 Dateien, 651 Tests grün; Build grün. **Im Browser (Chromium, Vite):** JPEG 1588 × 2246 gespeichert, als Bytes gelesen und geöffnet; kaputte Datei zeigt „kein lesbares Bild: image/jpeg, 0 kB, 01 02 03 04“. **Nicht geprüft:** Safari/iPad, echter Server. Ob die Datei auf dem Server selbst kaputt ist, zeigt erst der neue Platzhaltertext.
+
 ## Fehlerbehebung Teil 2: fehlende Dateien wieder hochladen, Grund anzeigen – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Rückmeldung:** Nach Teil 1 (veröffentlicht) fehlten die PDF-Seiten auf dem iPad weiterhin.
 - **Vermutung (nicht belegt, ohne Zugriff auf den Server):** Die Dateien liegen nicht auf dem Server, das erste Gerät hält sie aber für hochgeladen (Liste `dateien-hochgeladen` je Gerät) und versucht es nie wieder. Speicherregeln (Migration 012) geprüft: in Ordnung.

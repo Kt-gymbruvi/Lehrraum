@@ -11,6 +11,8 @@ import { ladeTafel, schliesseFuerTests, speichereTafel } from '../speicher/daten
 import { fehlgrund, ladeDatei, speichereDatei } from '../speicher/dateien.ts'
 import { gleicheTafelAb, raeumeServerAuf, vergissDateiPruefung, type Ergebnis } from '../speicher/tafelabgleich.ts'
 import Tafel from '../tafel/Tafel.tsx'
+import { bildartVon } from '../tafel/bildquellen.ts'
+import { vorgang } from '../speicher/datenbank.ts'
 
 type Zeile = { rev: number; salt?: string; iv: string; daten: string }
 const server = vi.hoisted(() => ({
@@ -211,6 +213,23 @@ describe('Bilder und PDF-Seiten', () => {
     await geraetWechseln()
     expect(await (await ladeDatei(id))?.text()).toBe('SEITE-1')
   }, 30_000)
+
+  it('liegen als Bytes im Gerätespeicher; ältere Einträge als Blob bleiben lesbar', async () => {
+    const id = await speichereDatei(new Blob(['NEU'], { type: 'image/png' }))
+    const roh = await vorgang<{ daten: unknown }>('dateien', 'readonly', (s) => s.get(id))
+    expect(Object.prototype.toString.call(roh.daten)).toBe('[object ArrayBuffer]')
+    expect(await (await ladeDatei(id))?.text()).toBe('NEU')
+    expect((await ladeDatei(id))?.type).toBe('image/png')
+    await vorgang('dateien', 'readwrite', (s) => s.put({ id: 'alt00001', typ: 'image/jpeg', daten: new Blob(['ALT'], { type: 'image/jpeg' }) }))
+    expect(await (await ladeDatei('alt00001'))?.text()).toBe('ALT')
+  }, 30_000)
+
+  it('erkennt die Bildart an den ersten Bytes', () => {
+    expect(bildartVon(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg')
+    expect(bildartVon(new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d]))).toBe('image/png')
+    expect(bildartVon(new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]))).toBe('image/webp')
+    expect(bildartVon(new Uint8Array([]))).toBeNull()
+  })
 
   it('sagt, warum eine Datei nicht kommt', async () => {
     await geraetWechseln()

@@ -5,17 +5,27 @@ import { neueId } from '../kern/modell.ts'
 import { vorgang } from './datenbank.ts'
 
 export type Datei = { id: string; typ: string; daten: Blob }
+/** So liegt eine Datei im Gerätespeicher: als Bytes (seit 12.12.2026), ältere Einträge als Blob */
+type Eintrag = { id: string; typ: string; daten: Blob | ArrayBuffer }
+
+/**
+ * Legt die Datei als Bytes ab, nicht als Blob: Safari verliert Blobs in IndexedDB gelegentlich (sie lassen sich
+ * nach einem Neuladen nicht mehr lesen). Die Bytes werden dabei einmal gelesen – ist die Datei kaputt, fällt es hier auf.
+ */
+async function lege(d: Datei): Promise<void> {
+  const eintrag: Eintrag = { id: d.id, typ: d.typ, daten: await bytesVon(d.daten) }
+  await vorgang('dateien', 'readwrite', (s) => s.put(eintrag))
+}
 
 export async function speichereDatei(daten: Blob): Promise<string> {
-  const datei: Datei = { id: neueId(), typ: daten.type || 'application/octet-stream', daten }
-  await vorgang('dateien', 'readwrite', (s) => s.put(datei))
-  return datei.id
+  const id = neueId()
+  await lege({ id, typ: daten.type || 'application/octet-stream', daten })
+  return id
 }
 
 /** Legt eine Datei unter einer vorgegebenen Kennung ab (Fotos der Schüler: die Seite nennt ihre Kennung schon) */
 export async function legeDateiAb(id: string, daten: Blob): Promise<void> {
-  const datei: Datei = { id, typ: daten.type || 'application/octet-stream', daten }
-  await vorgang('dateien', 'readwrite', (s) => s.put(datei))
+  await lege({ id, typ: daten.type || 'application/octet-stream', daten })
 }
 
 /** Bytes eines Blobs (jsdom kennt arrayBuffer() nicht überall) */
@@ -36,16 +46,19 @@ export function setzeNachladen(tun: typeof nachladen) {
 }
 
 export async function ladeDateiEintrag(id: string): Promise<Datei | null> {
-  const d = await vorgang<Datei | undefined>('dateien', 'readonly', (s) => s.get(id))
-  return d?.daten instanceof Blob ? d : null
+  const d = await vorgang<Eintrag | undefined>('dateien', 'readonly', (s) => s.get(id))
+  if (!d) return null
+  if (Object.prototype.toString.call(d.daten) === '[object ArrayBuffer]') return { id: d.id, typ: d.typ, daten: new Blob([d.daten as ArrayBuffer], { type: d.typ }) }
+  return d.daten instanceof Blob ? { id: d.id, typ: d.typ, daten: d.daten } : null
 }
 
 const gruende = new Map<string, string>()
 /** Warum eine Datei zuletzt nicht geholt werden konnte (für den Platzhalter auf der Tafel) */
 export const fehlgrund = (id: string): string | undefined => gruende.get(id)
 
-export async function ladeDatei(id: string): Promise<Blob | null> {
-  const d = await ladeDateiEintrag(id)
+/** Holt eine Datei – aus dem Gerätespeicher, sonst vom Server. `vomServer`: die Kopie hier übergehen (sie ist kaputt). */
+export async function ladeDatei(id: string, { vomServer = false }: { vomServer?: boolean } = {}): Promise<Blob | null> {
+  const d = vomServer ? null : await ladeDateiEintrag(id)
   if (d) return d.daten
   const geholt = nachladen ? await nachladen(id).catch((e: unknown) => 'Fehler: ' + String((e as Error)?.message ?? e).slice(0, 80)) : 'ohne Server'
   if (typeof geholt === 'string') {
@@ -53,7 +66,7 @@ export async function ladeDatei(id: string): Promise<Blob | null> {
     return null
   }
   gruende.delete(id)
-  await vorgang('dateien', 'readwrite', (s) => s.put(geholt))
+  await lege(geholt)
   return geholt.daten
 }
 
