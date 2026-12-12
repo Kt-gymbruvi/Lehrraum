@@ -1,6 +1,6 @@
 # Projektstand – Lehrraum
 
-Stand: 12.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 12.12.2026 mit dem Lernangebot-Knopf (Datenmodell Version 19 – auf jedem Gerät einmal neu laden), davor der Bibliothek der Stunden, davor mit Start-Knöpfen und „Stunde als Datei“ (Datenmodell Version 18 – auf jedem Gerät einmal neu laden), davor mit der entlasteten Kopfzeile („PDF ▾“, Zoom „47 % ▾“), davor 11.12.2026 „Namen freigeben“ bei Mitmachen (davor „Seiten an Gruppen verteilen“ G1–G4, Migration 021 laut Lehrkraft ausgeführt), Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
+Stand: 12.12.2026 · live unter https://kt-gymbruvi.github.io/Lehrraum/ (`main` = `origin/main`, zuletzt veröffentlicht am 12.12.2026 mit dem Rückweg aus Lernangeboten zur Tafel, davor dem Lernangebot-Knopf (Datenmodell Version 19 – auf jedem Gerät einmal neu laden), davor der Bibliothek der Stunden, davor mit Start-Knöpfen und „Stunde als Datei“ (Datenmodell Version 18 – auf jedem Gerät einmal neu laden), davor mit der entlasteten Kopfzeile („PDF ▾“, Zoom „47 % ▾“), davor 11.12.2026 „Namen freigeben“ bei Mitmachen (davor „Seiten an Gruppen verteilen“ G1–G4, Migration 021 laut Lehrkraft ausgeführt), Datenmodell Version 17 – auf jedem Gerät einmal neu laden) · Repository `Kt-gymbruvi/Lehrraum` (öffentlich), Deploy per GitHub Actions bei Push auf `main`.
 Tests: 51 Testdateien, 690 Tests (grün; 1 wackelt gelegentlich unter Last, siehe unten) (`npm test`); Build grün (`npm run build`).
 **Klassen mit Namen und Abgleich (SPEC Etappe 3)** ist veröffentlicht (14.11.2026) und bringt **Klasse Version 3**. **Zufall & Gruppen (SPEC Etappe 4)** ist veröffentlicht (14.11.2026). Verbesserter Handballen-Schutz und **PDF als Bild (Etappe A, Datenmodell Version 6)** sind veröffentlicht (14.11.2026): auf jedem Gerät die Seite einmal neu laden. **Tabelle (Etappe D, Datenmodell Version 7)** ist veröffentlicht (14.11.2026): auf jedem Gerät einmal neu laden. **Ein Passwort, ein Schlüsselbund (Etappe B)** ist veröffentlicht (14.11.2026, auch Notenbuch und Startseite). **Tafeln auf allen Geräten (Etappe C)** ist veröffentlicht (14.11.2026, Migration `012_tafeln.sql` ausgeführt).
 **Nach dem Veröffentlichen von Teil 2 und 3 (Datenmodell Version 3):** auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
@@ -10,7 +10,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 
 
 
-## Lernangebote: Rückweg zur Tafel – 12.12.2026 (nicht veröffentlicht, Zweige `claude/jolly-babbage-4n7jv6` hier und im Startseiten-Repo)
+## Lernangebote: Rückweg zur Tafel – 12.12.2026 (veröffentlicht 12.12.2026, auch im Startseiten-Repo)
 - Aus der Tafel geöffnete Lernangebote (Knopf und „Unterricht“ → Lernangebot) bekommen `?tafel=frei` bzw. `?tafel=<Klassenkennung>` (`mitRueckweg`). Im Startseiten-Repo macht die Leiste daraus „‹ Tafel“ (Tab schließen, sonst Tafel öffnen) – auch in den 14 Angeboten mit eigener Kopfzeile.
 - **Getestet:** Tests in `unterricht.test.tsx` und `lernknopf.test.tsx` angepasst; Startseite im Browser (Chromium) geprüft, Einzelheiten dort im Projektstand. **Nicht geprüft:** Safari am iPad (Schließen des Tabs).
 
