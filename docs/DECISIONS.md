@@ -3,6 +3,9 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-12 – Rückweg zur Tafel (Etappe S8, Wunsch der Lehrkraft)
+- **Knopf „‹ Tafel“ in Quizzo und Klassenfunk** (Entscheidung der Lehrkraft) statt gleichem Tab oder bloßem Tab-Wechsel; nach „Beenden“ automatisch zurück. Über die Adresse geht nur die Klassenkennung, die Ziel-Apps bauen die Tafel-Adresse selbst.
+
 ## 2026-12-12 – Schnellstart für Quizzo und Klassenfunk (SPEC-unterricht-steuern, Etappe S7)
 - **Starten in der Tafel, steuern im neuen Tab:** Die Tafel listet Quizze/Präsentationen und startet über die vorhandenen Datenbankfunktionen (`spiel_erstellen`, `kf_sitzung_starten`); der Tab öffnet direkt die Lobby. Grund: zwei bis drei Schritte und ein Wechsel in die Startliste der anderen Anwendung fallen weg, ohne Quizzo oder Klassenfunk zu ändern. Verworfen: QR-Code zuerst in einem Fenster der Tafel (ein Wechsel mehr).
 - **Quizzo-Modus als Pillen über der Liste (Einzeln voreingestellt)** statt Rückfrage nach jedem Antippen. Challenge bleibt in Quizzo selbst.

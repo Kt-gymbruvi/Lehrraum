@@ -1,7 +1,7 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Unterrichtwahl } from '../tafel/Unterrichtwahl.tsx'
-import { filtereNachTitel, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze } from '../kern/quizzo.ts'
+import { filtereNachTitel, mitRueckweg, pruefeQuizze, pruefeSpielStart, quizModus, quizzoLeiten, sortiereQuizze } from '../kern/quizzo.ts'
 
 const Q1 = '11111111-1111-4111-8111-111111111111'
 const Q2 = '22222222-2222-4222-8222-222222222222'
@@ -77,6 +77,12 @@ describe('Schnellstart: Quizzo und Klassenfunk (Kern)', () => {
     expect(quizzoLeiten(SPIEL)).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}`)
     expect(() => quizzoLeiten('javascript:alert(1)')).toThrow()
   })
+
+  it('Rückweg zur Tafel: nur „frei“ oder eine geprüfte Klassenkennung', () => {
+    expect(mitRueckweg('/Quizzo/#/leiten/spiel/x', 'abc12345')).toBe('/Quizzo/#/leiten/spiel/x?tafel=abc12345')
+    expect(mitRueckweg('/Quizzo/#/leiten/spiel/x')).toBe('/Quizzo/#/leiten/spiel/x?tafel=frei')
+    expect(mitRueckweg('/a?b=1', '../böse')).toBe('/a?b=1&tafel=frei')
+  })
 })
 
 describe('Knopf „Unterricht“ in der Kopfzeile', () => {
@@ -107,7 +113,7 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     expect(within(liste).getAllByRole('button')).toHaveLength(1)
     await nutzer.click(screen.getByRole('button', { name: '4 Teams' }))
     await nutzer.click(within(liste).getByRole('button', { name: '„Zellorganellen“ starten' }))
-    await waitFor(() => expect(tab!.location.href).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}`))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Quizzo/#/leiten/spiel/${SPIEL}?tafel=frei`))
     expect(server.starteQuizzo).toHaveBeenCalledWith(Q1, 'team', 4)
     expect(server.merkeQuizBenutzt).toHaveBeenCalledWith(Q1)
     expect(tab!.opener).toBeNull()
@@ -128,14 +134,14 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
   })
 
   it('Klassenfunk in der Klassentafel: Lobby im neuen Tab, PIN an die laufende Freigabe', async () => {
-    window.localStorage.setItem('lehrraum-freigabe-k1', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
+    window.localStorage.setItem('lehrraum-freigabe-abc12345', JSON.stringify({ code: CODE, schluessel: SCHLUESSEL }))
     server.ende = new Date(Date.now() + 600_000).toISOString()
-    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
+    render(<Unterrichtwahl klassenName="10G1" klasseId="abc12345" />)
     const nutzer = userEvent.setup()
     await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
     await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
     await nutzer.click(await screen.findByRole('button', { name: '„Vorwissen Genetik“ starten' }))
-    await waitFor(() => expect(tab!.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF}`))
+    await waitFor(() => expect(tab!.location.href).toBe(`/Klassenfunk/#/leiten/sitzung/${KF}?tafel=abc12345`))
     expect(server.starteKlassenfunk).toHaveBeenCalledWith(P1)
     expect(server.setzeKlassenfunk).toHaveBeenCalledWith(CODE, '654321')
   })
@@ -150,7 +156,7 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     await nutzer.click(screen.getByRole('button', { name: /^Klassenfunk/ }))
     await nutzer.click(await screen.findByRole('button', { name: '„Vorwissen Genetik“ starten' }))
     await nutzer.click(await screen.findByRole('button', { name: /Lobby von „Vorwissen Genetik“ öffnen/ }))
-    expect(oeffne).toHaveBeenLastCalledWith(`/Klassenfunk/#/leiten/sitzung/${KF}`, '_blank', 'noopener')
+    expect(oeffne).toHaveBeenLastCalledWith(`/Klassenfunk/#/leiten/sitzung/${KF}?tafel=frei`, '_blank', 'noopener')
     expect(server.setzeKlassenfunk).not.toHaveBeenCalled()
   })
 
