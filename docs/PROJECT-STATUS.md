@@ -8,7 +8,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Fehlerbehebung Teil 3: Bilder robuster öffnen, als Bytes speichern – 12.12.2026 (nicht veröffentlicht, Zweig `claude/wizardly-ramanujan-wurdvw`)
+## Fehlerbehebung Teil 3: Bilder robuster öffnen, als Bytes speichern – 12.12.2026 (veröffentlicht)
 - **Rückmeldung:** iPad zeigt nach Teil 2 „Bild fehlt auf diesem Gerät (kein lesbares Bild)“ – die Datei kommt also an und lässt sich entschlüsseln, aber nicht als Bild öffnen.
 - **Befund:** Das Gerät, das ein PDF einfügt, zeigt die Seiten aus dem Arbeitsspeicher (`merkeBildquelle`) und öffnet die gespeicherte Datei nie – eine kaputte Datei fällt dort nicht auf. Bekannt: Safari verliert Blobs in IndexedDB gelegentlich.
 - **Änderungen:** `dateien.ts` legt Dateien als Bytes (ArrayBuffer) ab, alte Blob-Einträge bleiben lesbar. `bildquellen.ts` liest die Bytes, erkennt die Bildart an den ersten Bytes, öffnet über `createImageBitmap`, sonst über `<img>`; misslingt das mit der Kopie auf dem Gerät, wird die Datei noch einmal vom Server geholt. Der Platzhalter nennt jetzt Typ, Größe und die ersten 4 Bytes.
