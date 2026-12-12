@@ -6,6 +6,8 @@ type Quelle = ImageBitmap | HTMLImageElement
 const fertig = new Map<string, Quelle | null>() // null = Datei fehlt oder ist kein Bild
 const unterwegs = new Map<string, Promise<Quelle | null>>()
 const hoerer = new Set<() => void>()
+const versuche = new Map<string, number>() // wie oft ein fehlendes Bild schon vergeblich geholt wurde
+const melde = () => hoerer.forEach((h) => h())
 
 async function entschluessle(daten: Blob): Promise<Quelle> {
   if (typeof createImageBitmap === 'function') return createImageBitmap(daten)
@@ -31,10 +33,21 @@ export function ladeBildquelle(id: string): Promise<Quelle | null> {
       .catch(() => null)
       .then((q) => {
         fertig.set(id, q)
-        // Fehlt die Datei, kommt sie vielleicht gleich von einem anderen Gerät: später noch einmal versuchen
-        if (!q) setTimeout(() => fertig.get(id) === null && fertig.delete(id), 20_000)
+        // Fehlt die Datei, kommt sie vielleicht gleich vom Server (Verbindung, Abgleich): später noch einmal
+        // versuchen – nach 20 s, dann immer seltener (höchstens alle 5 min). Danach neu zeichnen, damit die
+        // Fläche das Bild wirklich noch einmal anfordert.
+        if (q) versuche.delete(id)
+        else {
+          const n = (versuche.get(id) ?? 0) + 1
+          versuche.set(id, n)
+          setTimeout(() => {
+            if (fertig.get(id) !== null) return
+            fertig.delete(id)
+            melde()
+          }, Math.min(20_000 * 2 ** (n - 1), 300_000))
+        }
         unterwegs.delete(id)
-        hoerer.forEach((h) => h())
+        melde()
         return q
       })
     unterwegs.set(id, p)
