@@ -148,7 +148,7 @@ describe('Lernangebot-Knopf – Bedienung', () => {
     const stift = { pointerId: 1, pointerType: 'pen', button: 0, pressure: 0.5 }
     fireEvent.pointerDown(flaeche, { ...stift, clientX: 170, clientY: 170 })
     fireEvent.pointerUp(flaeche, { ...stift, clientX: 171, clientY: 170 })
-    expect(oeffne).toHaveBeenCalledWith('/lernen/zellatmung/', '_blank', 'noopener')
+    expect(oeffne).toHaveBeenCalledWith('/lernen/zellatmung/?tafel=frei', '_blank', 'noopener') // „‹ Tafel“ im Lernangebot
     expect(await screen.findByText('„Zellatmung“ ist am Beamer offen (neuer Tab).')).toBeInTheDocument()
     expect((await ladeLetzteTafel())!.seiten[0].elemente).toEqual([knopf()])
   })

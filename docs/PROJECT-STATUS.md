@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+
+## Lernangebote: Rückweg zur Tafel – 12.12.2026 (nicht veröffentlicht, Zweige `claude/jolly-babbage-4n7jv6` hier und im Startseiten-Repo)
+- Aus der Tafel geöffnete Lernangebote (Knopf und „Unterricht“ → Lernangebot) bekommen `?tafel=frei` bzw. `?tafel=<Klassenkennung>` (`mitRueckweg`). Im Startseiten-Repo macht die Leiste daraus „‹ Tafel“ (Tab schließen, sonst Tafel öffnen) – auch in den 14 Angeboten mit eigener Kopfzeile.
+- **Getestet:** Tests in `unterricht.test.tsx` und `lernknopf.test.tsx` angepasst; Startseite im Browser (Chromium) geprüft, Einzelheiten dort im Projektstand. **Nicht geprüft:** Safari am iPad (Schließen des Tabs).
+
 ## Etappe L: Lernangebot als Knopf auf der Tafel – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Wunsch:** Lernangebote wie Quizzo/Klassenfunk als Knopf auf die Tafel legen, um die Stunde vorzubereiten. **Entscheidungen:** Tipp öffnet am Beamer und gibt bei laufendem Mitmachen an alle Schülergeräte frei; dunkelgrüne Kachel mit Buch.
 - **Datenmodell Version 19** (Start-Knopf mit `ziel: 'lernangebot'`, Ordnername, `fach`) – nach dem Veröffentlichen auf jedem Gerät einmal neu laden.

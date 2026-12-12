@@ -54,6 +54,7 @@ import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './start
 import { fehlerText, istAngemeldet } from '../speicher/server.ts'
 import { neuerStartknopf, umverknuepft, zielName, type Startzusatz } from '../kern/startknopf.ts'
 import { lernangebotAdresse, MAX_MATERIAL } from '../kern/material.ts'
+import { mitRueckweg } from '../kern/quizzo.ts'
 import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import type { Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
@@ -648,7 +649,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const starteLernangebot = async (k: Startknopf, titel: string) => {
     knopfStartet.current = true
     try {
-      neuerTab(lernangebotAdresse(k.zielId))
+      neuerTab(mitRueckweg(lernangebotAdresse(k.zielId), startKlasse))
       if (!startKlasse) return setMeldung({ text: `„${titel}“ ist am Beamer offen (neuer Tab).` })
       setMeldung({ text: `„${titel}“ ist am Beamer offen …`, laeuft: true })
       const an = await lernangebotAnFreigabe(startKlasse, k.zielId)

@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/material.ts'
 import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.ts'
-import { filtereNachTitel, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
+import { filtereNachTitel, mitRueckweg, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
 import type { Startknopf, Startziel } from '../kern/modell.ts'
 import type { Startzusatz } from '../kern/startknopf.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
@@ -311,7 +311,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 <ul className="unterricht-liste" aria-label="Lernangebote">
                   {treffer.slice(0, TREFFER).map((a) => (
                     <li key={a.ordner} className={beiAufTafel ? 'unterricht-zeile' : undefined}>
-                      <button type="button" className="unterricht-eintrag" onClick={tippe(() => neuerTab(lernangebotAdresse(a.ordner)))}>
+                      <button type="button" className="unterricht-eintrag" onClick={tippe(() => neuerTab(mitRueckweg(lernangebotAdresse(a.ordner), klasseId)))}>
                         <span>
                           <strong>{a.titel}</strong>
                           {a.text && <small>{a.text}</small>}

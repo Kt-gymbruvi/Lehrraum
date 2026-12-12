@@ -172,8 +172,8 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     expect(oeffne).toHaveBeenLastCalledWith('/Klassenfunk/#/leiten', '_blank', 'noopener')
   })
 
-  it('Lernangebot am Beamer: passend zum Jahrgang, abschaltbar, öffnet im neuen Tab mit Leiste', async () => {
-    render(<Unterrichtwahl klassenName="10G1" klasseId="k1" />)
+  it('Lernangebot am Beamer: passend zum Jahrgang, abschaltbar, öffnet im neuen Tab mit Rückweg zur Klassentafel', async () => {
+    render(<Unterrichtwahl klassenName="10G1" klasseId="abcdef12" />)
     const nutzer = userEvent.setup()
     await nutzer.click(screen.getByRole('button', { name: 'Unterricht' }))
     await nutzer.click(screen.getByRole('button', { name: /Lernangebot am Beamer/ }))
@@ -182,7 +182,7 @@ describe('Knopf „Unterricht“ in der Kopfzeile', () => {
     await nutzer.click(screen.getByRole('checkbox', { name: /Jahrgang/ }))
     await waitFor(() => expect(within(liste).getByText('Zellatmung')).toBeInTheDocument())
     await nutzer.click(within(liste).getByRole('button', { name: /Blut und Kreislauf/ }))
-    expect(oeffne).toHaveBeenLastCalledWith('/lernen/blut/', '_blank', 'noopener')
+    expect(oeffne).toHaveBeenLastCalledWith('/lernen/blut/?tafel=abcdef12', '_blank', 'noopener')
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

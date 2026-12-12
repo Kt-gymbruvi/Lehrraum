@@ -90,6 +90,8 @@ nicht Teil davon.
 Aus der Tafel gestartet zeigen Quizzo und Klassenfunk „‹ Tafel“ (Tab schließen, sonst Tafel im selben Tab); „Beenden“
 führt direkt zurück. Über die Adresse kommt nur `?tafel=frei|<Klassenkennung>`. Änderung in Quizzo und Klassenfunk
 (eigene Etappe dort, entschieden von der Lehrkraft am 12.12.2026).
+Seit 12.12.2026 auch für **Lernangebote** (Knopf und Feld „Unterricht“): `?tafel=` an `/lernen/<ordner>/`; die Leiste
+der Lernangebote (`lernen/werkzeug/leiste.mjs` im Startseiten-Repo) macht aus „‹ Lernangebote“ dann „‹ Tafel“.
 
 ## Etappen (Vorschlag)
 | Etappe | Inhalt | Wo |
