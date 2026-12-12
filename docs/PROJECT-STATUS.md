@@ -8,7 +8,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
-## Quizzo-Logo auf den Start-Knöpfen vollständig und auf Weiß – 12.12.2026 (nicht veröffentlicht)
+## Quizzo-Logo auf den Start-Knöpfen vollständig und auf Weiß – 12.12.2026 (veröffentlicht 12.12.2026)
 - **Rückmeldung der Lehrkraft:** Das Quizzo-Logo soll wie Klassenfunk auf Weiß stehen und vollständig sein; Teile des Q und der Umrandung fehlten (`logo-symbol.png` aus Quizzo ist an den Rändern beschnitten und dunkel hinterlegt).
 - **Änderung:** `src/assets/quizzo.png` neu aus Quizzos `public/logo.png` (freigestellt): nur das Q ohne Schriftzug, mittig mit Rand auf Weiß, 256 px. Kachel der Start-Knöpfe für beide Ziele weiß (`zeichnen.ts`).
 - **Getestet:** 51 Dateien, 690 Tests grün; Build grün. Im Browser (Chromium) angesehen: Q mit Strahlen, Rand und Schwanz vollständig. **Nicht geprüft:** iPad, SMART Board, PDF-Export.
