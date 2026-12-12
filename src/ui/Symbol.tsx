@@ -103,6 +103,9 @@ const ZEICHNUNGEN = {
   // Als PDF speichern: Pfeil in die Ablage
   pdfSpeichern: 'M12 4v11M8 11l4 4 4-4M5 15v5h14v-5',
   teilen: 'M12 15V4M8 8l4-4 4 4M5 12v8h14v-8',
+  // Stunde: zwei Blätter übereinander – Pfeil hinein (speichern) bzw. heraus (einspielen)
+  stundeSpeichern: 'M9 3h9a1 1 0 0 1 1 1v12M5 7h10v14H5zM10 11v6M7.5 14.5L10 17l2.5-2.5',
+  stundeEinspielen: 'M9 3h9a1 1 0 0 1 1 1v12M5 7h10v14H5zM10 17v-6M7.5 13.5L10 11l2.5 2.5',
   nachVorne: 'M11 6l-6 6 6 6M5 12h9M19 5v14',
   nachHinten: 'M13 6l6 6-6 6M19 12h-9M5 5v14',
   uhr: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2',

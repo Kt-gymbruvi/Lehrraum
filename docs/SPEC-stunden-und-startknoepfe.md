@@ -1,6 +1,6 @@
 # SPEC – Start-Knöpfe und gespeicherte Stunden
 
-Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappe K gebaut (nicht veröffentlicht), Etappe D offen
+Stand: 12.12.2026 · Entscheidungen der Lehrkraft vom 12.12.2026 · Etappen K und D gebaut (nicht veröffentlicht)
 Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schritt zum „vorbereiteten Stundenablauf“ (Roadmap Phase 7).
 
 ## Wunsch der Lehrkraft (12.12.2026)
@@ -19,6 +19,8 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 3. **Stunden zuerst als Datei**, die Bibliothek in der App (verschlüsselt abgeglichen) folgt in einer späteren Etappe.
 4. **Einspielen = Seiten hinter der aktuellen Seite einfügen** (freie Tafel oder Klassentafel), als ein Befehl,
    rückgängig zu machen.
+5. **Menü „Datei ▾“** statt „PDF ▾“: PDF-Befehle plus „Als Stunde speichern …“ und „Stunde einspielen …“.
+6. **Seiten von–bis mit Vorschau**, voreingestellt alle Seiten.
 
 ## Etappe K – Start-Knöpfe (Datenmodell Version 18)
 - Neue Elementart `start`: `{ art: 'start', ziel: 'quizzo' | 'klassenfunk', zielId, titel, teams?: number | null,
@@ -43,17 +45,31 @@ Baut auf SPEC-unterricht-steuern (Schnellstart S7, Rückweg S8) auf; erster Schr
 - Tests: Prüfung/Umwandlung, Geometrie (Rahmen, Treffer, Verschieben, Strecken), Kopie, Tipp startet / Strich startet
   nicht, Präsentieren, Fehlermeldungen.
 
-## Etappe D – Stunde als Datei
-- Seiten wählen in der Seitenübersicht (Mehrfachauswahl oder „von–bis“) → „Als Stunde speichern …“ mit Titel.
-- Datei `<Titel>.lehrraum` (ZIP ohne Kompression, über die vorhandene Abhängigkeit oder eigenes einfaches Format):
-  `stunde.json` (`schema: 'lehrraum-stunde'`, `version: 1`, Titel, Format, Seiten im Tafelformat) und alle
-  verwendeten Bilder/PDF-Seiten als Dateien. Speichern/Teilen wie beim PDF (`navigator.share`, sonst Download).
-- Einspielen: Kopfzeile „PDF ▾“ wird zum Datei-Menü bzw. Eintrag „Stunde einspielen …“; auch Ziehen/Einfügen einer
-  `.lehrraum`-Datei. Prüfung über `pruefeStunde` (nur Daten, Größe begrenzt), neue Kennungen für Seiten, Elemente und
-  Dateien, Seiten hinter der aktuellen einfügen (ein Befehl). Ältere Tafel-Versionen werden über `pruefeTafel` umgewandelt.
-- Datenschutz: Die Datei ist **unverschlüsselt** – Hinweis beim Speichern, keine Schülernamen/Zettel mit `autor`
-  hineinlegen (Vornamen an Zetteln werden beim Speichern entfernt). Start-Knöpfe gehen mit, funktionieren aber nur im
-  eigenen Konto.
+## Etappe D – Stunde als Datei (gebaut)
+- Kopfzeile: **„Datei ▾“** (früher „PDF ▾“) mit PDF öffnen / Als PDF speichern / Als PDF teilen, Trenner,
+  **„Als Stunde speichern …“** und **„Stunde einspielen …“**.
+- Speichern: Feld mit Titel (vorbelegt mit dem Titel der Tafel), **Seite von–bis** (Auswahllisten, voreingestellt alle),
+  Anzahl Seiten und Bilder, Vorschau der gewählten Seiten (höchstens 12, Rest gezählt), Hinweis „nicht verschlüsselt“.
+  In der Klassentafel: Warnung, wenn auf einer gewählten Seite ein Vor- oder Nachname der Klasse als Wort steht
+  (ab 3 Buchstaben, Groß- und Kleinschreibung egal) – nur Hinweis, Speichern bleibt möglich.
+  Speichern lädt `<Titel>.lehrraum` herunter; „Teilen …“ nur, wenn das Gerät Dateien teilen kann.
+- Dateiformat (`kern/stunde.ts`, eigenes einfaches Format statt ZIP – keine neue Abhängigkeit): 16 Byte Kennung
+  `LEHRRAUM-STUNDE\n`, 4 Byte Länge des Kopfs, Kopf als JSON (`schema: 'lehrraum/stunde'`, `version: 1`,
+  `tafelVersion`, Titel, Format, erstellt, Seiten im Tafelformat, Liste der Dateien mit Kennung, Art und Länge),
+  danach die Bytes der Bilder bzw. PDF-Seiten hintereinander. Nur PNG, JPEG, GIF, WebP (an den ersten Bytes
+  erkannt); anderes wird weggelassen. Höchstens 150 MB.
+- Einspielen: über das Menü (Dateiwahl ohne `accept`, sonst am iPad nicht wählbar; erkannt an Endung oder Kennung),
+  durch Hineinziehen oder Einfügen einer `.lehrraum`-Datei. Prüfung der Seiten über `pruefeTafel` (ältere Fassungen
+  werden umgewandelt, neuere abgelehnt mit Bitte um Neuladen). Bilder, die auf dem Gerät fehlen, werden abgelegt
+  (gleiche Kennung = einmal abgelegt). Neue Kennungen für Seiten und Elemente (Gruppen und Verbinder bleiben
+  verbunden), eigene Kennung je eingespieltem PDF. Seiten kommen hinter die aktuelle (eine leere Tafel wird ersetzt),
+  als ein Befehl – Rückgängig nimmt alles zurück. Meldung mit Seitenzahl, Hinweis bei anderem Format, Kürzung bei
+  mehr als der Höchstzahl an Seiten.
+- Datenschutz: Datei **unverschlüsselt**. Vornamen (`autor`) an eingeschickten Zetteln werden beim Speichern
+  entfernt. Start-Knöpfe gehen mit, starten aber nur im eigenen Konto. Beim Abgleich über den Server (später
+  Bibliothek) gilt die Verschlüsselung wie bei Tafeln.
+- Bilder, die auf dem Gerät fehlen, werden vom Server nachgeladen; gelingt das nicht, wird die Datei ohne sie
+  gespeichert und die Zahl gemeldet.
 
 ## Später – Etappe B: Bibliothek
 - Stunden in der App (IndexedDB), verschlüsselt über `lr_…` abgeglichen wie Tafeln; braucht eine Migration.

@@ -435,3 +435,10 @@ Das Feld „Unterricht“ zeigt keinen eigenen Eintrag „Mitmachen“ mehr; daf
 
 ## 12.12.2026 – Kopfzeile: „PDF ▾“ und Zoom als Menüs
 Drei PDF-Symbole wurden zu einem beschrifteten Knopf „PDF ▾“ mit Menü (Entscheidung der Lehrkraft): Die Symbole unterschieden sich nur durch die Pfeilrichtung; bei selten gebrauchten Befehlen ist ein Wort schneller erfasst. Zoom −/+ sind ins Menü der %-Anzeige gewandert, weil am iPad mit zwei Fingern gezoomt wird. Format, Präsentieren, Unterricht und Mitmachen bleiben direkt erreichbar; Startseite und Klassen bleiben getrennt.
+
+## 12.12.2026 – Stunde als Datei: „Datei ▾“, von–bis, eigenes Dateiformat
+- **„Datei ▾“ statt „PDF ▾“** (Entscheidung der Lehrkraft): Öffnen und Speichern bleiben an einem Ort; kein weiterer Knopf in der vollen Kopfzeile.
+- **Seiten von–bis mit Vorschau, voreingestellt alle** (Entscheidung der Lehrkraft): Eine Stunde ist fast immer ein zusammenhängender Block; Mehrfachauswahl in der Seitenübersicht wäre mehr Bedienung für einen seltenen Fall.
+- **Eigenes einfaches Format statt ZIP:** Kennung + JSON-Kopf + Bild-Bytes lässt sich in wenigen Zeilen ohne neue Abhängigkeit schreiben und streng prüfen; ZIP brächte Kompression nicht nennenswert weiter (Bilder sind schon komprimiert) und mehr Angriffsfläche beim Lesen.
+- **Unverschlüsselt, mit Hinweis:** Die Datei soll weitergegeben werden können (Kollegium, anderes Gerät ohne Anmeldung). Deshalb Vornamen an Zetteln entfernen und vor Namen der Klasse auf den Seiten warnen, statt zu verschlüsseln. Die verschlüsselte Ablage folgt mit der Bibliothek.
+- **Dateikennungen bleiben beim Einspielen gleich:** Dieselben Bilder werden nicht doppelt abgelegt; Seiten und Elemente bekommen neue Kennungen, damit zweimal eingespielte Stunden unabhängig bleiben.

@@ -101,18 +101,18 @@ export function ladeHerunter(daten: Blob, name: string) {
 }
 
 /** Kann dieses Gerät Dateien über das Teilen-Menü weitergeben (z. B. an Goodnotes)? */
-export function kannTeilen(): boolean {
+export function kannTeilen(name = 'probe.pdf', typ = 'application/pdf'): boolean {
   try {
-    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([''], 'probe.pdf', { type: 'application/pdf' })] })
+    return typeof navigator.canShare === 'function' && navigator.canShare({ files: [new File([''], name, { type: typ })] })
   } catch {
     return false
   }
 }
 
 /** Öffnet das Teilen-Menü des Geräts. Liefert false, wenn die Lehrkraft abbricht. */
-export async function teile(daten: Blob, name: string, titel: string): Promise<boolean> {
+export async function teile(daten: Blob, name: string, titel: string, typ = 'application/pdf'): Promise<boolean> {
   try {
-    await navigator.share({ files: [new File([daten], name, { type: 'application/pdf' })], title: titel })
+    await navigator.share({ files: [new File([daten], name, { type: typ })], title: titel })
     return true
   } catch (e) {
     if ((e as { name?: string })?.name === 'AbortError') return false

@@ -26,7 +26,7 @@ import { Seitenuebersicht } from './Seitenuebersicht.tsx'
 import { STANDARD_EINSTELLUNGEN, type Formwahl } from '../kern/einstellungen.ts'
 import { mitSchrift, naechstesWaermebild, spalteDazu, spalteWeg, zeileDazu, zeileWeg } from '../kern/tabelle.ts'
 import { bitteUmDauerhaftenSpeicher, ladeAblage, ladeKlasse, ladeTafel, speichereKlasse, ladeAlleTafeln, ladeEinstellungen, ladeFarbplaetze, ladeFreieTafel, merkeAblage, merkeEinstellungen, merkeFarbplaetze, merkeFreieTafel, oeffneKlassenTafel, speichereTafel } from '../speicher/datenbank.ts'
-import { raeumeDateienAuf } from '../speicher/dateien.ts'
+import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb, raeumeDateienAuf } from '../speicher/dateien.ts'
 import { gleicheAb } from '../speicher/abgleich.ts'
 import { gleicheTafelAb, kennungFuer, raeumeServerAuf } from '../speicher/tafelabgleich.ts'
 import { istBilddatei, nimmBild, SCHUELER_BILD } from './bilder.ts'
@@ -41,7 +41,10 @@ import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
-import { Pdfwahl } from './Pdfwahl.tsx'
+import { Dateiwahl } from './Dateiwahl.tsx'
+import { Stundenfeld } from './Stundenfeld.tsx'
+import { entpacke, fuerTafel, istStunde, MAX_STUNDE_BYTES, packe, STUNDE_ENDUNG, stundeAus, stundenName } from '../kern/stunde.ts'
+import { FORMAT_NAME } from '../kern/blatt.ts'
 import { Zoomwahl } from './Zoomwahl.tsx'
 import { Unterrichtwahl } from './Unterrichtwahl.tsx'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
@@ -147,6 +150,9 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const flaeche = useRef<HTMLDivElement>(null)
   const bildWahl = useRef<HTMLInputElement>(null)
   const pdfWahl = useRef<HTMLInputElement>(null)
+  const stundeWahl = useRef<HTMLInputElement>(null)
+  const [stundeOffen, setStundeOffen] = useState(false)
+  const [teilbarStunde] = useState(() => kannTeilen('stunde.lehrraum', 'application/octet-stream'))
   const [teilbar] = useState(kannTeilen)
   /** Die Klasse dieser Tafel (für ihre Vorlage); null bei der freien Tafel */
   const [klasse, setKlasse] = useState<Klasse | null>(null)
@@ -992,6 +998,66 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     }
   }
 
+  // ---------- Stunde als Datei (SPEC-stunden-und-startknoepfe, Etappe D) ----------
+  /** Seiten von–bis mit ihren Bildern und PDF-Seiten in eine Datei packen; speichern oder teilen */
+  async function speichereStunde(von: number, bis: number, titel: string, weitergeben: boolean) {
+    setStundeOffen(false)
+    setMeldung({ text: 'Stunde wird gepackt …', laeuft: true })
+    try {
+      const { seiten, dateiIds } = stundeAus(buch.seiten.slice(von - 1, bis))
+      const dateien: { id: string; bytes: Uint8Array }[] = []
+      let fehlen = 0
+      for (const [i, id] of dateiIds.entries()) {
+        setMeldung({ text: `Stunde: Bild ${i + 1} von ${dateiIds.length} …`, laeuft: true })
+        const blob = await ladeDatei(id) // fehlt es hier, wird es vom Server geholt
+        if (blob) dateien.push({ id, bytes: new Uint8Array(await bytesVon(blob)) })
+        else fehlen++
+      }
+      const daten = new Blob([packe(titel, format, seiten, dateien) as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' })
+      const name = stundenName(titel)
+      const luecke = fehlen ? ` ${fehlen === 1 ? '1 Bild fehlte' : `${fehlen} Bilder fehlten`} auf diesem Gerät und ist nicht in der Datei.` : ''
+      if (weitergeben) {
+        setMeldung(luecke ? { text: luecke.trim(), fehler: true } : null)
+        await teile(daten, name, titel, 'application/octet-stream')
+      } else {
+        ladeHerunter(daten, name)
+        setMeldung({ text: `Stunde „${name}“ gespeichert.${luecke}`, fehler: fehlen > 0 })
+      }
+    } catch (e) {
+      fehlerMeldung(e)
+    }
+  }
+  /** Stunde einspielen: Bilder ablegen (was schon da ist, bleibt), Seiten hinter der aktuellen einfügen – ein Schritt */
+  async function spieleStundeEin(datei: Blob) {
+    if (datei.size > MAX_STUNDE_BYTES) return setMeldung({ text: 'Die Datei ist zu groß (höchstens 150 MB).', fehler: true })
+    setMeldung({ text: 'Stunde wird eingespielt …', laeuft: true })
+    try {
+      const stunde = entpacke(new Uint8Array(await bytesVon(datei)))
+      const leer = buch.seiten.length === 1 && !seite.elemente.length && !seite.hintergrund
+      const platz = leer ? MAX_SEITEN : MAX_SEITEN - buch.seiten.length
+      if (platz <= 0) return setMeldung({ text: `Mehr als ${MAX_SEITEN} Seiten gehen nicht.`, fehler: true })
+      for (const d of stunde.dateien) {
+        if (!(await ladeDateiEintrag(d.id))) await legeDateiAb(d.id, new Blob([d.bytes as Uint8Array<ArrayBuffer>], { type: d.typ }))
+      }
+      const neue = fuerTafel(stunde.seiten).slice(0, platz)
+      uebernimmSeiten(neue)
+      const weg = stunde.seiten.length - neue.length
+      const anders = stunde.format !== format ? ` Die Stunde war für ${FORMAT_NAME[stunde.format]} gemacht.` : ''
+      setMeldung({
+        text: `„${stunde.titel}“: ${neue.length === 1 ? '1 Seite' : `${neue.length} Seiten`} eingefügt.${anders}${weg ? ` ${weg} weitere passen nicht mehr (höchstens ${MAX_SEITEN}).` : ''}`,
+        fehler: weg > 0,
+      })
+    } catch (e) {
+      fehlerMeldung(e)
+    }
+  }
+  const istStundendatei = (d: File) => d.name.toLowerCase().endsWith(STUNDE_ENDUNG)
+  /** Datei aus „Stunde einspielen …“: am Inhalt erkennen (iPad und Mail ändern gern die Endung) */
+  async function stundeGewaehlt(d: File) {
+    if (istStundendatei(d) || istStunde(new Uint8Array(await bytesVon(d.slice(0, 16))))) return spieleStundeEin(d)
+    setMeldung({ text: 'Das ist keine Lehrraum-Stunde (Dateien mit der Endung .lehrraum).', fehler: true })
+  }
+
   /** Dateien aus Auswahl, Zwischenablage oder Hineinziehen: Bilder kommen auf die Seite, ein PDF wird zu neuen Seiten. */
   function nimmDateien(dateien: File[], ort?: Ort) {
     if (schueler) {
@@ -1004,9 +1070,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     }
     const pdf = dateien.find(istPdf)
     const bilder = dateien.filter(istBilddatei)
-    if (pdf) void oeffnePdf(pdf)
+    const stunde = dateien.find(istStundendatei)
+    if (stunde) void spieleStundeEin(stunde)
+    else if (pdf) void oeffnePdf(pdf)
     else if (bilder.length) void fuegeBilderEin(bilder, ort)
-    else if (dateien.length) setMeldung({ text: 'Diese Datei lässt sich nicht einfügen (möglich sind Bilder und PDF).', fehler: true })
+    else if (dateien.length) setMeldung({ text: 'Diese Datei lässt sich nicht einfügen (möglich sind Bilder, PDF und Lehrraum-Stunden).', fehler: true })
   }
   const dateien = useRef(nimmDateien)
   dateien.current = nimmDateien
@@ -1505,7 +1573,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           <input
             ref={dateiWahl}
             type="file"
-            accept={schueler ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.pdf'}
+            accept={schueler ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.pdf,.lehrraum'}
             hidden
             aria-label={schueler ? 'Foto oder Bild wählen' : 'Bild oder PDF wählen'}
             onChange={(e) => {
@@ -1517,7 +1585,17 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           <input ref={bildWahl} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/svg+xml" multiple hidden aria-label="Bilddatei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
           {!schueler && (
             <>
-              <Pdfwahl beschaeftigt={!!meldung?.laeuft} teilbar={teilbar} beiOeffnen={() => pdfWahl.current?.click()} beiSpeichern={() => void alsPdf(false)} beiTeilen={() => void alsPdf(true)} />
+              <Dateiwahl
+                beschaeftigt={!!meldung?.laeuft}
+                teilbar={teilbar}
+                beiOeffnen={() => pdfWahl.current?.click()}
+                beiSpeichern={() => void alsPdf(false)}
+                beiTeilen={() => void alsPdf(true)}
+                beiStundeSpeichern={() => setStundeOffen(true)}
+                beiStundeEinspielen={() => stundeWahl.current?.click()}
+              />
+              {/* ohne accept: am iPad wären Dateien mit unbekannter Endung (.lehrraum) sonst nicht wählbar */}
+              <input ref={stundeWahl} type="file" hidden aria-label="Stunde wählen" onChange={(e) => { const d = e.target.files?.[0]; if (d) void stundeGewaehlt(d); e.target.value = '' }} />
               <input ref={pdfWahl} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF-Datei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
               <input
                 ref={hintergrundBildWahl}
@@ -1695,6 +1773,17 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           abstimmung={optionenAus(seite.elemente, auswahl)}
           beiPunkte={schreibePunkte}
           beiSchliessen={() => setFreigabeOffen(false)}
+        />
+      )}
+      {stundeOffen && !schueler && (
+        <Stundenfeld
+          seiten={buch.seiten}
+          format={format}
+          titel={kopf?.titel ?? 'Stunde'}
+          namen={klasseId ? klasse?.schueler : undefined}
+          teilbar={teilbarStunde}
+          beiSpeichern={(von, bis, titel, teilen) => void speichereStunde(von, bis, titel, teilen)}
+          beiSchliessen={() => setStundeOffen(false)}
         />
       )}
       {uebersicht && !schueler && (

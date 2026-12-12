@@ -193,7 +193,7 @@ describe('Bilder auf der Tafel', () => {
     render(<Tafel />)
     await bereit()
     await nutzer.upload(screen.getByLabelText('Bilddatei wählen'), datei('notizen.docx', 'application/msword'))
-    expect(await screen.findByText('Diese Datei lässt sich nicht einfügen (möglich sind Bilder und PDF).')).toBeInTheDocument()
+    expect(await screen.findByText('Diese Datei lässt sich nicht einfügen (möglich sind Bilder, PDF und Lehrraum-Stunden).')).toBeInTheDocument()
     probe.fehler = new Error('Das Bild lässt sich nicht lesen.')
     await nutzer.upload(screen.getByLabelText('Bilddatei wählen'), datei('kaputt.png', 'image/png'))
     expect(await screen.findByText('Das Bild lässt sich nicht lesen.')).toBeInTheDocument()
@@ -246,12 +246,12 @@ describe('PDF öffnen und speichern', () => {
     expect(screen.getByText(`Seite 2 von ${MAX_SEITEN}`)).toBeInTheDocument()
   })
 
-  it('„PDF ▾“ ist ein beschrifteter Knopf; „PDF öffnen …“ im Menü öffnet die Dateiwahl für PDFs', async () => {
+  it('„Datei ▾“ ist ein beschrifteter Knopf; „PDF öffnen …“ im Menü öffnet die Dateiwahl für PDFs', async () => {
     const nutzer = userEvent.setup()
     render(<Tafel />)
     await bereit()
-    const pdf = knopf('PDF')
-    expect(pdf).toHaveTextContent('PDF')
+    const pdf = knopf('Datei')
+    expect(pdf).toHaveTextContent('Datei')
     expect(pdf).toHaveAttribute('aria-expanded', 'false')
     const wahl = screen.getByLabelText('PDF-Datei wählen') as HTMLInputElement
     const geklickt = vi.fn()
@@ -278,10 +278,10 @@ describe('PDF öffnen und speichern', () => {
     await speichereTafel({ ...neuesTafelbild('Herz und Kreislauf'), seiten: [neueSeite([strich('a')]), neueSeite()] })
     render(<Tafel />)
     await bereit()
-    await nutzer.click(knopf('PDF'))
+    await nutzer.click(knopf('Datei'))
     expect(screen.queryByRole('menuitem', { name: /Als PDF teilen/ })).not.toBeInTheDocument() // dieses Gerät kann nicht teilen
     await nutzer.click(screen.getByRole('menuitem', { name: /Als PDF speichern/ }))
-    expect(screen.queryByRole('menu', { name: 'PDF' })).not.toBeInTheDocument() // das Menü schließt sich
+    expect(screen.queryByRole('menu', { name: 'Datei' })).not.toBeInTheDocument() // das Menü schließt sich
     expect(await screen.findByText('PDF gespeichert.')).toBeInTheDocument()
     expect(probe.aufrufe).toEqual([
       ['exportierePdf', 2, 'Herz und Kreislauf'],
@@ -294,7 +294,7 @@ describe('PDF öffnen und speichern', () => {
     const nutzer = userEvent.setup()
     render(<Tafel />)
     await bereit()
-    await nutzer.click(knopf('PDF'))
+    await nutzer.click(knopf('Datei'))
     await nutzer.click(screen.getByRole('menuitem', { name: /Als PDF teilen/ }))
     await waitFor(() => expect(probe.aufrufe).toEqual([['exportierePdf', 1, 'Tafel'], ['teile', 'Tafel.pdf']]))
   })
