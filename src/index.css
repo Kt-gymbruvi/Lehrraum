@@ -2328,6 +2328,64 @@ input {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+/* Bild schwarz/weiß wie in PowerPoint (B / W): deckt im Vollbild alles ab, ohne Bewegung */
+.buehne-dunkel {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  cursor: none;
+  touch-action: none;
+}
+.buehne-dunkel.schwarz {
+  background: #000;
+}
+.buehne-dunkel.weiss {
+  background: #fff;
+}
+/* Hinweis, wenn eine PowerPoint-, Keynote- oder Impress-Datei kommt: ruhige Karte mitten über der Tafel */
+.praesentation-hinweis {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 40;
+  transform: translate(-50%, -50%);
+  width: min(30rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  box-sizing: border-box;
+  padding: 1.25rem 1.5rem;
+  border-radius: 1.25rem;
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+  box-shadow: var(--schatten-hoch);
+  color: var(--text);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.praesentation-hinweis h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+.praesentation-hinweis p {
+  margin: 0 0 0.75rem;
+  color: var(--text-2);
+}
+.praesentation-hinweis ol {
+  margin: 0 0 0.75rem;
+  padding-left: 1.25rem;
+}
+.praesentation-hinweis li + li {
+  margin-top: 0.25rem;
+}
+.praesentation-hinweis .praesentation-klein {
+  font-size: 0.8125rem;
+}
+.praesentation-knoepfe {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
 /* Menü nach langem Drücken (Finger) oder Rechtsklick: Einfügen, Datei wählen, Tabelle – dort, wo gedrückt wurde */
 .aufklappfeld.kontextmenue {
   position: absolute;

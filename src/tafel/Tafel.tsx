@@ -1,6 +1,6 @@
 // Die Tafel: Kopfzeile, linke Werkzeugleiste, Zeichenfläche mit Fenstern darüber, rechte Schnellzugriffsleiste,
 // unten die Seiten. Speichert automatisch auf diesem Gerät und stellt beim Öffnen die zuletzt benutzte Tafel wieder her.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ZeigerEreignis, type ReactNode } from 'react'
 import { Fensterebene, Schnellleiste } from '../fenster/Fensterebene.tsx'
 import { AbdeckEbene, ScheinwerferEbene } from '../fenster/Zeigen.tsx'
 import { neuesInstrument, type Instrument, type InstrumentArt } from '../kern/instrumente.ts'
@@ -14,7 +14,8 @@ import { schriftStufe, schriftVon } from '../kern/schrift.ts'
 import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
-import { alsHintergrundBefehl, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, weichBegrenzt, type Blatt } from '../kern/blatt.ts'
+import { alsPdfSchritte, buehnenTaste, PRAESENTATION_ENDUNGEN, PRAESENTATION_NAME, praesentationsart, randTipp, schalteVerdunkelt, startTaste, zielSeite, type Praesentationsart, type Verdunkelt } from '../kern/buehne.ts'
+import { alsHintergrundBefehl, aufBlatt, aufsBlattBefehl, begrenzt, bildHintergrund, bildHintergrundBefehl, blattVon, eingepasst, fuerSchueler, istEingepasst, seitenMitUeberstand, weichBegrenzt, type Blatt } from '../kern/blatt.ts'
 import { geaendert, klassenName, vorlageAus, type Klasse } from '../kern/klassen.ts'
 import { benutzteDateien, istFuellbar, LINIENARTEN, MAX_SEITEN, type Form, MAX_TEXT, neueId, neuesTafelbild, schriftgroesse, TABELLE_MAX_SPALTEN, TABELLE_MAX_ZEILEN, type Bild, type Startknopf, type Element, type Format, type Kamera, type Muster, type Seite, type Tabelle, type Tafelbild, type Verbinder, type Zettel } from '../kern/modell.ts'
 import { gleichesMuster } from '../kern/muster.ts'
@@ -895,6 +896,10 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   // ---------- Bühne (Präsentieren): dunkle Umgebung, großes Blatt, nur Stift, Radierer und Laser ----------
   // Nur Ansicht: nichts wird gespeichert. Wo möglich im Vollbild; wer das Vollbild verlässt (Esc), verlässt die Bühne.
   const [buehne, setBuehne] = useState(false)
+  // Schwarzes oder weißes Bild wie in PowerPoint (B / W): jede Taste und jedes Antippen bringt das Blatt zurück
+  const [verdunkelt, setVerdunkelt] = useState<Verdunkelt>(null)
+  // Hinweis, wenn eine Präsentationsdatei statt eines PDFs kommt
+  const [praesentationsHinweis, setPraesentationsHinweis] = useState<Praesentationsart | null>(null)
   const vollbild = useRef(false)
   const betreteBuehne = () => {
     setAuswahl([])
@@ -910,6 +915,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
   const verlasseBuehne = () => {
     setBuehne(false)
+    setVerdunkelt(null)
     if (vollbild.current && document.fullscreenElement) document.exitFullscreen?.().catch(() => undefined)
     vollbild.current = false
   }
@@ -918,6 +924,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       if (!document.fullscreenElement && vollbild.current) {
         vollbild.current = false
         setBuehne(false)
+        setVerdunkelt(null)
       }
     }
     document.addEventListener('fullscreenchange', wechsel)
@@ -958,6 +965,35 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const blaettern = (tun: (b: Seitenfolge) => Seitenfolge) => {
     setAuswahl([])
     setBuch((alt) => ({ ...alt, ...tun(alt) }))
+  }
+
+  // Bühne: Antippen der dunklen Fläche neben dem Blatt blättert (links zurück, rechts weiter). Auf dem Blatt wird
+  // geschrieben – dort blättert nichts (kern/buehne.ts). Die Zeichenfläche bekommt das Antippen trotzdem wie immer.
+  const zeigerAuf = useRef(new Set<number>())
+  const tipp = useRef<{ id: number; x: number; y: number; zeit: number; aufBlatt: boolean; mehrere: boolean } | null>(null)
+  const ortInFlaeche = (e: { clientX: number; clientY: number }): [number, number] => {
+    const r = flaeche.current?.getBoundingClientRect()
+    return r ? [e.clientX - r.left, e.clientY - r.top] : [e.clientX, e.clientY]
+  }
+  const tippBeginn = (e: ZeigerEreignis, aufFlaeche: boolean) => {
+    zeigerAuf.current.add(e.pointerId)
+    if (tipp.current) tipp.current.mehrere = true
+    if (!buehne || !aufFlaeche || tipp.current) return
+    if (e.pointerType === 'mouse' && e.button !== 0) return
+    const [x, y] = ortInFlaeche(e)
+    const [tx, ty] = zuTafel(kamera, x, y)
+    tipp.current = { id: e.pointerId, x, y, zeit: e.timeStamp, aufBlatt: !blatt || aufBlatt(blatt, tx, ty), mehrere: zeigerAuf.current.size > 1 }
+  }
+  const tippWeg = (id: number) => {
+    zeigerAuf.current.delete(id)
+    if (tipp.current?.id === id) tipp.current = null
+  }
+  const tippEnde = (e: ZeigerEreignis) => {
+    const t = tipp.current
+    tippWeg(e.pointerId)
+    if (!t || t.id !== e.pointerId || !buehne) return
+    const richtung = randTipp({ von: [t.x, t.y], bis: ortInFlaeche(e), dauer: e.timeStamp - t.zeit, breite: flaeche.current?.clientWidth ?? 0, aufBlatt: t.aufBlatt, mehrere: t.mehrere })
+    if (richtung) blaettern((b) => gehe(b, zielSeite(richtung, b.nr, b.seiten.length)))
   }
 
   // ---------- Bilder und PDF ----------
@@ -1152,9 +1188,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     const pdf = dateien.find(istPdf)
     const bilder = dateien.filter(istBilddatei)
     const stunde = dateien.find(istStundendatei)
+    const praesentation = dateien.map(praesentationsart).find((a) => a !== null)
     if (stunde) void spieleStundeEin(stunde)
     else if (pdf) void oeffnePdf(pdf)
     else if (bilder.length) void fuegeBilderEin(bilder, ort)
+    else if (praesentation) setPraesentationsHinweis(praesentation) // PowerPoint & Co.: erklären, wie es als PDF geht
     else if (dateien.length) setMeldung({ text: 'Diese Datei lässt sich nicht einfügen (möglich sind Bilder, PDF und Lehrraum-Stunden).', fehler: true })
   }
   const dateien = useRef(nimmDateien)
@@ -1229,8 +1267,9 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
 
   // ---------- Tastatur ----------
-  const tasten = useRef({ zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne, schueler: !!schueler })
-  tasten.current = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, verlasseBuehne, schueler: !!schueler }
+  const tastenWerte = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, betreteBuehne, verlasseBuehne, verdunkelt, hinweis: praesentationsHinweis !== null, schueler: !!schueler }
+  const tasten = useRef(tastenWerte)
+  tasten.current = tastenWerte
   useEffect(() => {
     const taste = (e: KeyboardEvent) => {
       if (uebersichtOffen.current) return
@@ -1238,6 +1277,23 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       if (ziel && (ziel.tagName === 'INPUT' || ziel.tagName === 'TEXTAREA' || ziel.tagName === 'SELECT' || ziel.isContentEditable)) return
       const t = tasten.current
       const k = e.key.toLowerCase()
+      // Schwarzes/weißes Bild: jede Taste bringt das Blatt zurück (sonst tut sie nichts) – nur Umschalt & Co. allein nicht
+      if (t.verdunkelt) {
+        if (['Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return
+        e.preventDefault()
+        setVerdunkelt(null)
+        return
+      }
+      if (t.hinweis && e.key === 'Escape') return setPraesentationsHinweis(null)
+      // F5 wie in PowerPoint (auch der Start-Knopf vieler Presenter): von vorn bzw. mit Umschalt ab hier präsentieren.
+      // Auf der Bühne tut F5 nichts – sonst lädt der Browser neu und die Bühne wäre weg.
+      if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !t.schueler) {
+        e.preventDefault()
+        if (t.buehne) return
+        if (startTaste(e.key, e.shiftKey) === 'anfang') blaettern((b) => gehe(b, 0))
+        t.betreteBuehne()
+        return
+      }
       if (e.ctrlKey || e.metaKey) {
         if (k === 'z' && !e.shiftKey) t.zurueck()
         else if (k === 'y' || (k === 'z' && e.shiftKey)) t.vor()
@@ -1265,10 +1321,14 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         e.preventDefault()
         t.loescheAuswahl()
       } else if (e.key === 'Escape' && t.auswahl.length) setAuswahl([])
-      else if (e.key === 'Escape' && t.buehne) t.verlasseBuehne()
-      else if (t.buehne && (e.key === 'ArrowRight' || e.key === 'ArrowDown')) blaettern((b) => gehe(b, b.nr + 1))
-      else if (t.buehne && (e.key === 'ArrowLeft' || e.key === 'ArrowUp')) blaettern((b) => gehe(b, b.nr - 1))
-      else if (e.key === 'PageDown') blaettern((b) => gehe(b, b.nr + 1))
+      else if (t.buehne && buehnenTaste(e.key)) {
+        // Bühne: Tastatur und Presenter (kern/buehne.ts)
+        const a = buehnenTaste(e.key)!
+        e.preventDefault()
+        if (a === 'beenden') t.verlasseBuehne()
+        else if (a === 'schwarz' || a === 'weiss') setVerdunkelt((v) => schalteVerdunkelt(v, a))
+        else blaettern((b) => gehe(b, zielSeite(a, b.nr, b.seiten.length)))
+      } else if (e.key === 'PageDown') blaettern((b) => gehe(b, b.nr + 1))
       else if (e.key === 'PageUp') blaettern((b) => gehe(b, b.nr - 1))
       else {
         const w = WERKZEUGE.find((x) => x.taste.toLowerCase() === k) ?? (k === 'e' ? WERKZEUGE.find((x) => x.wert === 'radierer') : undefined)
@@ -1654,7 +1714,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           <input
             ref={dateiWahl}
             type="file"
-            accept={schueler ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.pdf,.lehrraum'}
+            accept={schueler ? 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml' : 'image/png,image/jpeg,image/webp,image/gif,image/svg+xml,application/pdf,.pdf,.lehrraum,' + PRAESENTATION_ENDUNGEN.join(',')}
             hidden
             aria-label={schueler ? 'Foto oder Bild wählen' : 'Bild oder PDF wählen'}
             onChange={(e) => {
@@ -1678,7 +1738,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               />
               {/* ohne accept: am iPad wären Dateien mit unbekannter Endung (.lehrraum) sonst nicht wählbar */}
               <input ref={stundeWahl} type="file" hidden aria-label="Stunde wählen" onChange={(e) => { const d = e.target.files?.[0]; if (d) void stundeGewaehlt(d); e.target.value = '' }} />
-              <input ref={pdfWahl} type="file" accept="application/pdf,.pdf" hidden aria-label="PDF-Datei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
+              <input ref={pdfWahl} type="file" accept={'application/pdf,.pdf,' + PRAESENTATION_ENDUNGEN.join(',')} hidden aria-label="PDF-Datei wählen" onChange={(e) => { nimmDateien([...(e.target.files ?? [])]); e.target.value = '' }} />
               <input
                 ref={hintergrundBildWahl}
                 type="file"
@@ -1722,9 +1782,19 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           <div
             className={blatt ? 'tafel-flaeche mit-blatt' : 'tafel-flaeche'}
             ref={flaeche}
-            onPointerDown={(e) => (e.target as HTMLElement).closest('[data-testid="zeichenflaeche"]') && setZieht(true)}
-            onPointerUp={() => setZieht(false)}
-            onPointerCancel={() => setZieht(false)}
+            onPointerDown={(e) => {
+              const aufFlaeche = !!(e.target as HTMLElement).closest('[data-testid="zeichenflaeche"]')
+              if (aufFlaeche) setZieht(true)
+              tippBeginn(e, aufFlaeche)
+            }}
+            onPointerUp={(e) => {
+              setZieht(false)
+              tippEnde(e)
+            }}
+            onPointerCancel={(e) => {
+              setZieht(false)
+              tippWeg(e.pointerId)
+            }}
             onDragOver={(e) => e.dataTransfer.types.includes('Files') && e.preventDefault()}
             onDrop={(e) => {
               if (!e.dataTransfer.files.length) return
@@ -1774,7 +1844,47 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
                 <p>{schueler.gesperrtText ?? 'Die Zeit ist um.'}</p>
               </div>
             )}
+            {praesentationsHinweis && (
+              <div className="praesentation-hinweis" role="dialog" aria-modal="false" aria-labelledby="praesentation-titel">
+                <h2 id="praesentation-titel">{PRAESENTATION_NAME[praesentationsHinweis]}-Datei als PDF öffnen</h2>
+                <p>Präsentationsdateien lassen sich in der Tafel nicht direkt öffnen. Als PDF wird jede Folie eine Seite zum Beschriften – und mit „Präsentieren“ zeigst du sie Folie für Folie.</p>
+                <ol>
+                  {alsPdfSchritte(praesentationsHinweis).map((s) => (
+                    <li key={s}>{s}</li>
+                  ))}
+                </ol>
+                <p className="praesentation-klein">Animationen, Übergänge und Videos gehen dabei verloren.</p>
+                <div className="praesentation-knoepfe">
+                  <button type="button" className="f-knopf" onClick={() => setPraesentationsHinweis(null)}>
+                    Schließen
+                  </button>
+                  <button
+                    type="button"
+                    className="f-knopf haupt"
+                    onClick={() => {
+                      setPraesentationsHinweis(null)
+                      pdfWahl.current?.click()
+                    }}
+                  >
+                    PDF wählen
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
+          {buehne && verdunkelt && (
+            <div
+              className={'buehne-dunkel ' + verdunkelt}
+              role="button"
+              tabIndex={-1}
+              aria-label="Zurück zum Blatt"
+              title="Antippen oder eine Taste drücken: zurück zum Blatt"
+              onPointerDown={(e) => {
+                e.preventDefault()
+                setVerdunkelt(null)
+              }}
+            />
+          )}
           {buehne && (
             <nav className="buehne-seiten" aria-label="Seiten">
               <button type="button" className="s-knopf" disabled={buch.nr === 0} aria-label="Vorige Seite" onClick={() => blaettern((b) => gehe(b, b.nr - 1))}>
@@ -1785,6 +1895,13 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               </span>
               <button type="button" className="s-knopf" disabled={buch.nr === buch.seiten.length - 1} aria-label="Nächste Seite" onClick={() => blaettern((b) => gehe(b, b.nr + 1))}>
                 <Symbol name="rechts" />
+              </button>
+              <span className="kopf-trenner" aria-hidden="true" />
+              <button type="button" className="s-knopf" aria-label="Bild schwarz" title="Bild schwarz (B) – antippen oder Taste drücken bringt das Blatt zurück" onClick={() => setVerdunkelt('schwarz')}>
+                <Symbol name="leinwand" />
+              </button>
+              <button type="button" className="s-knopf" aria-label="Bild weiß" title="Bild weiß (W) – antippen oder Taste drücken bringt das Blatt zurück" onClick={() => setVerdunkelt('weiss')}>
+                <Symbol name="leinwand" voll />
               </button>
             </nav>
           )}

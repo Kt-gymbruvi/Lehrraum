@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-13 – PowerPoint an der Tafel: über PDF und die Bühne
+- **PowerPoint als PDF statt eigener Folienansicht** (Entscheidung der Lehrkraft): Eine Web-App kann PowerPoint nicht starten, und .pptx selbst darzustellen wäre ein wackliger Nachbau (Schriften, Layouts, Animationen). Als PDF wird jede Folie eine Seite zum Beschriften; gezeigt wird mit „Präsentieren“. Verworfen: .pptx-Darstellung in der Tafel. Vorerst nicht: ein Start-Knopf für PowerPoint auf der Tafel wie für Quizzo und Klassenfunk (Etappe K) – der würde nur ein fremdes Fenster öffnen und kann eine eigene Etappe werden.
+- **Tasten wie in PowerPoint**, damit Funk-Presenter ohne Einstellung gehen (Bild ab/auf, B/., W/,, F5/Umschalt + F5). Leertaste und Eingabe bleiben frei (Leertaste hält die Ansicht zum Verschieben, Eingabe löst den fokussierten Knopf aus).
+- **Blättern per Antippen nur neben dem Blatt**, nicht durch Wischen: Wischen mit einem Finger zeichnet an Geräten ohne Stift, mit zwei Fingern verschiebt und zoomt es – beides bliebe sonst nicht verlässlich.
+
 ## 2026-12-12 – Start-Knöpfe und gespeicherte Stunden (SPEC-stunden-und-startknoepfe, Entscheidungen der Lehrkraft)
 - **Knopf startet sofort**, Modus beim Planen festgelegt. Verworfen: Rückfrage vor jedem Start (ein Tipp mehr).
 - **Tippen startet bei jedem Werkzeug**, Strich bleibt Strich. Verworfen: Start nur mit dem Auswahlwerkzeug (im Unterricht umständlich).

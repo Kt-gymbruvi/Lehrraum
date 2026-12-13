@@ -150,6 +150,8 @@ const ZEICHNUNGEN = {
   uebersicht: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   // Präsentieren: Bildschirm auf einem Ständer mit Abspielzeichen
   praesentieren: 'M3 4h18v12H3zM12 16v4M8 20h8M10 7.5v5l4-2.5z',
+  // Bild schwarz/weiß auf der Bühne: leere Leinwand (auf der dunklen Bühne: hohl = schwarz, ausgefüllt = weiß)
+  leinwand: 'M3 4h18v12H3zM12 16v4M8 20h8',
   // Alle Leisten zeigen (Bühne verlassen): vier Ecken
   leistenZeigen: 'M9 4H5a1 1 0 0 0-1 1v4M15 4h4a1 1 0 0 1 1 1v4M9 20H5a1 1 0 0 1-1-1v-4M15 20h4a1 1 0 0 0 1-1v-4',
 } as const
