@@ -43,13 +43,24 @@ export default function Jahresplanung() {
   const [notizOffen, setNotizOffen] = useState<string | null>(null)
   const [notizText, setNotizText] = useState('')
   const datei = useRef<HTMLInputElement>(null)
+  const lebt = useRef(true)
   const abgleich = useAbgleich()
 
-  async function laden() {
+  // Speichern und Neuberechnen laufen nacheinander: sonst kann ein älteres Rechnen (mit Einfrieren) eine neuere Änderung überschreiben
+  const kette = useRef<Promise<unknown>>(Promise.resolve())
+  function inReihe<T>(fn: () => Promise<T>): Promise<T> {
+    const naechster = kette.current.then(fn, fn)
+    kette.current = naechster.catch(() => undefined)
+    return naechster
+  }
+  const laden = () => inReihe(ladenJetzt)
+
+  async function ladenJetzt() {
     try {
       const [klassen, plaene, aus] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch()])
       const liste: Eintrag[] = []
       for (const p of plaene) {
+        if (!lebt.current) return // Seite verlassen: nichts mehr rechnen und einfrieren
         const klasse = klassen.find((k) => k.id === p.klasseId)
         liste.push({ plan: p, klasse, rechnung: klasse ? await rechne(p, heute, klasse) : null })
       }
@@ -61,8 +72,12 @@ export default function Jahresplanung() {
     }
   }
   useEffect(() => {
+    lebt.current = true
     void laden()
     void gleicheAb()
+    return () => {
+      lebt.current = false
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Nach dem Abgleich (Stundenplan aus dem Notenbuch kann neu sein) neu rechnen
@@ -71,14 +86,18 @@ export default function Jahresplanung() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abgleich])
 
-  async function aendere(p: Jahresplan) {
-    setFehler('')
-    try {
-      await speichereJahresplan(p)
-    } catch {
-      setFehler('Das Speichern hat nicht geklappt.')
-    }
-    await laden()
+  /** Ändert den gespeicherten Stand des Plans (nicht den angezeigten – der kann bei schnellen Tipps veraltet sein) */
+  function aendere(id: string, aenderung: (p: Jahresplan) => Jahresplan) {
+    return inReihe(async () => {
+      setFehler('')
+      try {
+        const aktuell = (await ladeJahresplaene()).find((x) => x.id === id)
+        if (aktuell) await speichereJahresplan(aenderung(aktuell))
+      } catch {
+        setFehler('Das Speichern hat nicht geklappt.')
+      }
+      await ladenJetzt()
+    })
   }
 
   async function dateiGewaehlt(e: ChangeEvent<HTMLInputElement>) {
@@ -94,13 +113,16 @@ export default function Jahresplanung() {
   }
   async function uebernehmen() {
     if (!einspielen) return
-    try {
-      await spieleEin(einspielen)
-      setEinspielen(null)
-      await laden()
-    } catch {
-      setFehler('Das Einspielen hat nicht geklappt.')
-    }
+    const e = einspielen
+    await inReihe(async () => {
+      try {
+        await spieleEin(e)
+        setEinspielen(null)
+        await ladenJetzt()
+      } catch {
+        setFehler('Das Einspielen hat nicht geklappt.')
+      }
+    })
   }
 
   // ---------- Woche ----------
@@ -152,7 +174,7 @@ export default function Jahresplanung() {
               onSubmit={(ev) => {
                 ev.preventDefault()
                 setNotizOffen(null)
-                void aendere(notiere(e.plan, t.datum, t.platz, notizText))
+                void aendere(e.plan.id, (q) => notiere(q, t.datum, t.platz, notizText))
               }}
             >
               <input aria-label="Notiz zum Termin" value={notizText} maxLength={200} autoFocus onChange={(ev) => setNotizText(ev.target.value)} />
@@ -164,7 +186,7 @@ export default function Jahresplanung() {
         </div>
         {!t.eingefroren && !t.sonder && (
           <div className="reihe klein jp-aktionen">
-            <button type="button" className="f-knopf" onClick={() => void aendere(markiere(e.plan, t.datum, t.platz, t.status !== 'ausgefallen'))}>
+            <button type="button" className="f-knopf" onClick={() => void aendere(e.plan.id, (q) => markiere(q, t.datum, t.platz, t.status !== 'ausgefallen'))}>
               {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
             </button>
             <button
@@ -270,7 +292,7 @@ export default function Jahresplanung() {
             <section aria-labelledby="jp-reihen-titel">
               <h2 id="jp-reihen-titel">Reihen</h2>
               {eintraege.map((e) => (
-                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(p) => void aendere(p)} />
+                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} />
               ))}
             </section>
             <p className="hinweis fuss">
@@ -341,9 +363,11 @@ function Band({ e, heute }: { e: Eintrag; heute: string }) {
     </div>
   )
 }
+/** Stunden der Reihe im gespeicherten Stand (zwei schnelle Tipps auf „+“ zählen beide) */
+const stundenVon = (q: Jahresplan, r: Reihe) => q.reihen.find((x) => x.id === r.id)?.stunden ?? r.stunden
 const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | undefined => (id ? p.reihen.find((r) => r.id === id) : undefined)
 
-function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (p: Jahresplan) => void }) {
+function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void }) {
   const [loeschen, setLoeschen] = useState<string | null>(null)
   const p = e.plan
   const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
@@ -363,40 +387,40 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (p:
       <ol>
         {p.reihen.map((r, i) => (
           <li key={r.id} className={'jp-reihe' + (s?.passtNicht.includes(r.id) ? ' passt-nicht' : '')}>
-            <select aria-label={`Farbe von ${r.titel}`} className="jp-farbe" value={r.farbe} style={{ background: r.farbe }} onChange={(ev) => aendere(aendereReihe(p, r.id, { farbe: ev.target.value }))}>
+            <select aria-label={`Farbe von ${r.titel}`} className="jp-farbe" value={r.farbe} style={{ background: r.farbe }} onChange={(ev) => aendere((q) => aendereReihe(q, r.id, { farbe: ev.target.value }))}>
               {[...new Set([r.farbe, ...PALETTE.map((f) => f.wert.toLowerCase())])].map((f) => (
                 <option key={f} value={f}>
                   {PALETTE.find((x) => x.wert.toLowerCase() === f)?.name ?? f}
                 </option>
               ))}
             </select>
-            <input aria-label="Titel der Reihe" className="jp-titel" defaultValue={r.titel} maxLength={80} onBlur={(ev) => ev.target.value.trim() !== r.titel && aendere(aendereReihe(p, r.id, { titel: ev.target.value }))} />
+            <input aria-label="Titel der Reihe" className="jp-titel" defaultValue={r.titel} maxLength={80} onBlur={(ev) => ev.target.value.trim() !== r.titel && aendere((q) => aendereReihe(q, r.id, { titel: ev.target.value }))} />
             <span className="jp-stunden" role="group" aria-label={`Stunden von ${r.titel}`}>
-              <button type="button" className="f-knopf" aria-label="Eine Stunde weniger" disabled={r.stunden <= 1} onClick={() => aendere(aendereReihe(p, r.id, { stunden: r.stunden - 1 }))}>
+              <button type="button" className="f-knopf" aria-label="Eine Stunde weniger" disabled={r.stunden <= 1} onClick={() => aendere((q) => aendereReihe(q, r.id, { stunden: stundenVon(q, r) - 1 }))}>
                 −
               </button>
               <b title="gehalten / geplant">
                 {gehalten.get(r.id) ? `${gehalten.get(r.id)}/` : ''}
                 {r.stunden}
               </b>
-              <button type="button" className="f-knopf" aria-label="Eine Stunde mehr" disabled={r.stunden >= 200} onClick={() => aendere(aendereReihe(p, r.id, { stunden: r.stunden + 1 }))}>
+              <button type="button" className="f-knopf" aria-label="Eine Stunde mehr" disabled={r.stunden >= 200} onClick={() => aendere((q) => aendereReihe(q, r.id, { stunden: stundenVon(q, r) + 1 }))}>
                 +
               </button>
             </span>
-            <input aria-label={`KC-Bezug von ${r.titel}`} className="jp-kc" placeholder="KC, z. B. QP 1.1" defaultValue={r.kc.join(', ')} onBlur={(ev) => ev.target.value !== r.kc.join(', ') && aendere(aendereReihe(p, r.id, { kc: ev.target.value.split(',').map((x) => x.trim()).filter(Boolean) }))} />
+            <input aria-label={`KC-Bezug von ${r.titel}`} className="jp-kc" placeholder="KC, z. B. QP 1.1" defaultValue={r.kc.join(', ')} onBlur={(ev) => ev.target.value !== r.kc.join(', ') && aendere((q) => aendereReihe(q, r.id, { kc: ev.target.value.split(',').map((x) => x.trim()).filter(Boolean) }))} />
             <label className="jp-ab">
               frühestens
-              <input type="date" value={r.ab ?? ''} onChange={(ev) => aendere(aendereReihe(p, r.id, { ab: ev.target.value }))} />
+              <input type="date" value={r.ab ?? ''} onChange={(ev) => aendere((q) => aendereReihe(q, r.id, { ab: ev.target.value }))} />
             </label>
             <span className="reihe klein">
-              <button type="button" className="f-knopf" aria-label={`${r.titel} früher`} disabled={i === 0} onClick={() => aendere(verschiebeReihe(p, r.id, -1))}>
+              <button type="button" className="f-knopf" aria-label={`${r.titel} früher`} disabled={i === 0} onClick={() => aendere((q) => verschiebeReihe(q, r.id, -1))}>
                 <Symbol name="hoch" />
               </button>
-              <button type="button" className="f-knopf" aria-label={`${r.titel} später`} disabled={i === p.reihen.length - 1} onClick={() => aendere(verschiebeReihe(p, r.id, 1))}>
+              <button type="button" className="f-knopf" aria-label={`${r.titel} später`} disabled={i === p.reihen.length - 1} onClick={() => aendere((q) => verschiebeReihe(q, r.id, 1))}>
                 <Symbol name="runter" />
               </button>
               {loeschen === r.id ? (
-                <button type="button" className="f-knopf gefahr" onClick={() => aendere(entferneReihe(p, r.id))}>
+                <button type="button" className="f-knopf gefahr" onClick={() => aendere((q) => entferneReihe(q, r.id))}>
                   Wirklich entfernen
                 </button>
               ) : (
@@ -408,7 +432,7 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (p:
           </li>
         ))}
       </ol>
-      <button type="button" className="f-knopf" onClick={() => aendere(neueReihe(p, neueId(), PALETTE[p.reihen.length % PALETTE.length].wert.toLowerCase()))}>
+      <button type="button" className="f-knopf" onClick={() => aendere((q) => neueReihe(q, neueId(), PALETTE[q.reihen.length % PALETTE.length].wert.toLowerCase()))}>
         <Symbol name="plus" /> Reihe hinzufügen
       </button>
       {s && s.passtNicht.length > 0 && <p className="fehler">Nicht ganz untergebracht: {s.passtNicht.map((id) => p.reihen.find((r) => r.id === id)?.titel).join(', ')}.</p>}

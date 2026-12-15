@@ -65,6 +65,8 @@ describe('Jahresplanung – Seite', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Diese Woche' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Findet statt' }))
     await waitFor(async () => expect((await ladeJahresplaene())[0].protokoll['2027-01-18#0']).toBeUndefined())
+    // Neu laden abwarten – sonst speichert die Seite noch in die Datenbank des nächsten Tests
+    expect(await screen.findByRole('button', { name: 'Fällt aus' })).toBeInTheDocument()
   })
 
   it('schreibt eine Notiz an einen Termin', async () => {
@@ -83,8 +85,10 @@ describe('Jahresplanung – Seite', () => {
     zeige()
     await screen.findByText(/Reihe r-a · Stunde 3\/3/)
     const gruppe = screen.getByRole('group', { name: 'Stunden von Reihe r-a' })
+    // Zwei schnelle Tipps zählen beide (jede Änderung baut auf dem gespeicherten Stand auf)
     fireEvent.click(within(gruppe).getByRole('button', { name: 'Eine Stunde mehr' }))
-    expect(await screen.findByText(/Reihe r-a · Stunde 3\/4/)).toBeInTheDocument()
+    fireEvent.click(within(gruppe).getByRole('button', { name: 'Eine Stunde mehr' }))
+    expect(await screen.findByText(/Reihe r-a · Stunde 3\/5/)).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Reihe r-b früher' }))
     await waitFor(async () => expect((await ladeJahresplaene())[0].reihen.map((r) => r.id)).toEqual(['r-b', 'r-a']))
     fireEvent.click(screen.getByRole('button', { name: /Reihe hinzufügen/ }))
@@ -92,6 +96,7 @@ describe('Jahresplanung – Seite', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reihe r-b entfernen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Wirklich entfernen' }))
     await waitFor(async () => expect((await ladeJahresplaene())[0].reihen.map((r) => r.id)).not.toContain('r-b'))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Reihe r-b entfernen' })).toBeNull())
   })
 
   it('spielt eine Datei ein: Rückfrage mit Zuordnung, dann Übernehmen', async () => {
