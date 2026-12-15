@@ -8,6 +8,10 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **Seitenformat und Hintergründe (Etappen 1–4)** sind veröffentlicht (14.11.2026) und bringen **Datenmodell Version 5** und **Klasse Version 2**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird. Am iPad und SMART Board noch nicht geprüft.
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
+
+## Jahresplanung (SPEC-jahresplanung) – Entwurf vom 15.12.2026, noch nicht freigegeben
+- Variante B gewählt (Bereich in Lehrraum, Reihen mit Stundenkonto, Wochenansicht aus dem Notenbuch-Stundenplan, Nachrücken bei Ausfall). Erst Biologie Sek II und Sek I; Grundlage ist der schulinterne Arbeitsplan (Lehrkraft lädt ihn hoch).
+- Nächster Schritt: SPEC freigeben, offene Fragen 1–4 klären, dann Etappe J1. Noch kein Code.
 ## YouTube-Video auf der Tafel (SPEC-video-auf-der-tafel, Etappe V1) – veröffentlicht am 15.12.2026 (**Datenmodell Version 20** – auf jedem Gerät einmal neu laden; am Gerät ungeprüft)
 - **Wunsch der Lehrkraft:** Videos auf der Tafel abspielen. Entscheidungen: YouTube zuerst (MP4 später), Datenschutz wie im Klassenfunk (youtube-nocookie, Verbindung erst nach dem Tipp, nur Lehrkraft-Gerät, kein Vorschaubild), direkt bauen.
 - **Bedienung:** YouTube-Link mit Strg + V auf die Tafel → Video-Knopf (Startzeit aus dem Link). Oder „Unterricht“ → „YouTube-Video“: Link, Titel, Anfang, Ende → „Auf die Tafel“ bzw. „Knopf ändern“ für einen ausgewählten Knopf. Ein Tipp auf den Knopf spielt das Video groß über der Tafel ab; ×, Esc oder Tipp daneben schließt. Darunter „bei YouTube öffnen“, falls das Schulnetz sperrt.

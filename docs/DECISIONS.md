@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Jahresplanung (SPEC-jahresplanung, Entwurf; Entscheidungen der Lehrkraft)
+- **In Lehrraum, nicht als öffentliche Startseiten-Seite:** Pläne sind privat, änderbar am Gerät, verschlüsselt abgeglichen. Verworfen: öffentliche Datenseite im Startseiten-Repo (nur per Claude-Sitzung änderbar, für alle sichtbar); Planung einzelner Stunden mit Bibliothek/Unterrichtseinheiten (erst, wenn sich die Jahresplanung bewährt).
+- **Claude erzeugt den Plan als Datei, die App ruft keine KI auf** (Plattformregel). Planungsebene ist die Reihe mit Stundenkonto; die Wochenansicht rechnet sie auf die Termine aus dem Notenbuch-Stundenplan um und rückt bei Ausfall nach. Verworfen: fest datierte Stundenthemen (nach dem ersten Ausfall falsch).
+- **Grundlage ist der schulinterne Arbeitsplan**, das KC prüft die Abdeckung. Zuerst Biologie Sek II und Sek I; Sport später.
+
 ## 2026-12-13 – PowerPoint an der Tafel: über PDF und die Bühne
 - **PowerPoint als PDF statt eigener Folienansicht** (Entscheidung der Lehrkraft): Eine Web-App kann PowerPoint nicht starten, und .pptx selbst darzustellen wäre ein wackliger Nachbau (Schriften, Layouts, Animationen). Als PDF wird jede Folie eine Seite zum Beschriften; gezeigt wird mit „Präsentieren“. Verworfen: .pptx-Darstellung in der Tafel. Vorerst nicht: ein Start-Knopf für PowerPoint auf der Tafel wie für Quizzo und Klassenfunk (Etappe K) – der würde nur ein fremdes Fenster öffnen und kann eine eigene Etappe werden.
 - **Tasten wie in PowerPoint**, damit Funk-Presenter ohne Einstellung gehen (Bild ab/auf, B/., W/,, F5/Umschalt + F5). Leertaste und Eingabe bleiben frei (Leertaste hält die Ansicht zum Verschieben, Eingabe löst den fokussierten Knopf aus).
