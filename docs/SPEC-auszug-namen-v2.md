@@ -1,6 +1,6 @@
 # SPEC – Auszug „namen“ Version 2: Stundenpläne mit „gültig ab“ und Vorgänger
 
-Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **freigegeben am 15.12.2026** · N1 veröffentlicht am 15.12.2026 · N2 umgesetzt (Notenbuch, nicht veröffentlicht)
+Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **freigegeben am 15.12.2026** · N1 veröffentlicht am 15.12.2026 · N2 veröffentlicht am 15.12.2026
 
 Betrifft drei Repos: Notenbuch (schreibt den Auszug), Startseite (`gemeinsam/stundenplan.js`) und Lehrraum
 (`src/kern/klassen.ts`, künftig `src/kern/jahresplan.ts`). Anlass: Jahresplanung (`SPEC-jahresplanung.md`).
