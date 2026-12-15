@@ -1,6 +1,6 @@
 # SPEC – Auszug „namen“ Version 2: Stundenpläne mit „gültig ab“ und Vorgänger
 
-Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **freigegeben am 15.12.2026** · N1 umgesetzt (nicht veröffentlicht)
+Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **freigegeben am 15.12.2026** · N1 veröffentlicht am 15.12.2026 · N2 umgesetzt (Notenbuch, nicht veröffentlicht)
 
 Betrifft drei Repos: Notenbuch (schreibt den Auszug), Startseite (`gemeinsam/stundenplan.js`) und Lehrraum
 (`src/kern/klassen.ts`, künftig `src/kern/jahresplan.ts`). Anlass: Jahresplanung (`SPEC-jahresplanung.md`).
@@ -50,15 +50,17 @@ Betrifft drei Repos: Notenbuch (schreibt den Auszug), Startseite (`gemeinsam/stu
 - Weiterhin nie im Auszug: Noten, Fehlzeiten, Notizen, Nachteilsausgleiche, Geburtsjahr, Geschlecht, Lehrstoff, Räume.
 
 ## Notenbuch
-- Speicher: `S.timetable` bleibt der aktuelle Plan. Neu `S.timetableNext = { ab, plan }` (höchstens einer) und
-  `S.timetablePast = [{ ab, bis, plan }]` (nur laufendes Schuljahr). Zeiten (`S.settings.periods`) gelten für alle.
-- Umstellen: Beim Öffnen und um Mitternacht gilt `heute ≥ ab` → der bisherige Plan wandert nach `timetablePast`,
+- Speicher: `S.timetable` bleibt der aktuelle Plan, gültig seit `S.timetableAb` (null = ohne Anfang). Neu
+  `S.timetableNext = { ab, plan }` (höchstens einer) und `S.timetablePast = [{ ab, plan }]` (nur laufendes Schuljahr,
+  höchstens 3; fällt der älteste weg, gilt der nächste ohne Anfang). Zeiten (`S.settings.periods`) gelten für alle.
+- Umstellen: Beim Öffnen und jede Minute gilt `heute ≥ ab` → der bisherige Plan wandert nach `timetablePast`,
   `timetableNext` wird `timetable`. Danach Auszug neu schreiben.
 - Oberfläche Stundenplan: Umschalter „Aktuell | Ab … (neu)“; „Neuen Stundenplan anlegen ab …“ (Datum, Vorschlag
   1. Februar bzw. 1. August, Inhalt als Kopie des aktuellen); „Kommenden Plan löschen“. Wochennavigation zeigt für
   jede Woche den dann gültigen Plan.
-- „Als neues Halbjahr kopieren“: setzt `vorgaenger` an der neuen Lerngruppe; hängt die Einträge im **kommenden** Plan
-  um, wenn es einen gibt, sonst im aktuellen (wie bisher). Vergangene Pläne bleiben unverändert.
+- „Als neues Halbjahr kopieren“: setzt `vorgaenger` an der neuen Lerngruppe; hängt die Einträge im aktuellen **und**
+  im kommenden Plan um (geändert bei der Umsetzung: sonst fiele die alte, meist gleich archivierte Lerngruppe bis zum
+  Wechsel aus dem Plan). Vergangene Pläne bleiben unverändert.
 - Löschen einer Lerngruppe entfernt sie aus aktuellem und kommendem Plan, nicht aus vergangenen.
 - Format des Tresors `notenbuch` (lokal und Server) bekommt nur neue, optionale Felder; ältere Sicherungen bleiben
   lesbar (fehlende Felder = leer).
