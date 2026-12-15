@@ -3,6 +3,13 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Auszug „namen“ Version 2 (SPEC-auszug-namen-v2, Entwurf; Entscheidungen der Lehrkraft)
+- **Stundenpläne mit „gültig ab“** im Notenbuch (aktueller und höchstens ein kommender, vergangene des Schuljahrs unsichtbar im Auszug); Startseite und Lehrraum wählen mit derselben Regel `planAm`. Grund: Halbjahreswechsel ohne Widerspruch zwischen den Apps und mit richtiger Vorschau. Verworfen: nur ein Plan wie bisher (Vorschau aufs 2. Halbjahr falsch), beliebiger Verlauf mit Oberfläche (zu viel Notenbuch-Oberfläche).
+- **`vorgaenger` im Auszug:** „Als neues Halbjahr kopieren“ vergibt eine neue Kennung; Jahresplan und Protokoll folgen dem Vorgänger. **Die Tafel nicht** – neue, leere Tafel wie heute. Verworfen: von Hand neu verknüpfen.
+- **Lehrstoff bleibt im Notenbuch**, Ausfall protokolliert nur Lehrraum; **Jahrgang und gA/eA pflegt Lehrraum.**
+- **Stundenkonten schätzt Claude** beim Erzeugen des Jahresplans (die schuleigenen Curricula nennen keinen Umfang), die Lehrkraft korrigiert. Verworfen: Zahlen vorab von der Lehrkraft, gleichmäßige Verteilung.
+- **Reihenfolge:** erst Leser (Startseite, Lehrraum) für Version 1 und 2, dann schreibt das Notenbuch Version 2.
+
 ## 2026-12-15 – Jahresplanung (SPEC-jahresplanung, Entwurf; Entscheidungen der Lehrkraft)
 - **In Lehrraum, nicht als öffentliche Startseiten-Seite:** Pläne sind privat, änderbar am Gerät, verschlüsselt abgeglichen. Verworfen: öffentliche Datenseite im Startseiten-Repo (nur per Claude-Sitzung änderbar, für alle sichtbar); Planung einzelner Stunden mit Bibliothek/Unterrichtseinheiten (erst, wenn sich die Jahresplanung bewährt).
 - **Claude erzeugt den Plan als Datei, die App ruft keine KI auf** (Plattformregel). Planungsebene ist die Reihe mit Stundenkonto; die Wochenansicht rechnet sie auf die Termine aus dem Notenbuch-Stundenplan um und rückt bei Ausfall nach. Verworfen: fest datierte Stundenthemen (nach dem ersten Ausfall falsch).

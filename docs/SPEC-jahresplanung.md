@@ -78,6 +78,8 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
 `k-jahresplan-…` in `lr_tafeln` abgeglichen wie die Bibliothek der Stunden (keine neue Migration); zuletzt geändert gilt.
 
 ## Etappen
+- **Vorher N1/N2** (`SPEC-auszug-namen-v2.md`): Leser für Auszug Version 2 in Startseite und Lehrraum, dann das
+  Notenbuch mit Stundenplänen „gültig ab“ und `vorgaenger`.
 - **J1:** Modell, Prüfung, Termine, Verteilen, Nachrücken, Stand, KC-Abdeckung in `kern/` mit Tests; Einspielen.
 - **J2:** Ansichten Jahresband und Woche, Reihen bearbeiten, Termin ausgefallen.
 - **J3:** Abgleich, Thema auf der Startseite und an der Tafel.
@@ -86,10 +88,41 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
   Anleitung festhalten.
 
 ## Geklärt (Lehrkraft, 15.12.2026)
-1. **Ein Termin im Stundenplan = eine Einheit** im Stundenkonto (der Arbeitsplan rechnet in Doppelstunden bzw.
-   90-Minuten-Blöcken). `stundenJeTermin` entfällt; Stundenkonten und „Stunde x/y“ zählen Termine.
+1. **Ein Termin im Stundenplan = eine Einheit** im Stundenkonto (Doppelstunde bzw. 90-Minuten-Block; die Curricula
+   selbst nennen keinen Stundenumfang, siehe unten). `stundenJeTermin` entfällt; Stundenkonten und „Stunde x/y“ zählen Termine.
 2. **Reserve 15 %** im erzeugten Plan; die App zeigt Reserve/Rückstand laufend an.
 3. **Klausuren nachpflegen** als Sondertermine, sobald der Klausurplan steht; nicht in der ersten Datei.
 4. **Der Stundenplan ändert sich meist zum Halbjahr.** Vergangene Termine sind im Protokoll eingefroren; ab dem
    Wechsel gilt der neue Stundenplan aus dem Notenbuch. Hinweis in der Wochenansicht, wenn der Stundenplan sich
    geändert hat und die Zuordnung Termin → Klasse neu ist.
+5. **Stundenplan aus dem Notenbuch** (Prüfung des Notenbuchs am 15.12.2026, Einzelheiten in
+   `SPEC-auszug-namen-v2.md`): Ein Platz im Notenbuch ist immer ein Doppelstunden-Platz (fest 5, nur Zeiten änderbar);
+   zwei Plätze am Stück für dieselbe Klasse zählen als zwei Termine. Das Notenbuch bekommt Stundenpläne mit
+   „gültig ab“ (aktueller und höchstens ein kommender) – Startseite und Lehrraum rechnen mit derselben Regel
+   `planAm`. Damit kann der Plan fürs 2. Halbjahr vorab mit dem richtigen Stundenplan rechnen.
+6. **Halbjahreswechsel der Lerngruppe:** „Als neues Halbjahr kopieren“ vergibt im Notenbuch eine neue Kennung. Der
+   Auszug nennt künftig den `vorgaenger`; Lehrraum hängt Jahresplan und Protokoll dann auf die neue Klasse um.
+7. **Ausfall nur in Lehrraum:** Der Lehrstoff des Notenbuchs bleibt dort; „gehalten/ausgefallen“ protokolliert nur
+   Lehrraum. Ferien und freie Tage kennt das Notenbuch nicht – sie stehen im `Kalender`.
+8. **Jahrgang und gA/eA pflegt Lehrraum** (Notenbuch kennt beides nicht; Vorschlag des Jahrgangs aus dem Namen).
+
+## Schuleigene Curricula (von der Lehrkraft hochgeladen, gesichtet am 15.12.2026)
+Die PDFs liegen nicht im Repo (öffentlich; Namen von Kolleginnen und Kollegen). Für J4 erneut hochladen.
+- **Sek I (G9, Stand Oktober 2015):** Themen je Jahrgang 5–10 mit Leitthema (5 „Lebewesen in unserer Umwelt“,
+  6 „Der Mensch“, 7 „Leben braucht Energie“, 8 „Lebensräume“, 9 „Der Mensch und seine Geschichte“, 10 „Grundlagen
+  der Genetik“), Unterthemen, Kompetenzen mit KC-Kürzeln (z. B. „FW (SF) 1.1“), Methoden, Seiten im Schulbuch.
+  Stundenumfang nur grob (Jg. 5 und 6: „ca. 1/3“, „ca. 2/3“ je Themenbereich), sonst keiner. Reihenfolge liegt bei
+  der Lehrkraft. Jg. 5 und 9 ganzjährig 2 Wochenstunden; **Jg. 6, 7, 8 und 10 epochal in Doppelstunden in einem
+  Halbjahr** oder 1 Wochenstunde – der Jahresplan einer solchen Klasse umfasst dann nur ein Halbjahr (passt zu den
+  Stundenplänen mit „gültig ab“). Die KC-Kürzel stammen aus dem KC, auf dem das Curriculum von 2015 beruht; ob sie
+  zum gültigen KC passen, ist in J4 zu prüfen.
+- **Sek II (Qualifikationsphase, nach KC 2022, Stand 2023):** Inhaltsbereiche QP 1 „Leben und Energie“ (1.1–1.5),
+  QP 2 „Vielfalt des Lebens“ (2.1–2.8), QP 3 „Lebewesen in ihrer Umwelt“ (3.1–3.4), QP 4 „Informationsverarbeitung in
+  Lebewesen“ (4.1–4.3), je mit Inhalten, Kompetenzen, Material/Experimenten. **Reihenfolge frei, keine Zuordnung zu
+  Semestern, kein Stundenumfang.** Nur für eA verpflichtende Inhalte sind fett gedruckt (geht beim Auslesen als Text
+  verloren – in J4 am PDF selbst prüfen). 2 Klausuren je Semester.
+- **Folge für die SPEC:** Anders als unter „Entscheidungen“ Punkt 3 angenommen, liefern die Curricula **keine
+  Stundenkonten** (und für Sek II keine Reihenfolge). Entscheidung der Lehrkraft (15.12.2026): **Claude schätzt die
+  Stundenkonten** beim Erzeugen – verfügbare Termine je Klasse abzüglich 15 % Reserve, nach Umfang der Inhalte auf die
+  Reihen verteilt, in Jg. 5/6 nach den Anteilen des Curriculums; die Lehrkraft korrigiert in der App mit −/+.
+  `quelle` der Reihe ist dann `arbeitsplan` (Inhalt und Reihenfolge aus dem Curriculum), der Umfang bleibt geschätzt.
