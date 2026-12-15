@@ -38,6 +38,8 @@ type Jahresplan = {                     // je Klasse und Schuljahr
   schema: 'lehrraum/jahresplan'; version: 1
   id: string; schuljahr: string; klasseId: string
   fach: string; jahrgang: string; niveau?: 'gA' | 'eA'
+  beginn?: string; ende?: string        // geplanter Zeitraum: Termine davor/danach gehören nicht zum Plan (J4;
+                                        // Plan mitten im Schuljahr, Unterricht in 13 bis zu den Osterferien)
   reihen: Reihe[]
   sondertermine: { datum: string; titel: string; art: 'klausur' | 'ausfall' | 'sonstiges' }[]
   protokoll: Record<string, { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string }>
@@ -99,9 +101,10 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
   Rückfrage, Reihe hinzufügen) und „Datei einspielen“ mit Rückfrage (Zuordnung, nicht zugeordnete Klassen, ersetzte
   Pläne). Vergangene Termine sind nicht mehr änderbar.
 - **J3:** Abgleich, Thema auf der Startseite und an der Tafel.
-- **J4 (Inhalt):** KC Biologie Sek I erfassen, Kalender 2026/27 (Ferien Niedersachsen aus amtlicher Quelle,
-  Feiertage, bewegliche Ferientage der Schule), Plan aus dem Arbeitsplan erzeugen, Ablauf für kommende Schuljahre als
-  Anleitung festhalten.
+- **J4 (umgesetzt 15.12.2026):** `beginn`/`ende` am Plan; Zuordnung beim Einspielen auch über das Fach (gleiche
+  Bezeichnung für Biologie und Sport) und „7g2 Biologie“. Datei `jahresplan-2026-27.json` (nicht im Repository) für
+  7g2, 7g3 (Rest 1. Halbjahr), 6g3 (2. Halbjahr) und 13 gA (QP3/QP4 bis zu den Osterferien) aus den schuleigenen
+  Curricula; Ablauf für kommende Schuljahre in `ANLEITUNG-jahresplan.md`.
 
 ## Geklärt (Lehrkraft, 15.12.2026)
 1. **Ein Termin im Stundenplan = eine Einheit** im Stundenkonto (Doppelstunde bzw. 90-Minuten-Block; die Curricula

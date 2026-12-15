@@ -57,6 +57,10 @@ export type Jahresplan = {
   fach: string
   jahrgang: string
   niveau?: 'gA' | 'eA'
+  /** Erster geplanter Tag: frühere Termine gehören nicht zum Plan (Plan mitten im Schuljahr begonnen) */
+  beginn?: string
+  /** Letzter geplanter Tag (z. B. letzter Unterrichtstag vor dem Abitur) */
+  ende?: string
   reihen: Reihe[]
   sondertermine: Sondertermin[]
   /** Schlüssel „JJJJ-MM-TT#<Platz>“ (Platz 0 = 1./2. Stunde) */
@@ -138,6 +142,8 @@ function pruefeKern(roh: Record<string, unknown>) {
     id: roh.id, schuljahr: roh.schuljahr,
     fach: text(roh.fach, 40), jahrgang: text(roh.jahrgang, 10),
     ...(roh.niveau === 'gA' || roh.niveau === 'eA' ? { niveau: roh.niveau as 'gA' | 'eA' } : {}),
+    ...(istDatum(roh.beginn) ? { beginn: roh.beginn } : {}),
+    ...(istDatum(roh.ende) && !(istDatum(roh.beginn) && roh.ende < roh.beginn) ? { ende: roh.ende } : {}),
     reihen, sondertermine: sondertermine.slice(0, GRENZEN_PLAN.sondertermine),
   }
 }
@@ -180,7 +186,7 @@ export function pruefeJahresplanDatei(roh: unknown): JahresplanDatei | null {
 }
 
 // ---------- Einspielen ----------
-type KlasseKurz = { id: string; bezeichnung: string; archiviert: boolean }
+type KlasseKurz = { id: string; bezeichnung: string; archiviert: boolean; fach?: string }
 const gleich = (a: string, b: string) => a.trim().toLocaleLowerCase('de') === b.trim().toLocaleLowerCase('de')
 
 /**
@@ -192,9 +198,10 @@ export function ordneZu(datei: JahresplanDatei, klassen: readonly KlasseKurz[], 
   const offen: string[] = []
   for (const p of datei.plaene) {
     const { klasse, klasseId, ...rest } = p
-    const treffer = klasseId && klassen.some((k) => k.id === klasseId)
-      ? [klasseId]
-      : klassen.filter((k) => !k.archiviert && gleich(k.bezeichnung, klasse)).map((k) => k.id)
+    // Bezeichnung („7g2“) oder Bezeichnung mit Fach („7g2 Biologie“); gibt es die Bezeichnung mehrfach (Biologie und Sport), entscheidet das Fach
+    const aktiv = klassen.filter((k) => !k.archiviert && (gleich(k.bezeichnung, klasse) || (!!k.fach && gleich(`${k.bezeichnung} ${k.fach}`, klasse))))
+    const mitFach = aktiv.length > 1 ? aktiv.filter((k) => !!k.fach && gleich(k.fach, rest.fach)) : aktiv
+    const treffer = klasseId && klassen.some((k) => k.id === klasseId) ? [klasseId] : mitFach.map((k) => k.id)
     if (treffer.length !== 1) { offen.push(klasse); continue }
     plaene.push({ ...rest, klasseId: treffer[0], protokoll: {}, geaendertAm: jetzt })
   }
@@ -239,8 +246,10 @@ export function termine(plan: Jahresplan, kalender: Kalender, stundenplaene: rea
     }
   }
   const sonder = new Map(plan.sondertermine.filter((s) => s.art !== 'sonstiges').map((s) => [s.datum, s]))
-  const start = grenze && grenze >= kalender.von ? tagNach(grenze) : kalender.von
-  for (let d = start, n = 0; d <= kalender.bis && n < 400; d = tagNach(d), n++) {
+  let start = grenze && grenze >= kalender.von ? tagNach(grenze) : kalender.von
+  if (plan.beginn && plan.beginn > start) start = plan.beginn
+  const schluss = plan.ende && plan.ende < kalender.bis ? plan.ende : kalender.bis
+  for (let d = start, n = 0; d <= schluss && n < 400; d = tagNach(d), n++) {
     if (istFrei(kalender, d)) continue
     const p = planAm(stundenplaene, d)
     if (!p) continue

@@ -168,6 +168,41 @@ describe('Jahresplan – Halbjahreswechsel', () => {
   })
 })
 
+describe('Jahresplan – Beginn und Zuordnung nach Fach', () => {
+  it('lässt Termine vor dem Beginn weg, auch für Bilanz und Reserve', () => {
+    const p = pruefeJahresplan({ ...plan([reihe('r-a', 2)]), beginn: '2027-01-25' })!
+    expect(p.beginn).toBe('2027-01-25')
+    expect(pruefeJahresplan({ ...plan([]), beginn: '2027-13-01' })!.beginn).toBeUndefined()
+    const liste = termine(p, kalender, stundenplan, nb1)
+    expect(liste[0].datum).toBe('2027-01-25')
+    const z = verteile(p, liste)
+    expect(z.slice(0, 2).map((x) => x.reiheId)).toEqual(['r-a', 'r-a'])
+    expect(stand(p, z, '2027-01-25').reserve).toBe(liste.length - 2)
+    // Ende: danach keine Termine mehr; ein Ende vor dem Beginn wird verworfen
+    const mitEnde = pruefeJahresplan({ ...p, ende: '2027-02-08' })!
+    expect(termine(mitEnde, kalender, stundenplan, nb1).map((t) => t.datum)).toEqual(['2027-01-25', '2027-01-28', '2027-02-08'])
+    expect(pruefeJahresplan({ ...p, ende: '2027-01-01' })!.ende).toBeUndefined()
+  })
+
+  it('ordnet bei gleicher Bezeichnung über das Fach zu und versteht „7g2 Biologie“', () => {
+    const datei = pruefeJahresplanDatei({ schema: 'lehrraum/jahresplan-datei', version: 1, kalender, plaene: [
+      { ...plan([reihe('r-a', 2)]), id: 'p-1', klasse: '7g2' },
+      { ...plan([reihe('r-a', 2)]), id: 'p-2', klasse: '6g3 Biologie' },
+      { ...plan([reihe('r-a', 2)]), id: 'p-3', klasse: '5a', fach: 'Chemie' },
+    ] })!
+    const klassen = [
+      { id: 'k-bio', bezeichnung: '7g2', fach: 'Biologie', archiviert: false },
+      { id: 'k-spo', bezeichnung: '7G2', fach: 'Sport', archiviert: false },
+      { id: 'k-6', bezeichnung: '6g3', fach: 'Biologie', archiviert: false },
+      { id: 'k-5b', bezeichnung: '5a', fach: 'Biologie', archiviert: false },
+      { id: 'k-5s', bezeichnung: '5a', fach: 'Sport', archiviert: false },
+    ]
+    const { plaene, offen } = ordneZu(datei, klassen)
+    expect(plaene.map((p) => [p.id, p.klasseId])).toEqual([['p-1', 'k-bio'], ['p-2', 'k-6']])
+    expect(offen).toEqual(['5a'])
+  })
+})
+
 describe('Jahresplan – auf dem Gerät', () => {
   const klasse = (nbId: string, bezeichnung: string): Klasse => ({ ...neueKlasse({ bezeichnung, fach: 'Biologie', jahrgang: '' }), id: kennungAusNotenbuch(nbId), herkunft: { notenbuch: nbId } })
   const auszug = (klassen: object[], stundenplaene: Stundenplan[]) => ({ schema: 'notenbuch/namen', version: 2, klassen, stundenplaene })

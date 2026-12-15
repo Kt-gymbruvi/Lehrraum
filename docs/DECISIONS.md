@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Jahresplanung Etappe J4: Plan mitten im Schuljahr
+- **Ab heute planen statt rückwirkend (Lehrkraft):** Erledigte Reihen fehlen im Plan, `beginn` schließt frühere Termine aus. Grund: Rückwirkendes Verteilen in Curriculum-Reihenfolge würde beim Einspielen eine Vergangenheit einfrieren, die so nicht stattgefunden hat. Ohne `beginn` zählten die vergangenen Termine als Reserve.
+- **`beginn`/`ende` als optionale Felder in Version 1**, keine neue Version: alte Pläne bedeuten unverändert dasselbe (kein Umdeuten), und Pläne gab es bis dahin nur in Tests. Ein älterer App-Stand verwirft die Felder – deshalb erst veröffentlichen, dann die Datei einspielen.
+- **Zuordnung über das Fach**, wenn eine Bezeichnung mehrfach vorkommt (Biologie und Sport in derselben Klasse). Verworfen: Kennungen in der Datei.
+
 ## 2026-12-15 – Jahresplanung Etappe J2: Oberfläche
 - **Reihenfolge mit Knöpfen „früher/später“ statt Ziehen:** geht gleich mit Maus, Finger und Stift, auch auf dem Handy, und lässt sich ohne Ziehlogik testen. Verworfen: Ziehen im Jahresband (unpräzise bei schmalen Wochen).
 - **Eigene Seite `#/jahresplan`, erreichbar aus „Meine Klassen“**, nicht in der Tafel: Planung ist Vorbereitung, nicht Unterricht. Das Thema an der Tafel kommt mit J3.

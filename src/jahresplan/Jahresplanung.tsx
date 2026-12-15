@@ -355,7 +355,9 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (p:
       <summary>
         <b>{name}</b> · {p.fach}
         {p.jahrgang ? `, Jahrgang ${p.jahrgang}` : ''}
-        {p.niveau ? ` (${p.niveau})` : ''} · {p.reihen.length} {p.reihen.length === 1 ? 'Reihe' : 'Reihen'}
+        {p.niveau ? ` (${p.niveau})` : ''}
+        {p.beginn ? ` · geplant ab ${kurz(p.beginn)}` : ''}
+        {p.ende ? ` · bis ${kurz(p.ende)}` : ''} · {p.reihen.length} {p.reihen.length === 1 ? 'Reihe' : 'Reihen'}
         {s ? ` · ${s.geplant} von ${s.verfuegbar} Terminen geplant` : ''}
       </summary>
       <ol>
