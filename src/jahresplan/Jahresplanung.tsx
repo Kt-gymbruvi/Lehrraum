@@ -1,0 +1,415 @@
+// Seite „Jahresplanung“ (#/jahresplan, SPEC-jahresplanung Etappe J2): Jahresband je Klasse, Woche mit allen Terminen,
+// Termin ausgefallen und Notiz, Reihen bearbeiten, Datei einspielen. Die Logik liegt in kern/jahresplan.ts, das Speichern
+// in speicher/jahresplan.ts. Der Stundenplan kommt aus dem Notenbuch-Auszug (über den Abgleich der Klassen).
+import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { PALETTE } from '../kern/farben.ts'
+import {
+  aendereReihe, entferneReihe, markiere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  type Jahresplan, type Reihe, type Zuteilung,
+} from '../kern/jahresplan.ts'
+import { klassenName, type Klasse } from '../kern/klassen.ts'
+import { neueId } from '../kern/modell.ts'
+import { isoWoche } from '../kern/stundenplan.ts'
+import { gleicheAb } from '../speicher/abgleich.ts'
+import { ladeKlassen } from '../speicher/datenbank.ts'
+import {
+  ladeAusNotenbuch, ladeJahresplaene, leseJahresplanDatei, rechne, speichereJahresplan, spieleEin,
+  type AusNotenbuch, type Einspielergebnis, type Wochenstand,
+} from '../speicher/jahresplan.ts'
+import { Symbol } from '../ui/Symbol.tsx'
+import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
+import '../klassen/klassen.css'
+import './jahresplan.css'
+
+const zwei = (n: number) => String(n).padStart(2, '0')
+/** Heute als JJJJ-MM-TT (Ortszeit) */
+export const heuteISO = (d = new Date()) => `${d.getFullYear()}-${zwei(d.getMonth() + 1)}-${zwei(d.getDate())}`
+const TAGE = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+const MONATE = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
+const kurz = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.`
+const tag = (d: string) => TAGE[new Date(d + 'T12:00:00').getDay()]
+/** Platz im Notenbuch = Doppelstunde: 0 → „1./2.“ */
+const platzName = (p: number) => `${2 * p + 1}./${2 * p + 2}.`
+
+type Eintrag = { plan: Jahresplan; klasse?: Klasse; rechnung: Wochenstand | null }
+
+export default function Jahresplanung() {
+  const [eintraege, setEintraege] = useState<Eintrag[] | null>(null)
+  const [nb, setNb] = useState<AusNotenbuch | null>(null)
+  const [fehler, setFehler] = useState('')
+  const [heute] = useState(heuteISO)
+  const [montag, setMontag] = useState(() => montagVon(heuteISO()))
+  const [einspielen, setEinspielen] = useState<Einspielergebnis | null>(null)
+  const [notizOffen, setNotizOffen] = useState<string | null>(null)
+  const [notizText, setNotizText] = useState('')
+  const datei = useRef<HTMLInputElement>(null)
+  const abgleich = useAbgleich()
+
+  async function laden() {
+    try {
+      const [klassen, plaene, aus] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch()])
+      const liste: Eintrag[] = []
+      for (const p of plaene) {
+        const klasse = klassen.find((k) => k.id === p.klasseId)
+        liste.push({ plan: p, klasse, rechnung: klasse ? await rechne(p, heute, klasse) : null })
+      }
+      liste.sort((a, b) => (a.klasse ? klassenName(a.klasse) : '').localeCompare(b.klasse ? klassenName(b.klasse) : '', 'de', { numeric: true }))
+      setEintraege(liste)
+      setNb(aus)
+    } catch {
+      setFehler('Der Speicher dieses Geräts lässt sich nicht lesen.')
+    }
+  }
+  useEffect(() => {
+    void laden()
+    void gleicheAb()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  // Nach dem Abgleich (Stundenplan aus dem Notenbuch kann neu sein) neu rechnen
+  useEffect(() => {
+    if (abgleich.stand === 'bereit') void laden()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [abgleich])
+
+  async function aendere(p: Jahresplan) {
+    setFehler('')
+    try {
+      await speichereJahresplan(p)
+    } catch {
+      setFehler('Das Speichern hat nicht geklappt.')
+    }
+    await laden()
+  }
+
+  async function dateiGewaehlt(e: ChangeEvent<HTMLInputElement>) {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setFehler('')
+    try {
+      setEinspielen(await leseJahresplanDatei(await f.text()))
+    } catch (err) {
+      setFehler(err instanceof Error ? err.message : 'Die Datei lässt sich nicht lesen.')
+    }
+  }
+  async function uebernehmen() {
+    if (!einspielen) return
+    try {
+      await spieleEin(einspielen)
+      setEinspielen(null)
+      await laden()
+    } catch {
+      setFehler('Das Einspielen hat nicht geklappt.')
+    }
+  }
+
+  // ---------- Woche ----------
+  const sonntag = plusTage(montag, 6)
+  const dieseWoche = (eintraege ?? []).flatMap((e) =>
+    (e.rechnung?.zuteilung ?? []).filter((z) => z.termin.datum >= montag && z.termin.datum <= sonntag).map((z) => ({ e, z })),
+  )
+  dieseWoche.sort((a, b) => (a.z.termin.datum === b.z.termin.datum ? a.z.termin.platz - b.z.termin.platz : a.z.termin.datum < b.z.termin.datum ? -1 : 1))
+  const wechsel = (nb?.stundenplaene ?? []).find((p) => p.ab && p.ab >= montag && p.ab <= sonntag)
+  const naechsterWechsel = (nb?.stundenplaene ?? []).find((p) => p.ab && p.ab > heute)
+
+  const reiheVon = (p: Jahresplan, id: string | null) => (id ? p.reihen.find((r) => r.id === id) : undefined)
+
+  const terminZeile = ({ e, z }: { e: Eintrag; z: Zuteilung }) => {
+    const t = z.termin
+    const r = reiheVon(e.plan, z.reiheId)
+    const schluessel = `${e.plan.id}|${t.datum}|${t.platz}`
+    const zeit = nb && planZeit(nb, t.datum, t.platz)
+    return (
+      <li key={schluessel} className={'jp-termin' + (t.status !== 'gehalten' ? ' aus' : '') + (t.datum === heute ? ' heute' : '')}>
+        <div className="jp-wann">
+          <b>
+            {tag(t.datum)} {kurz(t.datum)}
+          </b>
+          <span>
+            {platzName(t.platz)}
+            {zeit ? ` · ${zeit}` : ''}
+          </span>
+        </div>
+        <div className="jp-was">
+          <b>{e.klasse ? klassenName(e.klasse) : 'Klasse'}</b>
+          {t.status === 'klausur' ? (
+            <span>Klausur{t.sonder ? ` – ${t.sonder}` : ''}</span>
+          ) : t.status === 'ausgefallen' ? (
+            <span>fällt aus{t.sonder ? ` – ${t.sonder}` : ''}</span>
+          ) : r ? (
+            <span>
+              <i className="jp-punkt" style={{ background: r.farbe }} aria-hidden="true" />
+              {r.titel} · Stunde {z.nr}/{z.von}
+              {z.stichwort ? ` · ${z.stichwort}` : ''}
+            </span>
+          ) : (
+            <span>Reserve</span>
+          )}
+          {t.notiz && <small className="jp-notiz">{t.notiz}</small>}
+          {notizOffen === schluessel && (
+            <form
+              className="jp-notizform"
+              onSubmit={(ev) => {
+                ev.preventDefault()
+                setNotizOffen(null)
+                void aendere(notiere(e.plan, t.datum, t.platz, notizText))
+              }}
+            >
+              <input aria-label="Notiz zum Termin" value={notizText} maxLength={200} autoFocus onChange={(ev) => setNotizText(ev.target.value)} />
+              <button type="submit" className="f-knopf haupt">
+                Speichern
+              </button>
+            </form>
+          )}
+        </div>
+        {!t.eingefroren && !t.sonder && (
+          <div className="reihe klein jp-aktionen">
+            <button type="button" className="f-knopf" onClick={() => void aendere(markiere(e.plan, t.datum, t.platz, t.status !== 'ausgefallen'))}>
+              {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
+            </button>
+            <button
+              type="button"
+              className="f-knopf"
+              onClick={() => {
+                setNotizOffen(notizOffen === schluessel ? null : schluessel)
+                setNotizText(t.notiz ?? '')
+              }}
+            >
+              Notiz
+            </button>
+          </div>
+        )}
+      </li>
+    )
+  }
+
+  return (
+    <div className="klassen-seite jahresplan-seite">
+      <header className="tafel-kopf">
+        <a className="kopf-knopf" href="/" aria-label="Zur Startseite Lehrraum" title="Zur Startseite">
+          <Symbol name="haus" />
+        </a>
+        <div className="jp-kopfmitte">
+          <h1>Jahresplanung</h1>
+          <span className={'speicherstand' + (abgleich.stand === 'fehler' ? ' fehler' : '')} role="status">
+            {standText(abgleich)}
+          </span>
+        </div>
+        <div className="jp-kopfrechts">
+          <a className="kopf-knopf breit" href="#/klassen">
+            Meine Klassen
+          </a>
+          <button type="button" className="kopf-knopf breit" onClick={() => datei.current?.click()}>
+            Datei einspielen
+          </button>
+        </div>
+        <input ref={datei} type="file" accept=".json,application/json" hidden data-testid="jahresplan-datei" onChange={(e) => void dateiGewaehlt(e)} />
+      </header>
+      <main>
+        {fehler && (
+          <p className="fehler" role="alert">
+            {fehler}
+          </p>
+        )}
+        {einspielen && (
+          <section className="klassen-karte jp-einspielen" aria-label="Datei einspielen">
+            <h2>{`Jahresplan ${einspielen.kalender.schuljahr} einspielen`}</h2>
+            <p>{einspielText(einspielen)}</p>
+            {einspielen.offen.length > 0 && <p className="fehler">{`Ohne passende Klasse (Bezeichnung wie in „Meine Klassen“?): ${einspielen.offen.join(', ')}`}</p>}
+            <div className="reihe">
+              <button type="button" className="f-knopf haupt" onClick={() => void uebernehmen()}>
+                Übernehmen
+              </button>
+              <button type="button" className="f-knopf" onClick={() => setEinspielen(null)}>
+                Abbrechen
+              </button>
+            </div>
+          </section>
+        )}
+        {eintraege === null && !fehler && <p className="hinweis">Jahresplanung wird geladen …</p>}
+        {eintraege && eintraege.length === 0 && (
+          <p className="hinweis">
+            Noch kein Jahresplan. Claude erzeugt ihn als Datei <code>jahresplan-2026-27.json</code> aus Arbeitsplan, Kerncurriculum, Ferien und Stundenplan – hier über „Datei
+            einspielen“ übernehmen.
+          </p>
+        )}
+        {eintraege && eintraege.length > 0 && (
+          <>
+            <section aria-labelledby="jp-woche-titel">
+              <div className="jp-wochenkopf">
+                <h2 id="jp-woche-titel">
+                  KW {isoWoche(montag)} · {kurz(montag)}–{kurz(plusTage(montag, 4))}
+                </h2>
+                <div className="reihe klein">
+                  <button type="button" className="f-knopf" aria-label="Vorige Woche" onClick={() => setMontag(plusTage(montag, -7))}>
+                    <Symbol name="links" />
+                  </button>
+                  {montag !== montagVon(heute) && (
+                    <button type="button" className="f-knopf" onClick={() => setMontag(montagVon(heute))}>
+                      Diese Woche
+                    </button>
+                  )}
+                  <button type="button" className="f-knopf" aria-label="Nächste Woche" onClick={() => setMontag(plusTage(montag, 7))}>
+                    <Symbol name="rechts" />
+                  </button>
+                </div>
+              </div>
+              {wechsel && <p className="hinweis jp-wechsel">Ab {kurz(wechsel.ab!)} gilt ein neuer Stundenplan aus dem Notenbuch – die Termine danach sind neu zugeordnet.</p>}
+              {dieseWoche.length ? <ul className="jp-termine">{dieseWoche.map(terminZeile)}</ul> : <p className="hinweis">In dieser Woche keine Termine.</p>}
+            </section>
+
+            <section aria-labelledby="jp-band-titel">
+              <h2 id="jp-band-titel">Jahresband</h2>
+              <div className="jp-band-rahmen">
+                {eintraege.map((e) => (
+                  <Band key={e.plan.id} e={e} heute={heute} />
+                ))}
+              </div>
+            </section>
+
+            <section aria-labelledby="jp-reihen-titel">
+              <h2 id="jp-reihen-titel">Reihen</h2>
+              {eintraege.map((e) => (
+                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(p) => void aendere(p)} />
+              ))}
+            </section>
+            <p className="hinweis fuss">
+              Ein Termin ist ein Platz im Stundenplan des Notenbuchs (meist eine Doppelstunde). Fällt einer aus, rücken alle Reihen nach. Vergangene Termine bleiben, wie sie waren
+              {naechsterWechsel ? `; ab ${kurz(naechsterWechsel.ab!)} gilt ein neuer Stundenplan aus dem Notenbuch` : ''}. Die Jahresplanung liegt bisher nur auf diesem Gerät.
+            </p>
+          </>
+        )}
+      </main>
+    </div>
+  )
+}
+
+const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`
+/** Zusammenfassung vor dem Einspielen */
+function einspielText(e: Einspielergebnis): string {
+  const k = e.kalender
+  const kal = `Kalender ${kurz(k.von)}–${kurz(k.bis)} mit ${anzahl(k.ferien.length, 'Ferienabschnitt', 'Ferienabschnitten')} und ${anzahl(k.frei.length, 'freiem Tag', 'freien Tagen')}.`
+  if (!e.plaene.length) return kal + ' Keiner der Pläne passt zu einer deiner Klassen.'
+  const ersetzt = e.ersetzt ? ` – ${e.ersetzt === 1 ? 'einer ersetzt einen bisherigen Plan' : `${e.ersetzt} ersetzen bisherige Pläne`} (Ausfälle und Notizen bleiben)` : ''
+  return `${kal} Pläne für ${anzahl(e.plaene.length, 'Klasse', 'Klassen')}${ersetzt}.`
+}
+
+/** Uhrzeit des Platzes am Tag aus dem gültigen Stundenplan, z. B. „07:45“ */
+function planZeit(nb: AusNotenbuch, datum: string, platz: number): string {
+  let gilt: AusNotenbuch['stundenplaene'][number] | null = null
+  for (const p of nb.stundenplaene) if (p.ab === null || p.ab <= datum) gilt = p
+  return gilt?.stunden[platz]?.von ?? ''
+}
+
+function Band({ e, heute }: { e: Eintrag; heute: string }) {
+  const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
+  if (!e.rechnung)
+    return (
+      <div className="jp-band">
+        <b className="jp-band-name">{name}</b>
+        <p className="hinweis jp-band-leer">{!e.klasse ? 'Die Klasse gibt es auf diesem Gerät nicht.' : !e.klasse.herkunft ? 'Nur Klassen aus dem Notenbuch haben einen Stundenplan.' : 'Kalender fehlt.'}</p>
+      </div>
+    )
+  const { kalender, zuteilung, plan } = e.rechnung
+  const ws = wochen(kalender)
+  const s = stand(plan, zuteilung, heute)
+  const n = s.naechster
+  const nr = n && reiheVonPlan(plan, n.reiheId)
+  return (
+    <div className="jp-band" style={{ ['--wochen' as string]: ws.length }}>
+      <div className="jp-band-name">
+        <b>{name}</b>
+        <small>{n ? (nr ? `Stunde ${n.nr}/${n.von} ${nr.titel}` : 'Reserve') : 'Schuljahr vorbei'}</small>
+      </div>
+      <ol className="jp-wochen" aria-label={`Jahresband ${name}`}>
+        {ws.map((w, i) => {
+          const ende = plusTage(w.montag, 6)
+          const drin = zuteilung.filter((z) => z.termin.datum >= w.montag && z.termin.datum <= ende)
+          const monat = i === 0 || w.montag.slice(5, 7) !== ws[i - 1].montag.slice(5, 7) ? MONATE[Number(w.montag.slice(5, 7)) - 1] : ''
+          const titel = `KW ${w.kw}${w.ferien ? ` – ${w.ferien}` : ''}${drin.length ? ': ' + drin.map((z) => (z.termin.status !== 'gehalten' ? 'fällt aus' : reiheVonPlan(plan, z.reiheId)?.titel ?? 'Reserve')).join(', ') : ''}`
+          return (
+            <li key={w.montag} className={'jp-woche' + (w.ferien ? ' ferien' : '') + (heute >= w.montag && heute <= ende ? ' jetzt' : '')} title={titel} data-monat={monat}>
+              {drin.map((z) => {
+                const r = reiheVonPlan(plan, z.reiheId)
+                return <i key={z.termin.datum + z.termin.platz} className={z.termin.status !== 'gehalten' ? 'aus' : r ? '' : 'frei'} style={r && z.termin.status === 'gehalten' ? { background: r.farbe } : undefined} />
+              })}
+            </li>
+          )
+        })}
+      </ol>
+      <b className={'jp-bilanz' + (s.reserve < 0 ? ' rueckstand' : '')}>{s.reserve < 0 ? `${-s.reserve} fehlen` : `${s.reserve} Reserve`}</b>
+    </div>
+  )
+}
+const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | undefined => (id ? p.reihen.find((r) => r.id === id) : undefined)
+
+function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (p: Jahresplan) => void }) {
+  const [loeschen, setLoeschen] = useState<string | null>(null)
+  const p = e.plan
+  const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
+  const gehalten = new Map<string, number>()
+  for (const z of e.rechnung?.zuteilung ?? []) if (z.reiheId && z.termin.status === 'gehalten' && z.termin.datum < heute) gehalten.set(z.reiheId, (gehalten.get(z.reiheId) ?? 0) + 1)
+  const s = e.rechnung ? stand(p, e.rechnung.zuteilung, heute) : null
+  return (
+    <details className="klassen-karte jp-reihen">
+      <summary>
+        <b>{name}</b> · {p.fach}
+        {p.jahrgang ? `, Jahrgang ${p.jahrgang}` : ''}
+        {p.niveau ? ` (${p.niveau})` : ''} · {p.reihen.length} {p.reihen.length === 1 ? 'Reihe' : 'Reihen'}
+        {s ? ` · ${s.geplant} von ${s.verfuegbar} Terminen geplant` : ''}
+      </summary>
+      <ol>
+        {p.reihen.map((r, i) => (
+          <li key={r.id} className={'jp-reihe' + (s?.passtNicht.includes(r.id) ? ' passt-nicht' : '')}>
+            <select aria-label={`Farbe von ${r.titel}`} className="jp-farbe" value={r.farbe} style={{ background: r.farbe }} onChange={(ev) => aendere(aendereReihe(p, r.id, { farbe: ev.target.value }))}>
+              {[...new Set([r.farbe, ...PALETTE.map((f) => f.wert.toLowerCase())])].map((f) => (
+                <option key={f} value={f}>
+                  {PALETTE.find((x) => x.wert.toLowerCase() === f)?.name ?? f}
+                </option>
+              ))}
+            </select>
+            <input aria-label="Titel der Reihe" className="jp-titel" defaultValue={r.titel} maxLength={80} onBlur={(ev) => ev.target.value.trim() !== r.titel && aendere(aendereReihe(p, r.id, { titel: ev.target.value }))} />
+            <span className="jp-stunden" role="group" aria-label={`Stunden von ${r.titel}`}>
+              <button type="button" className="f-knopf" aria-label="Eine Stunde weniger" disabled={r.stunden <= 1} onClick={() => aendere(aendereReihe(p, r.id, { stunden: r.stunden - 1 }))}>
+                −
+              </button>
+              <b title="gehalten / geplant">
+                {gehalten.get(r.id) ? `${gehalten.get(r.id)}/` : ''}
+                {r.stunden}
+              </b>
+              <button type="button" className="f-knopf" aria-label="Eine Stunde mehr" disabled={r.stunden >= 200} onClick={() => aendere(aendereReihe(p, r.id, { stunden: r.stunden + 1 }))}>
+                +
+              </button>
+            </span>
+            <input aria-label={`KC-Bezug von ${r.titel}`} className="jp-kc" placeholder="KC, z. B. QP 1.1" defaultValue={r.kc.join(', ')} onBlur={(ev) => ev.target.value !== r.kc.join(', ') && aendere(aendereReihe(p, r.id, { kc: ev.target.value.split(',').map((x) => x.trim()).filter(Boolean) }))} />
+            <label className="jp-ab">
+              frühestens
+              <input type="date" value={r.ab ?? ''} onChange={(ev) => aendere(aendereReihe(p, r.id, { ab: ev.target.value }))} />
+            </label>
+            <span className="reihe klein">
+              <button type="button" className="f-knopf" aria-label={`${r.titel} früher`} disabled={i === 0} onClick={() => aendere(verschiebeReihe(p, r.id, -1))}>
+                <Symbol name="hoch" />
+              </button>
+              <button type="button" className="f-knopf" aria-label={`${r.titel} später`} disabled={i === p.reihen.length - 1} onClick={() => aendere(verschiebeReihe(p, r.id, 1))}>
+                <Symbol name="runter" />
+              </button>
+              {loeschen === r.id ? (
+                <button type="button" className="f-knopf gefahr" onClick={() => aendere(entferneReihe(p, r.id))}>
+                  Wirklich entfernen
+                </button>
+              ) : (
+                <button type="button" className="f-knopf" aria-label={`${r.titel} entfernen`} onClick={() => setLoeschen(r.id)}>
+                  <Symbol name="schliessen" />
+                </button>
+              )}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button type="button" className="f-knopf" onClick={() => aendere(neueReihe(p, neueId(), PALETTE[p.reihen.length % PALETTE.length].wert.toLowerCase()))}>
+        <Symbol name="plus" /> Reihe hinzufügen
+      </button>
+      {s && s.passtNicht.length > 0 && <p className="fehler">Nicht ganz untergebracht: {s.passtNicht.map((id) => p.reihen.find((r) => r.id === id)?.titel).join(', ')}.</p>}
+    </details>
+  )
+}

@@ -1,0 +1,281 @@
+/* Seite „Jahresplanung“ (ergänzt klassen.css): Woche, Jahresband, Reihen */
+.jp-wochenkopf {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.jp-wochenkopf h2 {
+  margin-bottom: 0.5rem;
+}
+.jahresplan-seite .reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+.jahresplan-seite .reihe.klein .f-knopf {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0.1rem 0.8rem;
+  font-size: 0.9rem;
+}
+.jp-termine {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.jp-termin {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.9rem;
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+}
+.jp-termin.heute {
+  border-color: var(--fokus);
+  box-shadow: inset 4px 0 0 var(--fokus);
+}
+.jp-termin.aus .jp-was > span {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+.jp-wann,
+.jp-was {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+.jp-wann span,
+.jp-notiz {
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.jp-punkt {
+  display: inline-block;
+  width: 0.7rem;
+  height: 0.7rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  vertical-align: baseline;
+}
+.jp-notizform {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+.jp-notizform input,
+.jp-reihe input {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--linie);
+  background: var(--umgebung);
+  color: inherit;
+  font: inherit;
+}
+.jp-notizform input {
+  flex: 1;
+  min-width: 0;
+}
+@media (max-width: 40rem) {
+  .jp-termin {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Jahresband: eine Zeile je Klasse, eine Spalte je Woche */
+.jp-band-rahmen {
+  overflow-x: auto;
+  padding-bottom: 0.5rem;
+  display: grid;
+  gap: 0.6rem;
+}
+.jp-band {
+  display: grid;
+  grid-template-columns: 9rem auto 6rem;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: max-content;
+}
+.jp-band-name {
+  display: flex;
+  flex-direction: column;
+}
+.jp-band-name small {
+  color: var(--text-2);
+  font-size: 0.75rem;
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.jp-band-leer {
+  grid-column: 2 / 4;
+  margin: 0;
+}
+.jp-wochen {
+  list-style: none;
+  margin: 0;
+  padding: 1rem 0 0;
+  display: flex;
+  gap: 2px;
+}
+.jp-woche {
+  position: relative;
+  width: 0.9rem;
+  height: 2.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 3px;
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+}
+.jp-woche::before {
+  content: attr(data-monat);
+  position: absolute;
+  top: -1.05rem;
+  left: 0;
+  font-size: 0.75rem;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.jp-woche.ferien {
+  background: var(--linie);
+}
+.jp-woche.jetzt {
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
+}
+.jp-woche i {
+  flex: 1;
+  border-radius: 2px;
+  background: var(--gewaehlt);
+}
+.jp-woche i.frei {
+  background: transparent;
+  border: 1px dashed var(--text-2);
+}
+.jp-woche i.aus {
+  background: repeating-linear-gradient(45deg, var(--text-2) 0 2px, transparent 2px 4px);
+  opacity: 0.6;
+}
+.jp-bilanz {
+  font-size: 0.9rem;
+}
+.jp-bilanz.rueckstand {
+  color: var(--fehler);
+}
+
+/* Reihen bearbeiten */
+.jp-reihen summary {
+  cursor: pointer;
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.jp-reihen ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+.jp-reihen {
+  margin-bottom: 0.75rem;
+}
+.jp-reihe {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--linie);
+}
+.jp-reihe.passt-nicht .jp-titel {
+  border-color: var(--fehler);
+}
+.jp-farbe {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--linie);
+  color: transparent;
+  appearance: none;
+  cursor: pointer;
+}
+.jp-farbe option {
+  color: initial;
+}
+.jp-titel {
+  flex: 1 1 14rem;
+}
+.jp-kc {
+  flex: 1 1 10rem;
+}
+.jp-stunden {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.jp-stunden b {
+  min-width: 3rem;
+  text-align: center;
+}
+.jp-stunden .f-knopf {
+  min-height: 2.75rem;
+  min-width: 2.75rem;
+  padding: 0;
+}
+.jp-ab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--text-2);
+  font-size: 0.9rem;
+}
+.jp-einspielen {
+  margin-top: 1rem;
+}
+.jp-einspielen h2 {
+  margin: 0;
+}
+.jp-einspielen p {
+  margin: 0;
+}
+
+/* Kopfzeile: links Startseite, Mitte Titel und Stand, rechts Knöpfe */
+.jp-kopfmitte {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.jp-kopfrechts {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+@media (max-width: 40rem) {
+  .jahresplan-seite .tafel-kopf {
+    grid-template-columns: auto 1fr;
+  }
+  .jp-kopfmitte .speicherstand {
+    display: none;
+  }
+  .jp-kopfrechts {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+  }
+}

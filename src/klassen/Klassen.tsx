@@ -331,6 +331,9 @@ export default function Klassen() {
         <span className={'speicherstand' + (abgleich.stand === 'fehler' ? ' fehler' : '')} role="status">
           {standText(abgleich)}
         </span>
+        <a className="kopf-knopf breit" href="#/jahresplan">
+          Jahresplanung
+        </a>
         <a className="kopf-knopf breit" href="#/tafel">
           Freie Tafel
         </a>

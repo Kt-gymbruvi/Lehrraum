@@ -2,7 +2,7 @@
 // Halbjahreswechsel, Einspielen und Speichern auf dem Gerät (SPEC-jahresplanung).
 import { describe, expect, it } from 'vitest'
 import {
-  friereEin, istFrei, kcOhneReihe, kennungenMitVorgaengern, markiere, ordneZu, pruefeJahresplan, pruefeJahresplanDatei,
+  aendereReihe, entferneReihe, friereEin, istFrei, kcOhneReihe, kennungenMitVorgaengern, markiere, montagVon, neueReihe, notiere, ordneZu, verschiebeReihe, wochen, pruefeJahresplan, pruefeJahresplanDatei,
   pruefeKalender, stand, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type Reihe,
 } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
@@ -214,5 +214,43 @@ describe('Jahresplan – auf dem Gerät', () => {
     await speichereKalender(kalender)
     const r = (await rechne(p, '2027-01-11'))!
     expect(r.termine.length).toBe(15)
+  })
+})
+
+describe('Jahresplan – Bearbeiten und Wochen', () => {
+  it('ändert, verschiebt, ergänzt und entfernt Reihen', () => {
+    let p = plan([reihe('r-a', 3), reihe('r-b', 2)])
+    p = aendereReihe(p, 'r-a', { titel: '  Ökologie  ', stunden: 5, kc: ['QP 3.1'], ab: '2027-02-08' }, 't1')
+    expect(p.reihen[0]).toMatchObject({ titel: 'Ökologie', stunden: 5, kc: ['QP 3.1'], ab: '2027-02-08' })
+    expect(p.geaendertAm).toBe('t1')
+    expect(aendereReihe(p, 'r-a', { stunden: 0, titel: '' }).reihen[0]).toMatchObject({ titel: 'Ökologie', stunden: 5 }) // ungültig: bleibt
+    expect(aendereReihe(p, 'r-a', { ab: '' }).reihen[0]).not.toHaveProperty('ab')
+    expect(verschiebeReihe(p, 'r-b', -1).reihen.map((r) => r.id)).toEqual(['r-b', 'r-a'])
+    expect(verschiebeReihe(p, 'r-b', 1)).toBe(p) // schon die letzte
+    const mit = neueReihe(p, 'r-neu')
+    expect(mit.reihen.at(-1)).toMatchObject({ id: 'r-neu', stunden: 4, quelle: 'eigen' })
+    expect(entferneReihe(mit, 'r-a').reihen.map((r) => r.id)).toEqual(['r-b', 'r-neu'])
+  })
+
+  it('setzt und entfernt Notizen, ohne den Status zu verlieren', () => {
+    let p = plan([])
+    p = notiere(p, '2027-01-18', 0, 'Mikroskope fehlen')
+    expect(p.protokoll['2027-01-18#0']).toEqual({ status: 'gehalten', notiz: 'Mikroskope fehlen' })
+    p = markiere(p, '2027-01-18', 0, true)
+    expect(p.protokoll['2027-01-18#0']).toEqual({ status: 'ausgefallen', notiz: 'Mikroskope fehlen' })
+    p = notiere(p, '2027-01-18', 0, ' ')
+    expect(p.protokoll['2027-01-18#0']).toEqual({ status: 'ausgefallen' })
+    p = markiere(p, '2027-01-18', 0, false)
+    expect(p.protokoll).toEqual({})
+    expect(termine(notiere(plan([]), '2027-01-18', 0, 'x'), kalender, stundenplan, nb1).find((t) => t.datum === '2027-01-18')?.notiz).toBe('x')
+  })
+
+  it('listet die Wochen des Schuljahrs mit Ferienwochen', () => {
+    const w = wochen({ ...kalender, ferien: [...kalender.ferien, { titel: 'Osterferien', von: '2027-03-15', bis: '2027-03-19' }] })
+    expect(w[0]).toEqual({ montag: '2027-01-11', kw: 2, ferien: null })
+    expect(w).toHaveLength(11)
+    expect(w.find((x) => x.montag === '2027-02-01')?.ferien).toBeNull() // nur zwei Tage Ferien
+    expect(w.find((x) => x.montag === '2027-03-15')?.ferien).toBe('Osterferien')
+    expect(montagVon('2027-01-17')).toBe('2027-01-11')
   })
 })

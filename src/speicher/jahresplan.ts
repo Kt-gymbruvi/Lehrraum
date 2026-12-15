@@ -88,7 +88,7 @@ export async function spieleEin(e: Einspielergebnis): Promise<void> {
 }
 
 // ---------- Rechnen für eine Klasse ----------
-export type Wochenstand = { plan: Jahresplan; termine: Termin[]; zuteilung: Zuteilung[] }
+export type Wochenstand = { plan: Jahresplan; kalender: Kalender; termine: Termin[]; zuteilung: Zuteilung[] }
 
 /**
  * Termine und Zuteilung eines Plans für heute; friert dabei Vergangenes ein und speichert, wenn sich etwas ändert.
@@ -110,5 +110,5 @@ export async function rechne(plan: Jahresplan, heute: string, klasse?: Klasse): 
     liste = termine(p, kalender, nb.stundenplaene, kennungen)
     zuteilung = verteile(p, liste)
   }
-  return { plan: p, termine: liste, zuteilung }
+  return { plan: p, kalender, termine: liste, zuteilung }
 }

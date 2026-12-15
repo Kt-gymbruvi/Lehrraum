@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import Jahresplanung from './jahresplan/Jahresplanung.tsx'
 import Klassen from './klassen/Klassen.tsx'
 import Mitmachen from './schueler/Mitmachen.tsx'
 import { istGast } from './speicher/gast.ts'
@@ -25,6 +26,7 @@ export default function App() {
       <Route path="/tafel" element={<TafelSeite />} />
       <Route path="/pruefen" element={<TafelSeite pruefen />} />
       <Route path="/klassen" element={<Klassen />} />
+      <Route path="/jahresplan" element={<Jahresplanung />} />
       <Route path="/mitmachen/:code/:schluessel" element={<Mitmachen />} />
       <Route path="*" element={<Navigate to="/tafel" replace />} />
     </Routes>

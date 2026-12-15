@@ -92,7 +92,12 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
   Übertrag beim Halbjahreswechsel in `kern/jahresplan.ts`; Speichern, Einspielen (lesen und übernehmen) und Rechnen je
   Klasse in `speicher/jahresplan.ts`; der Abgleich merkt Stundenpläne und Vorgänger aus dem Auszug. Noch ohne
   Oberfläche – der Knopf zum Einspielen kommt mit J2.
-- **J2:** Ansichten Jahresband und Woche, Reihen bearbeiten, Termin ausgefallen.
+- **J2 (umgesetzt 15.12.2026):** Seite `#/jahresplan` (Link in „Meine Klassen“): Woche mit allen Terminen (Tag,
+  Doppelstunde mit Uhrzeit, Klasse, Reihe „Stunde n/von“, Stichwort, Notiz; „Fällt aus“/„Findet statt“, Notiz),
+  Jahresband je Klasse (Woche = Spalte, Ferien grau, Ausfall schraffiert, Reserve gestrichelt, Reserve/Rückstand am
+  Ende), Reihen bearbeiten (Titel, Stunden −/+, früher/später statt Ziehen, KC, frühestens ab, Farbe, Entfernen mit
+  Rückfrage, Reihe hinzufügen) und „Datei einspielen“ mit Rückfrage (Zuordnung, nicht zugeordnete Klassen, ersetzte
+  Pläne). Vergangene Termine sind nicht mehr änderbar.
 - **J3:** Abgleich, Thema auf der Startseite und an der Tafel.
 - **J4 (Inhalt):** KC Biologie Sek I erfassen, Kalender 2026/27 (Ferien Niedersachsen aus amtlicher Quelle,
   Feiertage, bewegliche Ferientage der Schule), Plan aus dem Arbeitsplan erzeugen, Ablauf für kommende Schuljahre als

@@ -7,7 +7,7 @@
 // - Eingefroren: Termine bis `eingefrorenBis` stehen im Protokoll und ändern sich nicht mehr, auch wenn der Stundenplan
 //   sich später ändert. Danach rechnet die App aus dem Stundenplan.
 // - Ausgefallene Termine zählen nicht; alle Reihen rücken nach.
-import { istDatum, lerngruppeAm, planAm, type Stundenplan } from './stundenplan.ts'
+import { istDatum, isoWoche, lerngruppeAm, planAm, type Stundenplan } from './stundenplan.ts'
 
 export const KALENDER_SCHEMA = 'lehrraum/kalender'
 export const JAHRESPLAN_SCHEMA = 'lehrraum/jahresplan'
@@ -386,6 +386,75 @@ export function uebertrageAufNachfolger(plaene: readonly Jahresplan[], nachfolge
     geaendert.push({ ...p, klasseId: ziel, geaendertAm: jetzt })
   }
   return geaendert
+}
+
+// ---------- Bearbeiten (für die Oberfläche; jede Änderung setzt `geaendertAm`) ----------
+export type ReihenTeil = Partial<Pick<Reihe, 'titel' | 'stunden' | 'farbe' | 'kc' | 'ab' | 'stichworte'>>
+
+/** Ändert eine Reihe; Werte werden geprüft wie beim Laden (leerer Titel und Stunden außerhalb 1–200 bleiben alt) */
+export function aendereReihe(plan: Jahresplan, id: string, teil: ReihenTeil, jetzt = new Date().toISOString()): Jahresplan {
+  const reihen = plan.reihen.map((r) => {
+    if (r.id !== id) return r
+    const roh: Record<string, unknown> = { ...r, ...teil }
+    if ('ab' in teil && !teil.ab) delete roh.ab
+    return pruefeReihe(roh) ?? r
+  })
+  return { ...plan, reihen, geaendertAm: jetzt }
+}
+/** Schiebt eine Reihe um `um` Plätze (−1 früher, +1 später) */
+export function verschiebeReihe(plan: Jahresplan, id: string, um: number, jetzt = new Date().toISOString()): Jahresplan {
+  const i = plan.reihen.findIndex((r) => r.id === id)
+  const j = i + um
+  if (i < 0 || j < 0 || j >= plan.reihen.length) return plan
+  const reihen = [...plan.reihen]
+  const [r] = reihen.splice(i, 1)
+  reihen.splice(j, 0, r)
+  return { ...plan, reihen, geaendertAm: jetzt }
+}
+export function neueReihe(plan: Jahresplan, id: string, farbe = STANDARD_FARBE, jetzt = new Date().toISOString()): Jahresplan {
+  if (plan.reihen.length >= GRENZEN_PLAN.reihen) return plan
+  const r: Reihe = { id, titel: 'Neue Reihe', stunden: 4, farbe, kc: [], stichworte: [], quelle: 'eigen' }
+  return { ...plan, reihen: [...plan.reihen, r], geaendertAm: jetzt }
+}
+/** Entfernt eine Reihe; eingefrorene Termine behalten ihren Eintrag (sie zählen dann nur als vergangen) */
+export function entferneReihe(plan: Jahresplan, id: string, jetzt = new Date().toISOString()): Jahresplan {
+  return { ...plan, reihen: plan.reihen.filter((r) => r.id !== id), geaendertAm: jetzt }
+}
+/** Notiz an einem Termin (leer = entfernen) */
+export function notiere(plan: Jahresplan, datum: string, platz: number, notiz: string, jetzt = new Date().toISOString()): Jahresplan {
+  const k = protokollSchluessel(datum, platz)
+  const alt = plan.protokoll[k]
+  const n = text(notiz, GRENZEN_PLAN.notiz)
+  const protokoll = { ...plan.protokoll }
+  const eingefroren = !!plan.eingefrorenBis && datum <= plan.eingefrorenBis
+  const status = alt?.status ?? 'gehalten'
+  const { notiz: _weg, ...ohne } = alt ?? { status }
+  void _weg
+  if (n) protokoll[k] = { ...ohne, status, notiz: n }
+  else if (alt && (eingefroren || alt.status === 'ausgefallen')) protokoll[k] = ohne
+  else delete protokoll[k]
+  return { ...plan, protokoll, geaendertAm: jetzt }
+}
+
+// ---------- Kalenderwochen ----------
+export type Woche = { montag: string; kw: number; ferien: string | null }
+const plusTage = (datum: string, n: number) => {
+  const [j, m, t] = datum.split('-').map(Number)
+  return new Date(Date.UTC(j, m - 1, t + n)).toISOString().slice(0, 10)
+}
+/** Montag der Woche eines Datums */
+export const montagVon = (datum: string) => plusTage(datum, -((wochentag(datum) + 6) % 7))
+export { plusTage }
+/** Alle Wochen des Schuljahrs; `ferien`: Titel, wenn die ganze Woche (Mo–Fr) unterrichtsfrei ist */
+export function wochen(kalender: Kalender): Woche[] {
+  const liste: Woche[] = []
+  for (let m = montagVon(kalender.von), n = 0; m <= kalender.bis && n < 60; m = plusTage(m, 7), n++) {
+    const tage = [0, 1, 2, 3, 4].map((i) => plusTage(m, i))
+    const frei = tage.every((d) => istFrei(kalender, d))
+    const f = kalender.ferien.find((x) => tage.some((d) => x.von <= d && d <= x.bis))
+    liste.push({ montag: m, kw: isoWoche(m), ferien: frei ? (f?.titel ?? 'frei') : null })
+  }
+  return liste
 }
 
 export { istDatum }

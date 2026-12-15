@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Jahresplanung Etappe J2: Oberfläche
+- **Reihenfolge mit Knöpfen „früher/später“ statt Ziehen:** geht gleich mit Maus, Finger und Stift, auch auf dem Handy, und lässt sich ohne Ziehlogik testen. Verworfen: Ziehen im Jahresband (unpräzise bei schmalen Wochen).
+- **Eigene Seite `#/jahresplan`, erreichbar aus „Meine Klassen“**, nicht in der Tafel: Planung ist Vorbereitung, nicht Unterricht. Das Thema an der Tafel kommt mit J3.
+- **Vergangene Termine sind schreibgeschützt** (eingefroren); Ausfall und Notiz nur für heute und später.
+
 ## 2026-12-15 – Jahresplanung Etappe J1: Datei und Einfrieren
 - **Datei nennt die Klasse beim Namen** (`klasse: "Q1 Bio"`), weil Claude die Kennungen der Klassen nicht kennt; zugeordnet wird beim Einspielen eindeutig über die Bezeichnung, der Rest wird gemeldet. Verworfen: Kennungen in die Datei (müssten erst aus der App herauskopiert werden).
 - **Einfrieren bis gestern mit `eingefrorenBis`** statt nur einzelner Protokolleinträge: so ist auch ein Tag ohne Termin eindeutig „vorbei“, und ein später geänderter Stundenplan ändert die Vergangenheit nicht. Eingefrorene Termine behalten ihre Reihe, auch wenn die Reihen später umgeordnet werden.
