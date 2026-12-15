@@ -1,6 +1,6 @@
 # SPEC – Video auf der Tafel
 
-Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · Etappe V1 gebaut (Zweig `claude/lucid-davinci-uu6m2g`, nicht veröffentlicht)
+Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · Etappe V1 veröffentlicht (15.12.2026)
 
 ## Wunsch der Lehrkraft (15.12.2026)
 Videos auf der Tafel abspielen – „relativ einfach“, z. B. MP4-Dateien oder einen YouTube-Link.
