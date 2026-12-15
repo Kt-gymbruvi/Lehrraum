@@ -2,10 +2,10 @@
 // `kalender:<Schuljahr>` und `notenbuch-stundenplan` (Stundenpläne und Vorgänger aus dem Auszug „namen“, nur hier
 // auf dem Gerät; kommt bei jedem Abgleich neu). Abgleich zwischen Geräten folgt in Etappe J3.
 import {
-  friereEin, kennungenMitVorgaengern, ordneZu, pruefeJahresplan, pruefeJahresplanDatei, pruefeKalender, termine,
-  uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type Termin, type Zuteilung,
+  findeKlassen, friereEin, fuegeReiheEin, kennungenMitVorgaengern, ordneZu, pruefeJahresplan, pruefeJahresplanDatei, pruefeKalender,
+  pruefeReiheDatei, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
 } from '../kern/jahresplan.ts'
-import { kennungAusNotenbuch, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
+import { kennungAusNotenbuch, klassenName, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
 import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
 import { ladeKlassen, vorgang } from './datenbank.ts'
 
@@ -85,6 +85,40 @@ export async function spieleEin(e: Einspielergebnis): Promise<void> {
     if (alt && alt.id !== p.id) await vorgang('einstellungen', 'readwrite', (l) => l.delete(PLAN + alt.id))
     await speichereJahresplan(alt ? { ...p, protokoll: alt.protokoll, ...(alt.eingefrorenBis ? { eingefrorenBis: alt.eingefrorenBis } : {}) } : p)
   }
+}
+
+// ---------- Eine Reihe einspielen (J5) ----------
+export type Reiheneinspielung = {
+  datei: ReiheDatei
+  /** Plan der Klasse in diesem Schuljahr; null = keiner (Klasse fehlt oder noch kein Jahresplan) */
+  planId: string | null
+  /** Name der zugeordneten Klasse („7g2 Biologie“) oder die Bezeichnung aus der Datei */
+  klasse: string
+  /** Titel der Reihe, die ersetzt wird; null = kommt neu ans Ende */
+  ersetzt: string | null
+}
+export type Einspielung = ({ art: 'jahresplan' } & Einspielergebnis) | ({ art: 'reihe' } & Reiheneinspielung)
+
+/** Liest eine Datei für „Datei einspielen“: ganzer Jahresplan oder eine einzelne Reihe. Speichert nichts. */
+export async function leseEinspielDatei(inhalt: string): Promise<Einspielung> {
+  let roh: unknown
+  try { roh = JSON.parse(inhalt) } catch { throw new Error('Die Datei ist kein gültiges JSON.') }
+  const d = pruefeReiheDatei(roh)
+  if (!d) return { art: 'jahresplan', ...(await leseJahresplanDatei(inhalt)) }
+  const klassen = await ladeKlassen()
+  const treffer = findeKlassen(klassen, d.klasse, d.fach)
+  const k = treffer.length === 1 ? klassen.find((x) => x.id === treffer[0]) : undefined
+  const plan = k ? (await ladeJahresplaene()).find((p) => p.klasseId === k.id && p.schuljahr === d.schuljahr) : undefined
+  const ersetzt = plan ? fuegeReiheEin(plan, d).ersetzt : null
+  return { art: 'reihe', datei: d, planId: plan?.id ?? null, klasse: k ? klassenName(k) : d.klasse, ersetzt: ersetzt?.titel ?? null }
+}
+
+/** Setzt die Reihe in den gespeicherten Plan (frisch gelesen); die übrigen Reihen, Ausfälle und Notizen bleiben */
+export async function spieleReiheEin(e: Reiheneinspielung): Promise<void> {
+  if (!e.planId) throw new Error('Für diese Klasse gibt es in diesem Schuljahr noch keinen Jahresplan.')
+  const plan = (await ladeJahresplaene()).find((p) => p.id === e.planId)
+  if (!plan) throw new Error('Der Jahresplan ist nicht mehr da.')
+  await speichereJahresplan(fuegeReiheEin(plan, e.datei).plan)
 }
 
 // ---------- Rechnen für eine Klasse ----------

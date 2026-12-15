@@ -3,6 +3,13 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Jahresplanung Etappe J5: Reihenplanung übernehmen
+- **Beides (Lehrkraft):** Stichworte je Stunde auf der Seite bearbeiten **und** eine Reihe als Datei einspielen. Grund: Kleine Korrekturen gehen direkt, eine ausgearbeitete Reihenplanung (z. B. von Claude aus einem Entwurf) ersetzt nur diese Reihe statt den ganzen Klassenplan.
+- **Je Stunde nur Stichwort plus Verweis auf eine Stunde der Bibliothek (Lehrkraft)**, kein eigener Stundenentwurf im Jahresplan: Material liegt schon in der Bibliothek; doppelte Ablage vermeiden.
+- **`bibliothek` als optionales Feld in Version 1**, keine neue Version (wie `beginn`/`ende` in J4): alte Pläne bedeuten dasselbe. Ein älterer App-Stand verwirft das Feld.
+- **Ersetzen über `id` oder gleichen Titel**, Kennung bleibt: so bleiben eingefrorene Termine der Reihe zugeordnet. Verworfen: immer anhängen (doppelte Reihen) oder nur über `id` (Claude kennt die Kennungen aus der App nicht immer).
+- **Werte aus Eingabefeldern sofort lesen, nicht erst in der Warteschlange:** Gesteuerte Auswahlfelder springen bis zum Speichern zurück; dadurch gingen Farbe und „frühestens ab“ in J2 verloren (behoben).
+
 ## 2026-12-15 – Jahresplanung Etappe J4: Plan mitten im Schuljahr
 - **Ab heute planen statt rückwirkend (Lehrkraft):** Erledigte Reihen fehlen im Plan, `beginn` schließt frühere Termine aus. Grund: Rückwirkendes Verteilen in Curriculum-Reihenfolge würde beim Einspielen eine Vergangenheit einfrieren, die so nicht stattgefunden hat. Ohne `beginn` zählten die vergangenen Termine als Reserve.
 - **`beginn`/`ende` als optionale Felder in Version 1**, keine neue Version: alte Pläne bedeuten unverändert dasselbe (kein Umdeuten), und Pläne gab es bis dahin nur in Tests. Ein älterer App-Stand verwirft die Felder – deshalb erst veröffentlichen, dann die Datei einspielen.

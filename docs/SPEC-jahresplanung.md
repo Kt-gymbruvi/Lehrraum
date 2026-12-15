@@ -56,6 +56,7 @@ type Reihe = {
   kc: string[]                                    // KC-Abschnitte, z. B. „QP 1.1“
   ab?: string                                     // frühester Beginn (JJJJ-MM-TT), z. B. Exkursion im Frühsommer
   stichworte: string[]                            // optional je Stunde der Reihe
+  bibliothek?: string[]                           // je Stunde Kennung einer Stunde der Bibliothek, '' = keine (J5)
   quelle: 'arbeitsplan' | 'kc' | 'eigen'
 }
 ```
@@ -105,6 +106,13 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
   Bezeichnung für Biologie und Sport) und „7g2 Biologie“. Datei `jahresplan-2026-27.json` (nicht im Repository) für
   7g2, 7g3 (Rest 1. Halbjahr), 6g3 (2. Halbjahr) und 13 gA (QP3/QP4 bis zu den Osterferien) aus den schuleigenen
   Curricula; Ablauf für kommende Schuljahre in `ANLEITUNG-jahresplan.md`.
+- **J5 (umgesetzt 15.12.2026): Reihenplanung übernehmen.** Je Reihe Knopf „Stunden“: je Stunde ein Stichwort und
+  wahlweise eine Stunde aus der Bibliothek (Stunden desselben Fachs, sonst alle); beides erscheint in der Woche
+  („· Bibliothek: <Titel>“). Neue Datei `lehrraum/reihe-datei` (Version 1) mit genau einer Reihe für eine Klasse:
+  `{ schema, version: 1, schuljahr, klasse, fach, reihe }`; „Datei einspielen“ erkennt sie selbst. Sie ersetzt die
+  Reihe mit gleicher `id` oder gleichem Titel an ihrer Stelle (Kennung und – ohne Angabe – Farbe bleiben) oder kommt
+  ans Ende; übrige Reihen, Ausfälle und Notizen bleiben. Ohne Jahresplan der Klasse lässt sie sich nicht übernehmen.
+  Die verknüpfte Stunde an der Tafel einfügen kommt mit J3.
 
 ## Geklärt (Lehrkraft, 15.12.2026)
 1. **Ein Termin im Stundenplan = eine Einheit** im Stundenkonto (Doppelstunde bzw. 90-Minuten-Block; die Curricula

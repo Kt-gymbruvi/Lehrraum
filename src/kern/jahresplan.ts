@@ -12,6 +12,8 @@ import { istDatum, isoWoche, lerngruppeAm, planAm, type Stundenplan } from './st
 export const KALENDER_SCHEMA = 'lehrraum/kalender'
 export const JAHRESPLAN_SCHEMA = 'lehrraum/jahresplan'
 export const DATEI_SCHEMA = 'lehrraum/jahresplan-datei'
+export const REIHE_DATEI_SCHEMA = 'lehrraum/reihe-datei'
+const istBibId = (x: unknown): x is string => typeof x === 'string' && /^[0-9a-f]{8,64}$/.test(x)
 
 export type Ferien = { titel: string; von: string; bis: string }
 export type FreierTag = { datum: string; titel: string }
@@ -41,6 +43,8 @@ export type Reihe = {
   ab?: string
   /** optional je Stunde der Reihe */
   stichworte: string[]
+  /** optional je Stunde: Kennung einer Stunde aus der Bibliothek ('' = keine; J5) */
+  bibliothek?: string[]
   quelle: Quelle
 }
 export type Sonderart = 'klausur' | 'ausfall' | 'sonstiges'
@@ -114,12 +118,15 @@ function pruefeReihe(roh: unknown): Reihe | null {
   if (!titel || !(stunden >= 1 && stunden <= GRENZEN_PLAN.stunden)) return null
   const kc = (Array.isArray(roh.kc) ? roh.kc : []).map((k) => text(k, GRENZEN_PLAN.kc)).filter(Boolean).slice(0, GRENZEN_PLAN.kcJeReihe)
   const stichworte = (Array.isArray(roh.stichworte) ? roh.stichworte : []).map((s) => text(s, GRENZEN_PLAN.stichwort)).slice(0, Math.min(stunden, GRENZEN_PLAN.stichworte))
+  const bib = (Array.isArray(roh.bibliothek) ? roh.bibliothek : []).map((b) => (istBibId(b) ? b : '')).slice(0, Math.min(stunden, GRENZEN_PLAN.stichworte))
+  while (bib.length && !bib[bib.length - 1]) bib.pop()
   return {
     id: roh.id, titel, stunden,
     farbe: istFarbe(roh.farbe) ? roh.farbe.toLowerCase() : STANDARD_FARBE,
     kc: [...new Set(kc)],
     ...(istDatum(roh.ab) ? { ab: roh.ab } : {}),
     stichworte,
+    ...(bib.length ? { bibliothek: bib } : {}),
     quelle: roh.quelle === 'kc' || roh.quelle === 'eigen' ? roh.quelle : 'arbeitsplan',
   }
 }
@@ -190,6 +197,16 @@ type KlasseKurz = { id: string; bezeichnung: string; archiviert: boolean; fach?:
 const gleich = (a: string, b: string) => a.trim().toLocaleLowerCase('de') === b.trim().toLocaleLowerCase('de')
 
 /**
+ * Klassen zu einer Bezeichnung aus einer Datei: „7g2“ oder „7g2 Biologie“, nur nicht archivierte; gibt es die
+ * Bezeichnung mehrfach (Biologie und Sport), entscheidet das Fach. Zugeordnet wird nur bei genau einem Treffer.
+ */
+export function findeKlassen(klassen: readonly KlasseKurz[], klasse: string, fach: string): string[] {
+  const aktiv = klassen.filter((k) => !k.archiviert && (gleich(k.bezeichnung, klasse) || (!!k.fach && gleich(`${k.bezeichnung} ${k.fach}`, klasse))))
+  const mitFach = aktiv.length > 1 ? aktiv.filter((k) => !!k.fach && gleich(k.fach, fach)) : aktiv
+  return mitFach.map((k) => k.id)
+}
+
+/**
  * Ordnet die Pläne einer Datei den Klassen zu: über `klasseId`, sonst über die Bezeichnung (nur nicht archivierte,
  * nur eindeutig). Liefert fertige Pläne (leeres Protokoll) und die Bezeichnungen, die keiner Klasse zuzuordnen waren.
  */
@@ -198,10 +215,7 @@ export function ordneZu(datei: JahresplanDatei, klassen: readonly KlasseKurz[], 
   const offen: string[] = []
   for (const p of datei.plaene) {
     const { klasse, klasseId, ...rest } = p
-    // Bezeichnung („7g2“) oder Bezeichnung mit Fach („7g2 Biologie“); gibt es die Bezeichnung mehrfach (Biologie und Sport), entscheidet das Fach
-    const aktiv = klassen.filter((k) => !k.archiviert && (gleich(k.bezeichnung, klasse) || (!!k.fach && gleich(`${k.bezeichnung} ${k.fach}`, klasse))))
-    const mitFach = aktiv.length > 1 ? aktiv.filter((k) => !!k.fach && gleich(k.fach, rest.fach)) : aktiv
-    const treffer = klasseId && klassen.some((k) => k.id === klasseId) ? [klasseId] : mitFach.map((k) => k.id)
+    const treffer = klasseId && klassen.some((k) => k.id === klasseId) ? [klasseId] : findeKlassen(klassen, klasse, rest.fach)
     if (treffer.length !== 1) { offen.push(klasse); continue }
     plaene.push({ ...rest, klasseId: treffer[0], protokoll: {}, geaendertAm: jetzt })
   }
@@ -266,7 +280,7 @@ export function termine(plan: Jahresplan, kalender: Kalender, stundenplaene: rea
 }
 
 // ---------- Verteilen ----------
-export type Zuteilung = { termin: Termin; reiheId: string | null; nr: number; von: number; stichwort?: string }
+export type Zuteilung = { termin: Termin; reiheId: string | null; nr: number; von: number; stichwort?: string; bibliothek?: string }
 
 /**
  * Verteilt die Reihen der Reihe nach auf die Termine, die zählen. Eingefrorene Termine behalten ihre Reihe und
@@ -294,7 +308,8 @@ export function verteile(plan: Jahresplan, liste: readonly Termin[]): Zuteilung[
     const nr = (seit.get(reihe.id) ?? 0) + 1
     seit.set(reihe.id, nr)
     const stichwort = reihe.stichworte[nr - 1]
-    erg.push({ termin: t, reiheId: reihe.id, nr, von: reihe.stunden, ...(stichwort ? { stichwort } : {}) })
+    const bib = reihe.bibliothek?.[nr - 1]
+    erg.push({ termin: t, reiheId: reihe.id, nr, von: reihe.stunden, ...(stichwort ? { stichwort } : {}), ...(bib ? { bibliothek: bib } : {}) })
   }
   return erg
 }
@@ -398,7 +413,7 @@ export function uebertrageAufNachfolger(plaene: readonly Jahresplan[], nachfolge
 }
 
 // ---------- Bearbeiten (für die Oberfläche; jede Änderung setzt `geaendertAm`) ----------
-export type ReihenTeil = Partial<Pick<Reihe, 'titel' | 'stunden' | 'farbe' | 'kc' | 'ab' | 'stichworte'>>
+export type ReihenTeil = Partial<Pick<Reihe, 'titel' | 'stunden' | 'farbe' | 'kc' | 'ab' | 'stichworte' | 'bibliothek'>>
 
 /** Ändert eine Reihe; Werte werden geprüft wie beim Laden (leerer Titel und Stunden außerhalb 1–200 bleiben alt) */
 export function aendereReihe(plan: Jahresplan, id: string, teil: ReihenTeil, jetzt = new Date().toISOString()): Jahresplan {
@@ -410,6 +425,55 @@ export function aendereReihe(plan: Jahresplan, id: string, teil: ReihenTeil, jet
   })
   return { ...plan, reihen, geaendertAm: jetzt }
 }
+/** Setzt Stichwort und/oder Bibliotheksstunde der Stunde `nr` (ab 1) einer Reihe; '' bzw. null entfernt */
+export function setzeStunde(plan: Jahresplan, id: string, nr: number, teil: { stichwort?: string; bibliothek?: string | null }, jetzt = new Date().toISOString()): Jahresplan {
+  const r = plan.reihen.find((x) => x.id === id)
+  if (!r || !Number.isInteger(nr) || nr < 1 || nr > r.stunden) return plan
+  const neu: ReihenTeil = {}
+  if (teil.stichwort !== undefined) {
+    const s = Array.from({ length: Math.max(r.stichworte.length, nr) }, (_, i) => r.stichworte[i] ?? '')
+    s[nr - 1] = teil.stichwort
+    while (s.length && !s[s.length - 1].trim()) s.pop()
+    neu.stichworte = s
+  }
+  if (teil.bibliothek !== undefined) {
+    const b = Array.from({ length: Math.max(r.bibliothek?.length ?? 0, nr) }, (_, i) => r.bibliothek?.[i] ?? '')
+    b[nr - 1] = teil.bibliothek ?? ''
+    neu.bibliothek = b
+  }
+  return aendereReihe(plan, id, neu, jetzt)
+}
+
+// ---------- Reihe einspielen (Datei mit einer Reihe, J5) ----------
+export type ReiheDatei = { schema: typeof REIHE_DATEI_SCHEMA; version: 1; schuljahr: string; klasse: string; fach: string; reihe: Reihe; farbeAngegeben: boolean }
+
+/** Prüft eine Datei `lehrraum/reihe-datei` (eine Reihe für eine Klasse und ein Schuljahr) */
+export function pruefeReiheDatei(roh: unknown): ReiheDatei | null {
+  if (!istObjekt(roh) || roh.schema !== REIHE_DATEI_SCHEMA || roh.version !== 1 || !istSchuljahr(roh.schuljahr)) return null
+  const klasse = text(roh.klasse, 30)
+  const reihe = pruefeReihe(roh.reihe)
+  if (!klasse || !reihe) return null
+  return { schema: REIHE_DATEI_SCHEMA, version: 1, schuljahr: roh.schuljahr, klasse, fach: text(roh.fach, 40), reihe, farbeAngegeben: istObjekt(roh.reihe) && istFarbe(roh.reihe.farbe) }
+}
+
+/**
+ * Setzt eine eingespielte Reihe in den Plan: gleiche Kennung oder gleicher Titel ersetzt die bisherige Reihe an ihrer
+ * Stelle (Kennung bleibt – eingefrorene Termine zeigen weiter auf sie; ohne Farbe in der Datei bleibt die Farbe),
+ * sonst kommt sie ans Ende. Die übrigen Reihen bleiben unverändert.
+ */
+export function fuegeReiheEin(plan: Jahresplan, d: Pick<ReiheDatei, 'reihe' | 'farbeAngegeben'>, jetzt = new Date().toISOString()): { plan: Jahresplan; ersetzt: Reihe | null } {
+  const i = plan.reihen.findIndex((r) => r.id === d.reihe.id || gleich(r.titel, d.reihe.titel))
+  if (i < 0) {
+    if (plan.reihen.length >= GRENZEN_PLAN.reihen) return { plan, ersetzt: null }
+    const farbeFrei = d.farbeAngegeben ? d.reihe.farbe : STANDARD_FARBE
+    return { plan: { ...plan, reihen: [...plan.reihen, { ...d.reihe, farbe: farbeFrei }], geaendertAm: jetzt }, ersetzt: null }
+  }
+  const alt = plan.reihen[i]
+  const reihen = [...plan.reihen]
+  reihen[i] = { ...d.reihe, id: alt.id, farbe: d.farbeAngegeben ? d.reihe.farbe : alt.farbe }
+  return { plan: { ...plan, reihen, geaendertAm: jetzt }, ersetzt: alt }
+}
+
 /** Schiebt eine Reihe um `um` Plätze (−1 früher, +1 später) */
 export function verschiebeReihe(plan: Jahresplan, id: string, um: number, jetzt = new Date().toISOString()): Jahresplan {
   const i = plan.reihen.findIndex((r) => r.id === id)

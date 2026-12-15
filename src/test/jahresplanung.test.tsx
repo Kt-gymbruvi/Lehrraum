@@ -5,7 +5,8 @@ import App from '../App.tsx'
 import type { Jahresplan, Kalender, Reihe } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
-import { speichereKlasse } from '../speicher/datenbank.ts'
+import { neueBibStunde } from '../kern/bibliothek.ts'
+import { speichereBibStundeLokal, speichereKlasse } from '../speicher/datenbank.ts'
 import { ladeJahresplaene, merkeAusNotenbuch, speichereJahresplan, speichereKalender } from '../speicher/jahresplan.ts'
 
 // Unter Last (ganze Suite) braucht IndexedDB länger als die üblichen 1000 ms
@@ -123,6 +124,60 @@ describe('Jahresplanung – Seite', () => {
     await screen.findByText(/Noch kein Jahresplan/)
     fireEvent.change(screen.getByTestId('jahresplan-datei'), { target: { files: [new File(['{kaputt'], 'x.json')] } })
     expect(await screen.findByRole('alert')).toHaveTextContent('kein gültiges JSON')
+  })
+
+  it('plant die Stunden einer Reihe: Stichwort und Stunde aus der Bibliothek', async () => {
+    await vorbereiten()
+    const bib = neueBibStunde({ titel: 'Lungenmodell bauen', fach: 'Biologie', jahrgang: '9', format: '16:9', seiten: [{ id: 's1', elemente: [] }] })
+    await speichereBibStundeLokal(bib)
+    await speichereBibStundeLokal({ ...neueBibStunde({ titel: 'Sportstunde', fach: 'Sport', jahrgang: '9', format: '16:9', seiten: [{ id: 's1', elemente: [] }] }) })
+    zeige()
+    await screen.findByText(/Reihe r-a · Stunde 3\/3/)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stunden' })[0])
+    const liste = screen.getByRole('list', { name: 'Stunden von Reihe r-a planen' })
+    const feld = within(liste).getByRole('textbox', { name: 'Stichwort Stunde 3' })
+    fireEvent.change(feld, { target: { value: 'Atemmechanismus' } })
+    fireEvent.blur(feld)
+    expect(await screen.findByText(/Reihe r-a · Stunde 3\/3 · Atemmechanismus/)).toBeInTheDocument()
+    const wahl = within(screen.getByRole('list', { name: 'Stunden von Reihe r-a planen' })).getByRole('combobox', { name: 'Bibliothek Stunde 3' })
+    expect(within(wahl).queryByRole('option', { name: /Sportstunde/ })).toBeNull() // nur Stunden des Fachs
+    expect(within(wahl).getByRole('option', { name: /Lungenmodell/ })).toBeInTheDocument()
+    fireEvent.change(wahl, { target: { value: bib.id } })
+    expect(await screen.findByText(/Atemmechanismus · Bibliothek: Lungenmodell bauen/)).toBeInTheDocument()
+    expect((await ladeJahresplaene())[0].reihen[0]).toMatchObject({ stichworte: ['', '', 'Atemmechanismus'], bibliothek: ['', '', bib.id] })
+  })
+
+  it('speichert eine neue Farbe der Reihe (Wert wird vor dem Speichern festgehalten)', async () => {
+    await vorbereiten()
+    zeige()
+    await screen.findByText(/Reihe r-a · Stunde 3\/3/)
+    const wahl = screen.getByRole('combobox', { name: 'Farbe von Reihe r-a' }) as HTMLSelectElement
+    const neu = [...wahl.options].map((o) => o.value).find((v) => v !== wahl.value)!
+    fireEvent.change(wahl, { target: { value: neu } })
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].farbe).toBe(neu))
+    await waitFor(() => expect((screen.getByRole('combobox', { name: 'Farbe von Reihe r-a' }) as HTMLSelectElement).value).toBe(neu))
+  })
+
+  it('spielt eine einzelne Reihe ein: ersetzt nur diese Reihe, der Rest bleibt', async () => {
+    await vorbereiten()
+    zeige()
+    await screen.findByText(/Reihe r-a · Stunde 3\/3/)
+    const inhalt = JSON.stringify({ schema: 'lehrraum/reihe-datei', version: 1, schuljahr: '2026/27', klasse: '9a', fach: 'Biologie',
+      reihe: { id: 'r-x', titel: 'Reihe r-b', stunden: 2, stichworte: ['Mikroskop', 'Zellen zeichnen'] } })
+    fireEvent.change(screen.getByTestId('jahresplan-datei'), { target: { files: [new File([inhalt], 'reihe.json')] } })
+    const karte = await screen.findByRole('region', { name: 'Datei einspielen' })
+    expect(within(karte).getByText(/Ersetzt die Reihe „Reihe r-b“ an ihrer Stelle/)).toBeInTheDocument()
+    fireEvent.click(within(karte).getByRole('button', { name: 'Übernehmen' }))
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Datei einspielen' })).toBeNull())
+    const [p] = await ladeJahresplaene()
+    expect(p.reihen.map((r) => [r.id, r.stunden, r.stichworte])).toEqual([['r-a', 3, []], ['r-b', 2, ['Mikroskop', 'Zellen zeichnen']]])
+    // Ohne Jahresplan für die Klasse: Hinweis, Übernehmen gesperrt
+    fireEvent.change(screen.getByTestId('jahresplan-datei'), { target: { files: [new File([inhalt.replace('"9a"', '"5c"')], 'reihe.json')] } })
+    const karte2 = await screen.findByRole('region', { name: 'Datei einspielen' })
+    expect(within(karte2).getByText(/gibt es in 2026\/27 keinen Jahresplan/)).toBeInTheDocument()
+    expect(within(karte2).getByRole('button', { name: 'Übernehmen' })).toBeDisabled()
+    fireEvent.click(within(karte2).getByRole('button', { name: 'Abbrechen' }))
+    expect(await screen.findByRole('button', { name: 'Fällt aus' })).toBeInTheDocument()
   })
 
   it('ist von „Meine Klassen“ aus erreichbar', async () => {

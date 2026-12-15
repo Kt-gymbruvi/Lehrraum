@@ -279,3 +279,43 @@
     justify-content: flex-start;
   }
 }
+
+/* Stunden einer Reihe planen: Stichwort und Stunde aus der Bibliothek je Termin */
+.jp-stundenliste {
+  flex-basis: 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0 0 3.25rem;
+  display: grid;
+  gap: 0.4rem;
+}
+.jp-stundenliste li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jp-nr {
+  min-width: 2rem;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+.jp-stundenliste input {
+  flex: 2 1 16rem;
+}
+.jp-stundenliste select {
+  flex: 1 1 12rem;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--linie);
+  background: var(--umgebung);
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+}
+@media (max-width: 40rem) {
+  .jp-stundenliste {
+    padding-left: 0;
+  }
+}

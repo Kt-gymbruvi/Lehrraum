@@ -2,7 +2,7 @@
 // Halbjahreswechsel, Einspielen und Speichern auf dem Gerät (SPEC-jahresplanung).
 import { describe, expect, it } from 'vitest'
 import {
-  aendereReihe, entferneReihe, friereEin, istFrei, kcOhneReihe, kennungenMitVorgaengern, markiere, montagVon, neueReihe, notiere, ordneZu, verschiebeReihe, wochen, pruefeJahresplan, pruefeJahresplanDatei,
+  aendereReihe, entferneReihe, fuegeReiheEin, pruefeReiheDatei, setzeStunde, friereEin, istFrei, kcOhneReihe, kennungenMitVorgaengern, markiere, montagVon, neueReihe, notiere, ordneZu, verschiebeReihe, wochen, pruefeJahresplan, pruefeJahresplanDatei,
   pruefeKalender, stand, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type Reihe,
 } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
@@ -200,6 +200,41 @@ describe('Jahresplan – Beginn und Zuordnung nach Fach', () => {
     const { plaene, offen } = ordneZu(datei, klassen)
     expect(plaene.map((p) => [p.id, p.klasseId])).toEqual([['p-1', 'k-bio'], ['p-2', 'k-6']])
     expect(offen).toEqual(['5a'])
+  })
+})
+
+describe('Jahresplan – Stunden einer Reihe und Reihe einspielen (J5)', () => {
+  const bibA = 'aaaaaaaaaaaaaaaaaaaaaaaa'
+  it('setzt Stichwort und Bibliotheksstunde je Stunde; Verteilen gibt beides weiter', () => {
+    let p = plan([reihe('r-a', 3)])
+    p = setzeStunde(p, 'r-a', 2, { stichwort: 'Enzyme' })
+    expect(p.reihen[0].stichworte).toEqual(['', 'Enzyme'])
+    p = setzeStunde(p, 'r-a', 3, { bibliothek: bibA })
+    expect(p.reihen[0].bibliothek).toEqual(['', '', bibA])
+    expect(setzeStunde(p, 'r-a', 4, { stichwort: 'zu weit' })).toBe(p) // nur Stunden der Reihe
+    expect(pruefeJahresplan({ ...p, reihen: [{ ...p.reihen[0], bibliothek: ['kaputt!', bibA] }] })!.reihen[0].bibliothek).toEqual(['', bibA])
+    const z = verteile(p, termine(p, kalender, stundenplan, nb1))
+    expect(z.slice(0, 3).map((x) => [x.stichwort, x.bibliothek])).toEqual([[undefined, undefined], ['Enzyme', undefined], [undefined, bibA]])
+    // Leeren entfernt wieder
+    p = setzeStunde(setzeStunde(p, 'r-a', 2, { stichwort: ' ' }), 'r-a', 3, { bibliothek: null })
+    expect(p.reihen[0].stichworte).toEqual([])
+    expect(pruefeJahresplan(p)!.reihen[0].bibliothek).toBeUndefined()
+  })
+
+  it('prüft eine Reihe-Datei und ersetzt über Kennung oder Titel, sonst neu ans Ende', () => {
+    const roh = { schema: 'lehrraum/reihe-datei', version: 1, schuljahr: '2026/27', klasse: '7g2', fach: 'Biologie', reihe: { id: 'r-neu', titel: 'reihe R-B', stunden: 2, stichworte: ['eins', 'zwei'] } }
+    const d = pruefeReiheDatei(roh)!
+    expect(d).toMatchObject({ klasse: '7g2', farbeAngegeben: false, reihe: { stunden: 2, stichworte: ['eins', 'zwei'] } })
+    expect(pruefeReiheDatei({ ...roh, schema: 'lehrraum/jahresplan-datei' })).toBeNull()
+    expect(pruefeReiheDatei({ ...roh, reihe: { id: 'r-x', titel: '', stunden: 2 } })).toBeNull()
+    const p = plan([reihe('r-a', 3), { ...reihe('r-b', 5), farbe: '#ad1457' }, reihe('r-c', 1)])
+    const { plan: q, ersetzt } = fuegeReiheEin(p, d)
+    expect(ersetzt?.id).toBe('r-b')
+    expect(q.reihen.map((r) => [r.id, r.stunden, r.farbe])).toEqual([['r-a', 3, '#0f5c47'], ['r-b', 2, '#ad1457'], ['r-c', 1, '#0f5c47']]) // Kennung und Farbe bleiben
+    const neu = fuegeReiheEin(p, pruefeReiheDatei({ ...roh, reihe: { ...roh.reihe, titel: 'Ganz neu', farbe: '#00838F' } })!)
+    expect(neu.ersetzt).toBeNull()
+    expect(neu.plan.reihen.map((r) => r.id)).toEqual(['r-a', 'r-b', 'r-c', 'r-neu'])
+    expect(neu.plan.reihen[3].farbe).toBe('#00838f')
   })
 })
 

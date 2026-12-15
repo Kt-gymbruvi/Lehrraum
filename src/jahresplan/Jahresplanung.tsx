@@ -4,17 +4,18 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  aendereReihe, entferneReihe, markiere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  aendereReihe, entferneReihe, markiere, setzeStunde, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
 import { neueId } from '../kern/modell.ts'
 import { isoWoche } from '../kern/stundenplan.ts'
 import { gleicheAb } from '../speicher/abgleich.ts'
-import { ladeKlassen } from '../speicher/datenbank.ts'
+import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
+import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAusNotenbuch, ladeJahresplaene, leseJahresplanDatei, rechne, speichereJahresplan, spieleEin,
-  type AusNotenbuch, type Einspielergebnis, type Wochenstand,
+  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
+  type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
@@ -39,7 +40,8 @@ export default function Jahresplanung() {
   const [fehler, setFehler] = useState('')
   const [heute] = useState(heuteISO)
   const [montag, setMontag] = useState(() => montagVon(heuteISO()))
-  const [einspielen, setEinspielen] = useState<Einspielergebnis | null>(null)
+  const [einspielen, setEinspielen] = useState<Einspielung | null>(null)
+  const [bibliothek, setBibliothek] = useState<BibStunde[]>([])
   const [notizOffen, setNotizOffen] = useState<string | null>(null)
   const [notizText, setNotizText] = useState('')
   const datei = useRef<HTMLInputElement>(null)
@@ -67,6 +69,7 @@ export default function Jahresplanung() {
       liste.sort((a, b) => (a.klasse ? klassenName(a.klasse) : '').localeCompare(b.klasse ? klassenName(b.klasse) : '', 'de', { numeric: true }))
       setEintraege(liste)
       setNb(aus)
+      setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
     } catch {
       setFehler('Der Speicher dieses Geräts lässt sich nicht lesen.')
     }
@@ -106,7 +109,7 @@ export default function Jahresplanung() {
     if (!f) return
     setFehler('')
     try {
-      setEinspielen(await leseJahresplanDatei(await f.text()))
+      setEinspielen(await leseEinspielDatei(await f.text()))
     } catch (err) {
       setFehler(err instanceof Error ? err.message : 'Die Datei lässt sich nicht lesen.')
     }
@@ -116,11 +119,12 @@ export default function Jahresplanung() {
     const e = einspielen
     await inReihe(async () => {
       try {
-        await spieleEin(e)
+        if (e.art === 'reihe') await spieleReiheEin(e)
+        else await spieleEin(e)
         setEinspielen(null)
         await ladenJetzt()
-      } catch {
-        setFehler('Das Einspielen hat nicht geklappt.')
+      } catch (err) {
+        setFehler(err instanceof Error && e.art === 'reihe' ? err.message : 'Das Einspielen hat nicht geklappt.')
       }
     })
   }
@@ -134,6 +138,7 @@ export default function Jahresplanung() {
   const wechsel = (nb?.stundenplaene ?? []).find((p) => p.ab && p.ab >= montag && p.ab <= sonntag)
   const naechsterWechsel = (nb?.stundenplaene ?? []).find((p) => p.ab && p.ab > heute)
 
+  const bibTitel = (id: string) => bibliothek.find((b) => b.id === id)?.titel ?? ''
   const reiheVon = (p: Jahresplan, id: string | null) => (id ? p.reihen.find((r) => r.id === id) : undefined)
 
   const terminZeile = ({ e, z }: { e: Eintrag; z: Zuteilung }) => {
@@ -161,8 +166,7 @@ export default function Jahresplanung() {
           ) : r ? (
             <span>
               <i className="jp-punkt" style={{ background: r.farbe }} aria-hidden="true" />
-              {r.titel} · Stunde {z.nr}/{z.von}
-              {z.stichwort ? ` · ${z.stichwort}` : ''}
+              {`${r.titel} · Stunde ${z.nr}/${z.von}${z.stichwort ? ` · ${z.stichwort}` : ''}${z.bibliothek && bibTitel(z.bibliothek) ? ` · Bibliothek: ${bibTitel(z.bibliothek)}` : ''}`}
             </span>
           ) : (
             <span>Reserve</span>
@@ -235,11 +239,24 @@ export default function Jahresplanung() {
         )}
         {einspielen && (
           <section className="klassen-karte jp-einspielen" aria-label="Datei einspielen">
-            <h2>{`Jahresplan ${einspielen.kalender.schuljahr} einspielen`}</h2>
-            <p>{einspielText(einspielen)}</p>
-            {einspielen.offen.length > 0 && <p className="fehler">{`Ohne passende Klasse (Bezeichnung wie in „Meine Klassen“?): ${einspielen.offen.join(', ')}`}</p>}
+            {einspielen.art === 'reihe' ? (
+              <>
+                <h2>{`Reihe „${einspielen.datei.reihe.titel}“ einspielen`}</h2>
+                {einspielen.planId ? (
+                  <p>{`${einspielen.klasse}, ${einspielen.datei.schuljahr}: ${einspielen.datei.reihe.stunden} ${einspielen.datei.reihe.stunden === 1 ? 'Stunde' : 'Stunden'} mit ${einspielen.datei.reihe.stichworte.filter(Boolean).length} Stichworten. ${einspielen.ersetzt ? `Ersetzt die Reihe „${einspielen.ersetzt}“ an ihrer Stelle.` : 'Kommt als neue Reihe ans Ende.'} Die übrigen Reihen, Ausfälle und Notizen bleiben.`}</p>
+                ) : (
+                  <p className="fehler">{`Für „${einspielen.klasse}“ gibt es in ${einspielen.datei.schuljahr} keinen Jahresplan (oder die Klasse ist nicht eindeutig). Erst den Jahresplan einspielen.`}</p>
+                )}
+              </>
+            ) : (
+              <>
+                <h2>{`Jahresplan ${einspielen.kalender.schuljahr} einspielen`}</h2>
+                <p>{einspielText(einspielen)}</p>
+                {einspielen.offen.length > 0 && <p className="fehler">{`Ohne passende Klasse (Bezeichnung wie in „Meine Klassen“?): ${einspielen.offen.join(', ')}`}</p>}
+              </>
+            )}
             <div className="reihe">
-              <button type="button" className="f-knopf haupt" onClick={() => void uebernehmen()}>
+              <button type="button" className="f-knopf haupt" disabled={einspielen.art === 'reihe' && !einspielen.planId} onClick={() => void uebernehmen()}>
                 Übernehmen
               </button>
               <button type="button" className="f-knopf" onClick={() => setEinspielen(null)}>
@@ -292,7 +309,7 @@ export default function Jahresplanung() {
             <section aria-labelledby="jp-reihen-titel">
               <h2 id="jp-reihen-titel">Reihen</h2>
               {eintraege.map((e) => (
-                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} />
+                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} bibliothek={bibliothek} />
               ))}
             </section>
             <p className="hinweis fuss">
@@ -367,13 +384,17 @@ function Band({ e, heute }: { e: Eintrag; heute: string }) {
 const stundenVon = (q: Jahresplan, r: Reihe) => q.reihen.find((x) => x.id === r.id)?.stunden ?? r.stunden
 const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | undefined => (id ? p.reihen.find((r) => r.id === id) : undefined)
 
-function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void }) {
+function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[] }) {
   const [loeschen, setLoeschen] = useState<string | null>(null)
+  const [stundenOffen, setStundenOffen] = useState<string | null>(null)
   const p = e.plan
   const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
   const gehalten = new Map<string, number>()
   for (const z of e.rechnung?.zuteilung ?? []) if (z.reiheId && z.termin.status === 'gehalten' && z.termin.datum < heute) gehalten.set(z.reiheId, (gehalten.get(z.reiheId) ?? 0) + 1)
   const s = e.rechnung ? stand(p, e.rechnung.zuteilung, heute) : null
+  // Stunden der Bibliothek zum Verknüpfen: zuerst die des Fachs; gibt es dort keine, alle
+  const imFach = bibliothek.filter((b) => b.fach.trim().toLowerCase() === p.fach.trim().toLowerCase())
+  const zurWahl = imFach.length ? imFach : bibliothek
   return (
     <details className="klassen-karte jp-reihen">
       <summary>
@@ -387,14 +408,20 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (f:
       <ol>
         {p.reihen.map((r, i) => (
           <li key={r.id} className={'jp-reihe' + (s?.passtNicht.includes(r.id) ? ' passt-nicht' : '')}>
-            <select aria-label={`Farbe von ${r.titel}`} className="jp-farbe" value={r.farbe} style={{ background: r.farbe }} onChange={(ev) => aendere((q) => aendereReihe(q, r.id, { farbe: ev.target.value }))}>
+            <select aria-label={`Farbe von ${r.titel}`} className="jp-farbe" value={r.farbe} style={{ background: r.farbe }} onChange={(ev) => {
+              const farbe = ev.target.value
+              aendere((q) => aendereReihe(q, r.id, { farbe }))
+            }}>
               {[...new Set([r.farbe, ...PALETTE.map((f) => f.wert.toLowerCase())])].map((f) => (
                 <option key={f} value={f}>
                   {PALETTE.find((x) => x.wert.toLowerCase() === f)?.name ?? f}
                 </option>
               ))}
             </select>
-            <input aria-label="Titel der Reihe" className="jp-titel" defaultValue={r.titel} maxLength={80} onBlur={(ev) => ev.target.value.trim() !== r.titel && aendere((q) => aendereReihe(q, r.id, { titel: ev.target.value }))} />
+            <input aria-label="Titel der Reihe" className="jp-titel" defaultValue={r.titel} maxLength={80} onBlur={(ev) => {
+              const titel = ev.target.value
+              if (titel.trim() !== r.titel) aendere((q) => aendereReihe(q, r.id, { titel }))
+            }} />
             <span className="jp-stunden" role="group" aria-label={`Stunden von ${r.titel}`}>
               <button type="button" className="f-knopf" aria-label="Eine Stunde weniger" disabled={r.stunden <= 1} onClick={() => aendere((q) => aendereReihe(q, r.id, { stunden: stundenVon(q, r) - 1 }))}>
                 −
@@ -407,12 +434,21 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (f:
                 +
               </button>
             </span>
-            <input aria-label={`KC-Bezug von ${r.titel}`} className="jp-kc" placeholder="KC, z. B. QP 1.1" defaultValue={r.kc.join(', ')} onBlur={(ev) => ev.target.value !== r.kc.join(', ') && aendere((q) => aendereReihe(q, r.id, { kc: ev.target.value.split(',').map((x) => x.trim()).filter(Boolean) }))} />
+            <input aria-label={`KC-Bezug von ${r.titel}`} className="jp-kc" placeholder="KC, z. B. QP 1.1" defaultValue={r.kc.join(', ')} onBlur={(ev) => {
+              const wert = ev.target.value
+              if (wert !== r.kc.join(', ')) aendere((q) => aendereReihe(q, r.id, { kc: wert.split(',').map((x) => x.trim()).filter(Boolean) }))
+            }} />
             <label className="jp-ab">
               frühestens
-              <input type="date" value={r.ab ?? ''} onChange={(ev) => aendere((q) => aendereReihe(q, r.id, { ab: ev.target.value }))} />
+              <input type="date" value={r.ab ?? ''} onChange={(ev) => {
+                const ab = ev.target.value
+                aendere((q) => aendereReihe(q, r.id, { ab }))
+              }} />
             </label>
             <span className="reihe klein">
+              <button type="button" className="f-knopf" aria-expanded={stundenOffen === r.id} onClick={() => setStundenOffen(stundenOffen === r.id ? null : r.id)}>
+                Stunden
+              </button>
               <button type="button" className="f-knopf" aria-label={`${r.titel} früher`} disabled={i === 0} onClick={() => aendere((q) => verschiebeReihe(q, r.id, -1))}>
                 <Symbol name="hoch" />
               </button>
@@ -429,6 +465,44 @@ function Reihen({ e, heute, aendere }: { e: Eintrag; heute: string; aendere: (f:
                 </button>
               )}
             </span>
+            {stundenOffen === r.id && (
+              <ol className="jp-stundenliste" aria-label={`Stunden von ${r.titel} planen`}>
+                {Array.from({ length: r.stunden }, (_, j) => {
+                  const nr = j + 1
+                  const bib = r.bibliothek?.[j] ?? ''
+                  const fehlt = bib && !bibliothek.some((b) => b.id === bib)
+                  return (
+                    <li key={nr}>
+                      <span className="jp-nr">{nr}.</span>
+                      <input
+                        key={r.stichworte[j] ?? ''}
+                        aria-label={`Stichwort Stunde ${nr}`}
+                        defaultValue={r.stichworte[j] ?? ''}
+                        maxLength={120}
+                        placeholder="Stichwort der Stunde"
+                        onBlur={(ev) => {
+                          const wert = ev.target.value
+                          if (wert.trim() !== (r.stichworte[j] ?? '')) aendere((q) => setzeStunde(q, r.id, nr, { stichwort: wert }))
+                        }}
+                      />
+                      <select aria-label={`Bibliothek Stunde ${nr}`} value={bib} onChange={(ev) => {
+                          const wert = ev.target.value || null // sofort lesen: die gesteuerte Auswahl springt bis zum Speichern zurück
+                          aendere((q) => setzeStunde(q, r.id, nr, { bibliothek: wert }))
+                        }}>
+                        <option value="">Keine Stunde aus der Bibliothek</option>
+                        {fehlt && <option value={bib}>(gelöscht oder nicht auf diesem Gerät)</option>}
+                        {zurWahl.map((b) => (
+                          <option key={b.id} value={b.id}>
+                            {b.titel}
+                            {b.jahrgang ? ` (${b.jahrgang})` : ''}
+                          </option>
+                        ))}
+                      </select>
+                    </li>
+                  )
+                })}
+              </ol>
+            )}
           </li>
         ))}
       </ol>

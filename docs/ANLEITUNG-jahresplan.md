@@ -41,3 +41,15 @@ Die Datei gehört **nicht** ins Repository (öffentlich); sie geht nur an die Le
 ```
 Zugeordnet wird beim Einspielen über `klasse` (Bezeichnung, bei mehreren gleichen über `fach`); ein Plan derselben
 Klasse und desselben Schuljahrs wird ersetzt, Ausfälle und Notizen bleiben.
+
+## Eine Reihe übernehmen (Etappe J5)
+Kleine Änderungen direkt auf der Seite: „Reihen“ aufklappen → „Stunden“ → je Stunde Stichwort und wahlweise eine Stunde
+aus der Bibliothek. Eine ausgearbeitete Reihenplanung erzeugt Claude als Datei `reihe-<klasse>-<titel>.json`:
+```json
+{ "schema": "lehrraum/reihe-datei", "version": 1, "schuljahr": "2026/27", "klasse": "7g2", "fach": "Biologie",
+  "reihe": { "id": "r-ernaehrung", "titel": "Ernährung und Verdauung", "stunden": 4, "kc": ["FW SE 4.2"],
+             "stichworte": ["Nährstoffe", "Nachweisreaktionen", "Verdauungsorgane", "Enzyme"], "quelle": "arbeitsplan" } }
+```
+`farbe` darf fehlen (dann bleibt die bisherige). Einspielen über „Datei einspielen“: gleiche `id` oder gleicher Titel
+ersetzt die Reihe an ihrer Stelle, sonst kommt sie ans Ende. Die Klasse braucht dafür schon einen Jahresplan.
+Verweise auf die Bibliothek setzt die Lehrkraft auf der Seite (Claude kennt die Kennungen nicht).
