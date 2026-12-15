@@ -38,7 +38,6 @@ type Jahresplan = {                     // je Klasse und Schuljahr
   schema: 'lehrraum/jahresplan'; version: 1
   id: string; schuljahr: string; klasseId: string
   fach: string; jahrgang: string; niveau?: 'gA' | 'eA'
-  stundenJeTermin: 1 | 2                // Doppelstunde = 2 Unterrichtsstunden (offene Frage 1)
   reihen: Reihe[]
   sondertermine: { datum: string; titel: string; art: 'klausur' | 'ausfall' | 'sonstiges' }[]
   protokoll: Record<string, { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string }>
@@ -48,7 +47,7 @@ type Jahresplan = {                     // je Klasse und Schuljahr
 }
 
 type Reihe = {
-  id: string; titel: string; stunden: number      // Stundenkonto
+  id: string; titel: string; stunden: number      // Stundenkonto in Terminen (Doppelstunden)
   farbe: string                                   // aus der Palette
   kc: string[]                                    // KC-Abschnitte, z. B. „QP 1.1“
   ab?: string                                     // frühester Beginn (JJJJ-MM-TT), z. B. Exkursion im Frühsommer
@@ -61,8 +60,7 @@ type Reihe = {
 - **Termine:** Stundenplan der Klasse (Notenbuch-Lerngruppe über `herkunft.notenbuch`, gerade/ungerade ISO-Woche wie
   in `gemeinsam/stundenplan.js` der Startseite) über das Schuljahr, ohne Ferien, freie Tage und Sondertermine
   „ausfall“/„klausur“. Vergangene Termine aus dem Protokoll statt aus dem Stundenplan.
-- **Verteilen:** Reihen in ihrer Reihenfolge auf die Termine, `ab` wird beachtet; ein Termin mit 2 Stunden kann zwei
-  Reihen teilen.
+- **Verteilen:** Reihen in ihrer Reihenfolge auf die Termine, `ab` wird beachtet.
 - **Stand:** je Klasse „Stunde 5/18 in Ökologie“, verfügbare gegen geplante Stunden (Reserve oder Rückstand).
 - **KC-Abdeckung:** KC-Abschnitte ohne Reihe (für Sek II aus `kc-biologie.js` der Startseite).
 
@@ -87,8 +85,11 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
   Feiertage, bewegliche Ferientage der Schule), Plan aus dem Arbeitsplan erzeugen, Ablauf für kommende Schuljahre als
   Anleitung festhalten.
 
-## Offene Fragen (vor J1 als Auswahlfragen klären)
-1. Zählt ein Termin im Stundenplan (Doppelstunde) als 2 Unterrichtsstunden, wie im Arbeitsplan gerechnet?
-2. Reserve: wie viel Puffer soll der erzeugte Plan lassen (Vorschlag 15 %)?
-3. Klausuren in Sek II: fest eintragen oder als Sondertermine nachpflegen?
-4. Ändert sich der Stundenplan zum Halbjahr? Dann muss das Notenbuch rechtzeitig umgestellt werden.
+## Geklärt (Lehrkraft, 15.12.2026)
+1. **Ein Termin im Stundenplan = eine Einheit** im Stundenkonto (der Arbeitsplan rechnet in Doppelstunden bzw.
+   90-Minuten-Blöcken). `stundenJeTermin` entfällt; Stundenkonten und „Stunde x/y“ zählen Termine.
+2. **Reserve 15 %** im erzeugten Plan; die App zeigt Reserve/Rückstand laufend an.
+3. **Klausuren nachpflegen** als Sondertermine, sobald der Klausurplan steht; nicht in der ersten Datei.
+4. **Der Stundenplan ändert sich meist zum Halbjahr.** Vergangene Termine sind im Protokoll eingefroren; ab dem
+   Wechsel gilt der neue Stundenplan aus dem Notenbuch. Hinweis in der Wochenansicht, wenn der Stundenplan sich
+   geändert hat und die Zuordnung Termin → Klasse neu ist.
