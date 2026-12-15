@@ -41,8 +41,10 @@ type Jahresplan = {                     // je Klasse und Schuljahr
   reihen: Reihe[]
   sondertermine: { datum: string; titel: string; art: 'klausur' | 'ausfall' | 'sonstiges' }[]
   protokoll: Record<string, { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string }>
-                                        // Schlüssel „JJJJ-MM-TT#<Stundenplanplatz>“: vergangene Termine
-                                        // eingefroren, damit ein neuer Stundenplan (Halbjahr) nichts rückwirkend ändert
+                                        // Schlüssel „JJJJ-MM-TT#<Platz>“ (Platz 0 = 1./2. Stunde): vergangene Termine
+                                        // eingefroren, damit ein neuer Stundenplan (Halbjahr) nichts rückwirkend ändert;
+                                        // „ausgefallen“ auch für künftige Termine
+  eingefrorenBis?: string               // bis hier gilt nur das Protokoll (umgesetzt in J1)
   geaendertAm: string
 }
 
@@ -55,6 +57,12 @@ type Reihe = {
   quelle: 'arbeitsplan' | 'kc' | 'eigen'
 }
 ```
+
+**Datei (umgesetzt in J1):** `{ schema: 'lehrraum/jahresplan-datei', version: 1, kalender, plaene }`; ein Plan in der
+Datei hat statt `klasseId` die Bezeichnung `klasse` (z. B. „Q1 Bio“, Claude kennt die Kennungen nicht) und kein
+Protokoll. Beim Einspielen wird über die Bezeichnung zugeordnet (Groß-/Kleinschreibung egal, nur nicht archivierte,
+nur eindeutig); nicht Zuordenbares wird gemeldet. Ein Plan ersetzt den bisherigen derselben Klasse und desselben
+Schuljahrs, das Protokoll bleibt.
 
 ## Rechnen (`src/kern/jahresplan.ts`, ohne Browser getestet)
 - **Termine:** Stundenplan der Klasse (Notenbuch-Lerngruppe über `herkunft.notenbuch`, gerade/ungerade ISO-Woche wie
@@ -80,7 +88,10 @@ Auf dem Gerät im Lager `einstellungen` (`jahresplan:<Kennung>`, `kalender:<Schu
 ## Etappen
 - **Vorher N1/N2** (`SPEC-auszug-namen-v2.md`): Leser für Auszug Version 2 in Startseite und Lehrraum, dann das
   Notenbuch mit Stundenplänen „gültig ab“ und `vorgaenger`.
-- **J1:** Modell, Prüfung, Termine, Verteilen, Nachrücken, Stand, KC-Abdeckung in `kern/` mit Tests; Einspielen.
+- **J1 (umgesetzt 15.12.2026):** Modell, Prüfung, Termine, Verteilen, Nachrücken, Einfrieren, Stand, KC-Abdeckung,
+  Übertrag beim Halbjahreswechsel in `kern/jahresplan.ts`; Speichern, Einspielen (lesen und übernehmen) und Rechnen je
+  Klasse in `speicher/jahresplan.ts`; der Abgleich merkt Stundenpläne und Vorgänger aus dem Auszug. Noch ohne
+  Oberfläche – der Knopf zum Einspielen kommt mit J2.
 - **J2:** Ansichten Jahresband und Woche, Reihen bearbeiten, Termin ausgefallen.
 - **J3:** Abgleich, Thema auf der Startseite und an der Tafel.
 - **J4 (Inhalt):** KC Biologie Sek I erfassen, Kalender 2026/27 (Ferien Niedersachsen aus amtlicher Quelle,

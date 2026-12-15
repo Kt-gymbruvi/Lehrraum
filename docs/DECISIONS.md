@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-15 – Jahresplanung Etappe J1: Datei und Einfrieren
+- **Datei nennt die Klasse beim Namen** (`klasse: "Q1 Bio"`), weil Claude die Kennungen der Klassen nicht kennt; zugeordnet wird beim Einspielen eindeutig über die Bezeichnung, der Rest wird gemeldet. Verworfen: Kennungen in die Datei (müssten erst aus der App herauskopiert werden).
+- **Einfrieren bis gestern mit `eingefrorenBis`** statt nur einzelner Protokolleinträge: so ist auch ein Tag ohne Termin eindeutig „vorbei“, und ein später geänderter Stundenplan ändert die Vergangenheit nicht. Eingefrorene Termine behalten ihre Reihe, auch wenn die Reihen später umgeordnet werden.
+- **Sondertermine „ausfall“/„klausur“ gelten für den ganzen Tag** der Klasse; „sonstiges“ ist nur ein Hinweis. Ausfall einzelner Termine (auch künftiger) steht im Protokoll.
+
 ## 2026-12-15 – Auszug „namen“ Version 2 (SPEC-auszug-namen-v2, Entwurf; Entscheidungen der Lehrkraft)
 - **Stundenpläne mit „gültig ab“** im Notenbuch (aktueller und höchstens ein kommender, vergangene des Schuljahrs unsichtbar im Auszug); Startseite und Lehrraum wählen mit derselben Regel `planAm`. Grund: Halbjahreswechsel ohne Widerspruch zwischen den Apps und mit richtiger Vorschau. Verworfen: nur ein Plan wie bisher (Vorschau aufs 2. Halbjahr falsch), beliebiger Verlauf mit Oberfläche (zu viel Notenbuch-Oberfläche).
 - **`vorgaenger` im Auszug:** „Als neues Halbjahr kopieren“ vergibt eine neue Kennung; Jahresplan und Protokoll folgen dem Vorgänger. **Die Tafel nicht** – neue, leere Tafel wie heute. Verworfen: von Hand neu verknüpfen.

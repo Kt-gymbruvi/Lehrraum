@@ -19,6 +19,7 @@ import {
 } from '../kern/klassen.ts'
 import { b64, entschluessele, neuesSalz, unb64, verschluessele } from '../kern/tresor.ts'
 import { ladeKlassen, loescheKlasse, speichereKlasse, vorgang } from './datenbank.ts'
+import { merkeAusNotenbuch } from './jahresplan.ts'
 import { basisAus, ladeBund, loescheBund, schluesselAus, speichereBund, type Bund } from './schluesselbund.ts'
 import { istAngemeldet, ladeTresor, loescheTafelZeile, serverVorhanden, sitzungGespeichert, speichereTresor, TresorKonflikt, type TresorArt, type TresorZeile } from './server.ts'
 
@@ -199,11 +200,13 @@ async function einmal(): Promise<void> {
       const [namenZeile, klassenZeile] = await Promise.all([ladeTresor('namen'), ladeTresor('klassen')])
       // Namensliste des Notenbuchs (fehlt sie, bleibt alles, wie es ist). Sie gilt: Passt der Bund nicht, ist er veraltet.
       let notenbuch: NotenbuchKlasse[] | null = null
+      let auszugNotenbuch: unknown = null
       if (namenZeile) {
         const inhalt = await oeffne(namenZeile, bund)
         if (inhalt === undefined) throw new Gesperrt()
         notenbuch = pruefeNamensliste(inhalt)
         if (!notenbuch) console.warn('Namensliste des Notenbuchs nicht lesbar')
+        else auszugNotenbuch = inhalt
       }
       // Klassen der anderen Geräte. Passen sie nicht, obwohl die Namensliste passt, wurde das Passwort im Notenbuch
       // geändert: dann gilt der Stand dieses Geräts und der Tresor wird mit neuem Salz neu verschlüsselt.
@@ -233,6 +236,8 @@ async function einmal(): Promise<void> {
       if (notenbuch) {
         const weg = new Set(erg.geloescht.map((g) => g.id))
         for (const k of gleicheMitNotenbuchAb(await ladeKlassen(), notenbuch, weg)) await speichereKlasse(k)
+        // Stundenpläne und Vorgänger für die Jahresplanung (SPEC-auszug-namen-v2); Fehler hier stören den Abgleich nicht
+        await merkeAusNotenbuch(auszugNotenbuch).catch((e) => console.warn('Stundenplan aus dem Notenbuch nicht gemerkt', e))
       }
 
       const neu = klassenTresor(await ladeKlassen(), erg.geloescht, tafelRoh)

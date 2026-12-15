@@ -48,10 +48,10 @@ const PW = 'geheim-123'
 const WENIGE = 1000 // weniger Runden, damit die Tests schnell bleiben – das Format ist dasselbe
 
 /** Legt die Namensliste so ab, wie das Notenbuch es tut */
-async function notenbuchSchreibt(klassen: unknown[], pw = PW) {
+async function notenbuchSchreibt(klassen: unknown[], pw = PW, mehr: Record<string, unknown> = {}) {
   const salt = server.tresore.get('namen')?.salt ?? neuesSalz()
   const key = await leiteSchluesselAb(pw, salt)
-  const box = await verschluessele(key, { schema: 'notenbuch/namen', version: 1, klassen })
+  const box = await verschluessele(key, { schema: 'notenbuch/namen', version: 1, klassen, ...mehr })
   const rev = (server.tresore.get('namen')?.rev ?? 0) + 1
   server.tresore.set('namen', { rev, salt, iv: box.iv, daten: box.daten })
 }
@@ -219,6 +219,17 @@ describe('Abgleich mit nachgebautem Server', () => {
     // Klartext darf nicht vorkommen – geprüft an den entschlüsselten Bytes, nicht am Base64 (dort kann „AG“ zufällig stehen)
     expect(atob(zeile.daten)).not.toMatch(/Sport|Anna|Muster/)
     expect(zeile.salt).not.toBe(server.tresore.get('namen')!.salt) // eigener Schlüssel
+  }, 20_000)
+
+  it('Auszug Version 2: merkt Stundenpläne und Vorgänger für die Jahresplanung', async () => {
+    const plaene = [{ ab: null, stunden: [{ von: '07:45', bis: '09:15' }], plan: { 'Mo-0': 'neu123' } }, { ab: '2027-02-01', stunden: [], plan: {} }]
+    await notenbuchSchreibt([nb('alt123', 'Q1'), { ...nb('neu123', 'Q1'), vorgaenger: 'alt123' }], PW, { version: 2, stundenplaene: plaene })
+    expect(await entsperre(PW)).toBeNull()
+    const { ladeAusNotenbuch } = await import('../speicher/jahresplan.ts')
+    const gemerkt = await ladeAusNotenbuch()
+    expect(gemerkt.vorgaenger).toEqual({ neu123: 'alt123' })
+    expect(gemerkt.stundenplaene.map((p) => p.ab)).toEqual([null, '2027-02-01'])
+    expect((await ladeKlassen()).map((k) => k.bezeichnung)).toEqual(['Q1', 'Q1'])
   }, 20_000)
 
   it('zweites Gerät bekommt die Klassen, Löschungen kommen an, nichts wird doppelt hochgeladen', async () => {

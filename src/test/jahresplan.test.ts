@@ -1,0 +1,218 @@
+// Jahresplanung, Etappe J1: Prüfung, Termine, Verteilen, Nachrücken, Einfrieren, Stand, KC-Abdeckung,
+// Halbjahreswechsel, Einspielen und Speichern auf dem Gerät (SPEC-jahresplanung).
+import { describe, expect, it } from 'vitest'
+import {
+  friereEin, istFrei, kcOhneReihe, kennungenMitVorgaengern, markiere, ordneZu, pruefeJahresplan, pruefeJahresplanDatei,
+  pruefeKalender, stand, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type Reihe,
+} from '../kern/jahresplan.ts'
+import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
+import type { Stundenplan } from '../kern/stundenplan.ts'
+import { speichereKlasse } from '../speicher/datenbank.ts'
+import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, leseJahresplanDatei, merkeAusNotenbuch, rechne, speichereJahresplan, speichereKalender, spieleEin } from '../speicher/jahresplan.ts'
+
+// Kalender: 11.01.–26.03.2027 (Mo 11.01. = KW 2, gerade), Ferien 01.–02.02., freier Tag Mo 01.03.
+const kalender: Kalender = {
+  schema: 'lehrraum/kalender', version: 1, schuljahr: '2026/27', von: '2027-01-11', bis: '2027-03-26',
+  ferien: [{ titel: 'Halbjahresferien', von: '2027-02-01', bis: '2027-02-02' }],
+  frei: [{ datum: '2027-03-01', titel: 'Studientag' }],
+}
+const stunden = [{ von: '07:45', bis: '09:15' }, { von: '09:40', bis: '11:10' }]
+// Montag 1./2. jede Woche, Donnerstag 3./4. nur in gerader KW
+const stundenplan: Stundenplan[] = [{ ab: null, stunden, plan: { 'Mo-0': 'nbeins', 'Do-1@g': 'nbeins', 'Di-0': 'andere' } }]
+const reihe = (id: string, stundenZahl: number, mehr: Partial<Reihe> = {}): Reihe => ({ id, titel: 'Reihe ' + id, stunden: stundenZahl, farbe: '#0f5c47', kc: [], stichworte: [], quelle: 'arbeitsplan', ...mehr })
+const plan = (reihen: Reihe[], mehr: Partial<Jahresplan> = {}): Jahresplan => ({
+  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
+  reihen, sondertermine: [], protokoll: {}, geaendertAm: '2026-12-15T00:00:00.000Z', ...mehr,
+})
+const nb1 = new Set(['nbeins'])
+const daten = (p: Jahresplan) => termine(p, kalender, stundenplan, nb1).filter((t) => t.status === 'gehalten').map((t) => t.datum)
+
+describe('Jahresplan – Prüfung', () => {
+  it('nimmt gültige Kalender und Pläne an und verwirft Kaputtes', () => {
+    expect(pruefeKalender(kalender)).toEqual(kalender)
+    expect(pruefeKalender({ ...kalender, von: '2027-04-01' })).toBeNull() // Anfang nach Ende
+    expect(pruefeKalender({ ...kalender, ferien: [{ von: '2027-02-05', bis: '2027-02-01' }, { von: '2027-02-01', bis: '2027-02-02' }] })?.ferien).toEqual([{ titel: 'Ferien', von: '2027-02-01', bis: '2027-02-02' }])
+    const roh = {
+      ...plan([reihe('r-a', 3), { ...reihe('r-b', 0) }, reihe('r-a', 5), { ...reihe('r-c', 2), farbe: 'rot', ab: '2027-13-01', quelle: 'x' as Reihe['quelle'], stichworte: ['eins', 'zwei', 'drei'] }]),
+      niveau: 'eA', protokoll: { '2027-01-11#0': { status: 'gehalten', reiheId: 'r-a', notiz: 'gut' }, 'falsch': { status: 'gehalten' }, '2027-01-12#0': { status: 'vielleicht' } },
+    }
+    const p = pruefeJahresplan(roh)!
+    expect(p.reihen.map((r) => r.id)).toEqual(['r-a', 'r-c']) // 0 Stunden und doppelte Kennung fallen weg
+    expect(p.reihen[1]).toEqual({ id: 'r-c', titel: 'Reihe r-c', stunden: 2, farbe: '#0f5c47', kc: [], stichworte: ['eins', 'zwei'], quelle: 'arbeitsplan' })
+    expect(p.niveau).toBe('eA')
+    expect(Object.keys(p.protokoll)).toEqual(['2027-01-11#0'])
+    expect(pruefeJahresplan({ ...roh, schema: 'anders' })).toBeNull()
+    expect(pruefeJahresplan({ ...roh, version: 2 })).toBeNull()
+  })
+
+  it('liest eine Datei und ordnet die Pläne den Klassen zu', () => {
+    const inDatei = (id: string, klasse: string, schuljahr = '2026/27') => ({ ...plan([reihe('r-a', 2)]), id, klasse, schuljahr })
+    const datei = pruefeJahresplanDatei({ schema: 'lehrraum/jahresplan-datei', version: 1, kalender, plaene: [inDatei('p-9a', ' q1 bio '), inDatei('p-7b', '7b'), inDatei('p-alt', '9a', '2025/26'), inDatei('p-zz', 'Unbekannt')] })!
+    expect(datei.plaene.map((p) => p.id)).toEqual(['p-9a', 'p-7b', 'p-zz']) // anderes Schuljahr fällt weg
+    const klassen = [
+      { id: 'k-q1', bezeichnung: 'Q1 Bio', archiviert: false },
+      { id: 'k-7b', bezeichnung: '7b', archiviert: false },
+      { id: 'k-7b2', bezeichnung: '7B', archiviert: false }, // nicht eindeutig
+      { id: 'k-alt', bezeichnung: 'Unbekannt', archiviert: true },
+    ]
+    const { plaene, offen } = ordneZu(datei, klassen, 'jetzt')
+    expect(plaene.map((p) => [p.id, p.klasseId])).toEqual([['p-9a', 'k-q1']])
+    expect(offen).toEqual(['7b', 'Unbekannt'])
+    expect(plaene[0]).toMatchObject({ protokoll: {}, geaendertAm: 'jetzt' })
+    expect(plaene[0]).not.toHaveProperty('klasse')
+    expect(pruefeJahresplanDatei({ schema: 'lehrraum/jahresplan-datei', version: 1, kalender: {}, plaene: [] })).toBeNull()
+  })
+})
+
+describe('Jahresplan – Termine', () => {
+  it('nimmt die Termine der Klasse aus dem Stundenplan, ohne Wochenende, Ferien und freie Tage', () => {
+    expect(istFrei(kalender, '2027-01-16')).toBe(true) // Samstag
+    expect(istFrei(kalender, '2027-02-01')).toBe(true)
+    expect(istFrei(kalender, '2027-03-01')).toBe(true)
+    expect(istFrei(kalender, '2027-03-29')).toBe(true) // nach Schuljahresende im Kalender
+    const d = daten(plan([]))
+    // Montage: 11.01., 18.01., 25.01., (01.02. Ferien), 08.02., 15.02., 22.02., (01.03. frei), 08.03., 15.03., 22.03. = 9
+    // Donnerstage gerader KW (2, 4, 6, 8, 10, 12): 14.01., 28.01., 11.02., 25.02., 11.03., 25.03. = 6
+    expect(d).toHaveLength(15)
+    expect(d.slice(0, 4)).toEqual(['2027-01-11', '2027-01-14', '2027-01-18', '2027-01-25'])
+    expect(d).not.toContain('2027-01-21') // ungerade KW
+  })
+
+  it('nimmt Sondertermine und ausgefallene Termine aus dem Stundenkonto', () => {
+    const p = markiere(plan([], { sondertermine: [{ datum: '2027-01-18', titel: 'Klausur', art: 'klausur' }, { datum: '2027-01-25', titel: 'Wandertag', art: 'ausfall' }, { datum: '2027-02-08', titel: 'Elternabend', art: 'sonstiges' }] }), '2027-02-15', 0, true, 'jetzt')
+    const t = termine(p, kalender, stundenplan, nb1)
+    const st = (d: string) => t.find((x) => x.datum === d)?.status
+    expect([st('2027-01-18'), st('2027-01-25'), st('2027-02-08'), st('2027-02-15')]).toEqual(['klausur', 'ausgefallen', 'gehalten', 'ausgefallen'])
+    expect(daten(p)).toHaveLength(12)
+    // Zurücknehmen entfernt den Eintrag wieder
+    expect(markiere(p, '2027-02-15', 0, false, 'jetzt').protokoll).toEqual({})
+  })
+})
+
+describe('Jahresplan – Verteilen und Nachrücken', () => {
+  it('verteilt die Reihen der Reihe nach; Rest ist Reserve; Stichworte je Stunde', () => {
+    const p = plan([reihe('r-a', 4, { stichworte: ['Einstieg', 'Versuch'] }), reihe('r-b', 3)])
+    const z = verteile(p, termine(p, kalender, stundenplan, nb1))
+    expect(z.slice(0, 5).map((x) => [x.reiheId, x.nr, x.von])).toEqual([['r-a', 1, 4], ['r-a', 2, 4], ['r-a', 3, 4], ['r-a', 4, 4], ['r-b', 1, 3]])
+    expect(z[0].stichwort).toBe('Einstieg')
+    expect(z[1].stichwort).toBe('Versuch')
+    expect(z[2]).not.toHaveProperty('stichwort')
+    expect(z.filter((x) => x.reiheId === null)).toHaveLength(15 - 7)
+    const s = stand(p, z, '2027-01-12')
+    expect(s).toMatchObject({ verfuegbar: 15, geplant: 7, reserve: 8, passtNicht: [] })
+    expect(s.naechster?.termin.datum).toBe('2027-01-14')
+  })
+
+  it('rückt bei Ausfall nach', () => {
+    const p = plan([reihe('r-a', 2), reihe('r-b', 2)])
+    const vorher = verteile(p, termine(p, kalender, stundenplan, nb1)).filter((x) => x.reiheId === 'r-b').map((x) => x.termin.datum)
+    const mitAusfall = markiere(p, '2027-01-14', 1, true, 'jetzt')
+    const nachher = verteile(mitAusfall, termine(mitAusfall, kalender, stundenplan, nb1)).filter((x) => x.reiheId === 'r-b').map((x) => x.termin.datum)
+    expect(vorher).toEqual(['2027-01-18', '2027-01-25'])
+    expect(nachher).toEqual(['2027-01-25', '2027-01-28'])
+  })
+
+  it('beginnt eine Reihe nicht vor „ab“ – Termine davor bleiben frei', () => {
+    const p = plan([reihe('r-a', 2), reihe('r-b', 2, { ab: '2027-02-08' })])
+    const z = verteile(p, termine(p, kalender, stundenplan, nb1))
+    // 18.01., 25.01. und 28.01. bleiben Puffer
+    expect(z.slice(0, 6).map((x) => x.reiheId)).toEqual(['r-a', 'r-a', null, null, null, 'r-b'])
+    expect(z.find((x) => x.reiheId === 'r-b')?.termin.datum).toBe('2027-02-08')
+  })
+
+  it('meldet Rückstand, wenn die Reihen nicht ins Schuljahr passen', () => {
+    const p = plan([reihe('r-a', 10), reihe('r-b', 10)])
+    const s = stand(p, verteile(p, termine(p, kalender, stundenplan, nb1)), '2027-01-11')
+    expect(s).toMatchObject({ verfuegbar: 15, geplant: 20, reserve: -5, passtNicht: ['r-b'] })
+  })
+
+  it('findet KC-Abschnitte ohne Reihe', () => {
+    const p = plan([reihe('r-a', 2, { kc: ['QP 1.1', 'QP  1.2'] })])
+    expect(kcOhneReihe(p, ['QP 1.1', 'QP 1.2', 'QP 1.3'])).toEqual(['QP 1.3'])
+  })
+})
+
+describe('Jahresplan – Einfrieren', () => {
+  it('hält Vergangenes fest: späterer Stundenplan und neue Reihenfolge ändern es nicht', () => {
+    const p = plan([reihe('r-a', 3), reihe('r-b', 3)])
+    const fest = friereEin(p, verteile(p, termine(p, kalender, stundenplan, nb1)), '2027-01-19', 'jetzt')
+    expect(fest.eingefrorenBis).toBe('2027-01-18')
+    expect(fest.protokoll).toEqual({
+      '2027-01-11#0': { status: 'gehalten', reiheId: 'r-a' },
+      '2027-01-14#1': { status: 'gehalten', reiheId: 'r-a' },
+      '2027-01-18#0': { status: 'gehalten', reiheId: 'r-a' },
+    })
+    expect(friereEin(fest, [], '2027-01-19')).toBe(fest) // nichts Neues
+    // Neuer Stundenplan rückwirkend (Montag weg) und Reihen getauscht
+    const anders: Stundenplan[] = [{ ab: null, stunden, plan: { 'Di-0': 'nbeins' } }]
+    const getauscht = { ...fest, reihen: [fest.reihen[1], fest.reihen[0]] }
+    const z = verteile(getauscht, termine(getauscht, kalender, anders, nb1))
+    expect(z.slice(0, 3).map((x) => [x.termin.datum, x.reiheId, x.nr])).toEqual([['2027-01-11', 'r-a', 1], ['2027-01-14', 'r-a', 2], ['2027-01-18', 'r-a', 3]])
+    // danach: r-b ganz, r-a ist schon fertig
+    expect(z.slice(3, 7).map((x) => [x.termin.datum, x.reiheId])).toEqual([['2027-01-19', 'r-b'], ['2027-01-26', 'r-b'], ['2027-02-09', 'r-b'], ['2027-02-16', null]])
+  })
+})
+
+describe('Jahresplan – Halbjahreswechsel', () => {
+  it('folgt den Vorgängern und überträgt den Plan auf den Nachfolger', () => {
+    expect([...kennungenMitVorgaengern('neu2', { neu2: 'neu1', neu1: 'alt', alt: 'neu2' })]).toEqual(['neu2', 'neu1', 'alt']) // Kreis endet
+    // Bis Januar „alt“, ab 01.02. „neu“ – mit Vorgängern zählen beide
+    const plaene: Stundenplan[] = [{ ab: null, stunden, plan: { 'Mo-0': 'alt' } }, { ab: '2027-02-01', stunden, plan: { 'Mo-0': 'neu' } }]
+    const p = plan([])
+    expect(termine(p, kalender, plaene, new Set(['neu'])).length).toBe(6)
+    expect(termine(p, kalender, plaene, kennungenMitVorgaengern('neu', { neu: 'alt' })).length).toBe(9)
+    const ueber = uebertrageAufNachfolger([p, { ...p, id: 'plan2', schuljahr: '2025/26' }], new Map([['aaaa1111', 'bbbb2222']]), 'jetzt')
+    expect(ueber.map((x) => [x.id, x.klasseId])).toEqual([['plan1', 'bbbb2222'], ['plan2', 'bbbb2222']])
+    // Hat der Nachfolger schon einen Plan dieses Schuljahrs, bleibt alles
+    expect(uebertrageAufNachfolger([p, { ...p, id: 'plan3', klasseId: 'bbbb2222' }], new Map([['aaaa1111', 'bbbb2222']]))).toEqual([])
+  })
+})
+
+describe('Jahresplan – auf dem Gerät', () => {
+  const klasse = (nbId: string, bezeichnung: string): Klasse => ({ ...neueKlasse({ bezeichnung, fach: 'Biologie', jahrgang: '' }), id: kennungAusNotenbuch(nbId), herkunft: { notenbuch: nbId } })
+  const auszug = (klassen: object[], stundenplaene: Stundenplan[]) => ({ schema: 'notenbuch/namen', version: 2, klassen, stundenplaene })
+  const nbKlasse = (id: string, name: string, vorgaenger?: string) => ({ id, name, fach: 'Biologie', archiviert: false, schueler: [], ...(vorgaenger ? { vorgaenger } : {}) })
+
+  it('spielt eine Datei ein, rechnet die Termine und friert Vergangenes ein', async () => {
+    const k = klasse('nbeins', '9a')
+    await speichereKlasse(k)
+    await merkeAusNotenbuch(auszug([nbKlasse('nbeins', '9a')], stundenplan))
+    expect((await ladeAusNotenbuch()).stundenplaene).toHaveLength(1)
+    const datei = JSON.stringify({ schema: 'lehrraum/jahresplan-datei', version: 1, kalender, plaene: [{ ...plan([reihe('r-a', 3), reihe('r-b', 3)]), klasse: '9A' }] })
+    await expect(leseJahresplanDatei('{kaputt')).rejects.toThrow('kein gültiges JSON')
+    await expect(leseJahresplanDatei('{}')).rejects.toThrow('keine Jahresplan-Datei')
+    const gelesen = await leseJahresplanDatei(datei)
+    expect(gelesen).toMatchObject({ offen: [], ersetzt: 0 })
+    await spieleEin(gelesen)
+    expect(await ladeKalender('2026/27')).toEqual(kalender)
+    const [p] = await ladeJahresplaene()
+    expect(p.klasseId).toBe(k.id)
+    const r = (await rechne(p, '2027-01-19'))!
+    expect(r.plan.eingefrorenBis).toBe('2027-01-18')
+    expect(r.zuteilung.find((z) => z.termin.datum === '2027-01-19')).toBeUndefined() // Dienstag ist nicht die Klasse
+    expect((await ladeJahresplaene())[0].eingefrorenBis).toBe('2027-01-18') // gespeichert
+    // Erneut einspielen: ersetzt den Plan, Protokoll bleibt
+    const nochmal = await leseJahresplanDatei(datei.replace('"plan1"', '"plan9"'))
+    expect(nochmal.ersetzt).toBe(1)
+    await spieleEin(nochmal)
+    const alle = await ladeJahresplaene()
+    expect(alle.map((x) => x.id)).toEqual(['plan9'])
+    expect(Object.keys(alle[0].protokoll)).toHaveLength(3)
+  })
+
+  it('überträgt beim Halbjahreswechsel den Plan auf die neue Klasse', async () => {
+    const alt = klasse('nbeins', 'Q1 Bio')
+    const neu = klasse('nbzwei', 'Q1 Bio')
+    await speichereKlasse({ ...alt, archiviert: true })
+    await speichereKlasse(neu)
+    await speichereJahresplan(plan([reihe('r-a', 3)], { klasseId: alt.id }))
+    await merkeAusNotenbuch(auszug([nbKlasse('nbeins', 'Q1 Bio'), nbKlasse('nbzwei', 'Q1 Bio', 'nbeins')], stundenplan))
+    const [p] = await ladeJahresplaene()
+    expect(p.klasseId).toBe(neu.id)
+    expect((await ladeAusNotenbuch()).vorgaenger).toEqual({ nbzwei: 'nbeins' })
+    // Termine der neuen Klasse zählen auch die alte Kennung
+    await speichereKalender(kalender)
+    const r = (await rechne(p, '2027-01-11'))!
+    expect(r.termine.length).toBe(15)
+  })
+})
