@@ -54,6 +54,8 @@ import { Unterrichtwahl } from './Unterrichtwahl.tsx'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
 import { fehlerText, istAngemeldet } from '../speicher/server.ts'
 import { neuerStartknopf, umverknuepft, zielName, type Startzusatz } from '../kern/startknopf.ts'
+import { VIDEO_TITEL, youtubeAusText, type Videoangabe } from '../kern/video.ts'
+import { Videospieler } from './Videospieler.tsx'
 import { lernangebotAdresse, MAX_MATERIAL } from '../kern/material.ts'
 import { mitRueckweg } from '../kern/quizzo.ts'
 import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
@@ -602,7 +604,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const legeStartknopf = (ziel: Startziel, id: string, titel: string, zusatz: Startzusatz) => {
     if (knopfAllein) {
       beiErsetzen([knopfAllein], [umverknuepft(knopfAllein, ziel, id, titel, zusatz)])
-      setMeldung({ text: `Der Knopf startet jetzt „${titel}“.` })
+      setMeldung({ text: ziel === 'video' ? `Der Knopf spielt jetzt „${titel}“ ab.` : `Der Knopf startet jetzt „${titel}“.` })
       return
     }
     const [mx, my] = sichtMitte()
@@ -610,12 +612,24 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     fuehreAus({ art: 'hinzufuegen', elemente: [k] })
     setWerkzeug('auswahl')
     setAuswahl([k.id])
-    setMeldung({ text: 'Start-Knopf liegt auf der Seite – ein Tipp darauf startet im Unterricht sofort.' })
+    setMeldung({ text: ziel === 'video' ? 'Video-Knopf liegt auf der Seite – ein Tipp darauf spielt es ab.' : 'Start-Knopf liegt auf der Seite – ein Tipp darauf startet im Unterricht sofort.' })
   }
+  /** YouTube-Link eingefügt: Video-Knopf an der Stelle `ort` (sonst mittig), Titel und Zeiten später unter „Unterricht“ */
+  const legeVideo = (v: Videoangabe, ort?: Ort) => {
+    const [mx, my] = ort ? [ort.x, ort.y] : sichtMitte()
+    const k = neuerStartknopf('video', v.id, VIDEO_TITEL, mx, my, { von: v.von })
+    fuehreAus({ art: 'hinzufuegen', elemente: [k] })
+    setWerkzeug('auswahl')
+    setAuswahl([k.id])
+    setMeldung({ text: 'Video-Knopf liegt auf der Seite – ein Tipp darauf spielt es ab. Titel und Zeiten: „Unterricht“ → „YouTube-Video“.' })
+  }
+  /** Video, das gerade groß über der Tafel läuft */
+  const [video, setVideo] = useState<Startknopf | null>(null)
   const knopfStartet = useRef(false)
   /** Lobbys, deren Tab der Browser gesperrt hat: der nächste Tipp auf denselben Knopf öffnet sie (je Knopf) */
   const gesperrteLobby = useRef(new Map<string, string>())
   const starteKnopf = async (k: Startknopf) => {
+    if (k.ziel === 'video') return void setVideo(k)
     const titel = k.titel || zielName(k.ziel)
     const wartet = gesperrteLobby.current.get(k.id)
     if (wartet) {
@@ -678,6 +692,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   /** Text von außen (Zwischenablage): in Farbe und Größe des Textwerkzeugs; an der Stelle `ort` oder mittig */
   const fuegeTextEin = (roh: string, ort?: Ort) => {
     if (schueler) return setMeldung({ text: 'Hier gehen nur Fotos und Bilder.', fehler: true })
+    const v = youtubeAusText(roh)
+    if (v) return legeVideo(v, ort)
     const text = textZumEinfuegen(roh)
     if (!text) return
     const neu = eingefuegterText(text, schriftgroesse(staerke), farbe, neueId(), ort ?? null, sichtMitte(), textMass)
@@ -1267,7 +1283,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
 
   // ---------- Tastatur ----------
-  const tastenWerte = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, betreteBuehne, verlasseBuehne, verdunkelt, hinweis: praesentationsHinweis !== null, schueler: !!schueler }
+  const tastenWerte = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, betreteBuehne, verlasseBuehne, verdunkelt, hinweis: praesentationsHinweis !== null, video: video !== null, schueler: !!schueler }
   const tasten = useRef(tastenWerte)
   tasten.current = tastenWerte
   useEffect(() => {
@@ -1285,6 +1301,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         return
       }
       if (t.hinweis && e.key === 'Escape') return setPraesentationsHinweis(null)
+      // Läuft ein Video, blättern Presenter-Tasten nicht weiter; Esc schließt es
+      if (t.video) {
+        if (e.key === 'Escape') setVideo(null)
+        return
+      }
       // F5 wie in PowerPoint (auch der Start-Knopf vieler Presenter): von vorn bzw. mit Umschalt ab hier präsentieren.
       // Auf der Bühne tut F5 nichts – sonst lädt der Browser neu und die Bühne wäre weg.
       if (e.key === 'F5' && !e.ctrlKey && !e.metaKey && !e.altKey && !t.schueler) {
@@ -1537,7 +1558,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       }]
     : []
   const startKnoepfe: Befehlsknopf[] = knopfAllein && !schueler
-    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
+    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'video' ? 'Video abspielen – groß über der Tafel; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
     : []
   const auswahlKnoepfe: Befehlsknopf[] = [
     ...startKnoepfe,
@@ -1844,6 +1865,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
                 <p>{schueler.gesperrtText ?? 'Die Zeit ist um.'}</p>
               </div>
             )}
+            {video && !schueler && <Videospieler knopf={video} beiSchliessen={() => setVideo(null)} />}
             {praesentationsHinweis && (
               <div className="praesentation-hinweis" role="dialog" aria-modal="false" aria-labelledby="praesentation-titel">
                 <h2 id="praesentation-titel">{PRAESENTATION_NAME[praesentationsHinweis]}-Datei als PDF öffnen</h2>

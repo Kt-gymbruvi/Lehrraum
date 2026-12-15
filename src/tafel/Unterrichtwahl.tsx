@@ -12,6 +12,7 @@ import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.t
 import { filtereNachTitel, mitRueckweg, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
 import type { Startknopf, Startziel } from '../kern/modell.ts'
 import type { Startzusatz } from '../kern/startknopf.ts'
+import { pruefeZeiten, VIDEO_TITEL, youtubeAusText, zeitText } from '../kern/video.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
 import { fehlerText, istAngemeldet, ladeKlassenfunkPraesentationen, ladeQuizze } from '../speicher/server.ts'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
@@ -34,7 +35,7 @@ type Props = {
   knopf?: Startknopf | null
 }
 
-type Ansicht = 'start' | 'lernen' | 'quizzo' | 'klassenfunk'
+type Ansicht = 'start' | 'lernen' | 'quizzo' | 'klassenfunk' | 'video'
 type Liste<T> = { stand: 'laedt' } | { stand: 'abgemeldet' } | { stand: 'fehler'; text: string } | { stand: 'da'; eintraege: T[] }
 
 
@@ -76,6 +77,12 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
   const [startFehler, setStartFehler] = useState('')
   /** Lobby, deren Tab der Browser gesperrt hat – ein Tipp auf den Knopf öffnet sie */
   const [gesperrt, setGesperrt] = useState<{ titel: string; adresse: string } | null>(null)
+  /** Felder der Ansicht „YouTube-Video“ */
+  const [vLink, setVLink] = useState('')
+  const [vTitel, setVTitel] = useState('')
+  const [vVon, setVVon] = useState('')
+  const [vBis, setVBis] = useState('')
+  const [vFehler, setVFehler] = useState('')
   const knopf = useRef<HTMLButtonElement>(null)
   const feld = useRef<HTMLDivElement>(null)
   const offen = lage !== null
@@ -84,6 +91,15 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
   const praes = useEigeneListe<Praesentation>(offen && ansicht === 'klassenfunk', ladePraesListe)
 
   const zeige = (a: Ansicht) => {
+    if (a === 'video') {
+      // Ist ein Video-Knopf ausgewählt, stehen seine Angaben schon in den Feldern
+      const v = gewaehlterKnopf?.ziel === 'video' ? gewaehlterKnopf : null
+      setVLink(v ? `https://youtu.be/${v.zielId}` : '')
+      setVTitel(v && v.titel !== VIDEO_TITEL ? v.titel : '')
+      setVVon(v?.von ? zeitText(v.von) : '')
+      setVBis(v?.bis ? zeitText(v.bis) : '')
+      setVFehler('')
+    }
     setAnsicht(a)
     setSuche('')
     setStartFehler('')
@@ -143,6 +159,16 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
     schliessen()
   }
   const aufTafelText = gewaehlterKnopf ? 'Knopf verknüpfen' : 'Auf die Tafel'
+  /** Video-Knopf aus den Feldern anlegen bzw. den ausgewählten Knopf ändern */
+  const legeVideoAuf = () => {
+    const v = youtubeAusText(vLink)
+    if (!v) return setVFehler('Bitte einen Link zu einem YouTube-Video einfügen (youtube.com/watch?v=… oder youtu.be/…).')
+    const zeiten = pruefeZeiten(vVon, vBis)
+    if ('fehler' in zeiten) return setVFehler(zeiten.fehler)
+    // Ohne eigenen Anfang gilt die Startzeit aus dem Link (…?t=90)
+    beiAufTafel?.('video', v.id, vTitel.trim() || VIDEO_TITEL, { von: vVon.trim() ? zeiten.von : v.von, bis: zeiten.bis })
+    schliessen()
+  }
 
   /** Kopf, Suche, Zustände und Liste einer Schnellstart-Ansicht */
   function schnellstart<T extends { id: string; titel: string; ordner?: string | null }>(art: 'quizzo' | 'klassenfunk', l: Liste<T>, beiStart: (x: T) => void) {
@@ -244,7 +270,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
 
   return (
     <>
-      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Klassenfunk, Quizzo, Lernangebot am Beamer" onClick={umschalten}>
+      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Klassenfunk, Quizzo, Lernangebot am Beamer, YouTube-Video" onClick={umschalten}>
         <Symbol name="funk" />
       </button>
       {lage && (
@@ -277,7 +303,63 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                   <small>Im neuen Tab oder als Knopf auf die Tafel – auf die Schülergeräte über „Mitmachen“ → „Material“</small>
                 </span>
               </button>
+              {beiAufTafel && (
+                <button type="button" className="unterricht-eintrag" onClick={() => zeige('video')}>
+                  <Symbol name="video" />
+                  <span>
+                    <strong>YouTube-Video</strong>
+                    <small>Als Knopf auf die Tafel – ein Tipp spielt es groß ab, auf Wunsch nur einen Ausschnitt</small>
+                  </span>
+                </button>
+              )}
             </>
+          ) : ansicht === 'video' ? (
+            <form
+              className="unterricht-video"
+              onSubmit={(e) => {
+                e.preventDefault()
+                legeVideoAuf()
+              }}
+            >
+              <div className="unterricht-kopf">
+                <button type="button" className="kopf-knopf" aria-label="Zurück" onClick={() => zeige('start')}>
+                  <Symbol name="links" />
+                </button>
+                <p className="feld-titel">YouTube-Video</p>
+              </div>
+              <p className="unterricht-hinweis">
+                {gewaehlterKnopf
+                  ? `Ausgewählter Knopf „${gewaehlterKnopf.titel || 'Ohne Titel'}“ spielt danach dieses Video ab.`
+                  : 'Legt einen Video-Knopf auf die Seite. Tipp: Ein YouTube-Link lässt sich auch direkt mit Strg + V auf die Tafel einfügen.'}
+              </p>
+              <label className="unterricht-feld">
+                <span>Link zum Video</span>
+                <input className="unterricht-suche" value={vLink} onChange={(e) => setVLink(e.target.value)} placeholder="https://youtu.be/…" inputMode="url" autoComplete="off" spellCheck={false} />
+              </label>
+              <label className="unterricht-feld">
+                <span>Titel auf dem Knopf</span>
+                <input className="unterricht-suche" value={vTitel} onChange={(e) => setVTitel(e.target.value)} placeholder={VIDEO_TITEL} maxLength={120} />
+              </label>
+              <div className="unterricht-zeiten">
+                <label className="unterricht-feld">
+                  <span>Anfang</span>
+                  <input className="unterricht-suche" value={vVon} onChange={(e) => setVVon(e.target.value)} placeholder="0:00" inputMode="numeric" autoComplete="off" />
+                </label>
+                <label className="unterricht-feld">
+                  <span>Ende</span>
+                  <input className="unterricht-suche" value={vBis} onChange={(e) => setVBis(e.target.value)} placeholder="Schluss" inputMode="numeric" autoComplete="off" />
+                </label>
+              </div>
+              {vFehler && (
+                <p className="unterricht-hinweis" role="alert">
+                  {vFehler}
+                </p>
+              )}
+              <p className="unterricht-hinweis">Abgespielt wird über youtube-nocookie.com – erst nach dem Tipp und nur auf diesem Gerät, nie auf den Schülergeräten.</p>
+              <button type="submit" className="f-knopf haupt">
+                {gewaehlterKnopf ? 'Knopf ändern' : 'Auf die Tafel'}
+              </button>
+            </form>
           ) : (
             <>
               <div className="unterricht-kopf">

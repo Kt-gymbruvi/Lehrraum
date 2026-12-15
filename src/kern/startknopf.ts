@@ -1,25 +1,33 @@
 // Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappen K und L): Knopf im Aussehen von Quizzo bzw. Klassenfunk – oder
-// als Kachel mit Buch für ein Lernangebot –, der beim Planen verknüpft wird und im Unterricht mit einem Tipp startet.
+// als Kachel mit Buch für ein Lernangebot, mit Abspiel-Dreieck für ein YouTube-Video (Etappe V1) –, der beim Planen verknüpft wird und im Unterricht mit einem Tipp startet.
 // Reine Logik: Anlegen, Maße, Beschriftung, Tipp erkennen, Knöpfe für Schülerseiten weglassen.
-import { MAX_STARTFACH, MAX_STARTTITEL, neueId, type Element, type Seite, type Startknopf, type Startziel } from './modell.ts'
+import { MAX_STARTFACH, MAX_STARTTITEL, MAX_VIDEOZEIT, neueId, type Element, type Seite, type Startknopf, type Startziel } from './modell.ts'
 import { umbrechen, geschaetzt, type Messung } from './bloecke.ts'
+import { videoUntertitel } from './video.ts'
 
 /** Kantenlänge des Symbols eines neuen Knopfs in Tafel-Einheiten */
 export const STARTKNOPF_GROESSE = 180
 /** Höhe des ganzen Knopfs im Verhältnis zur Breite: Symbol oben, zwei Zeilen Titel und eine Zeile Art darunter */
 export const STARTKNOPF_HOEHE = 1.62
 
-export const zielName = (z: Startziel) => (z === 'quizzo' ? 'Quizzo' : z === 'klassenfunk' ? 'Klassenfunk' : 'Lernangebot')
+export const zielName = (z: Startziel) => (z === 'quizzo' ? 'Quizzo' : z === 'klassenfunk' ? 'Klassenfunk' : z === 'video' ? 'Video' : 'Lernangebot')
 
-/** Kleine Zeile unter dem Titel: „Quizzo“, „Quizzo · 3 Teams“, „Klassenfunk“ oder „Lernangebot · Biologie“ */
-export const startUntertitel = (k: Pick<Startknopf, 'ziel' | 'teams' | 'fach'>): string =>
-  k.ziel === 'quizzo' && k.teams ? `Quizzo · ${k.teams} Teams` : k.ziel === 'lernangebot' && k.fach ? `Lernangebot · ${k.fach}` : zielName(k.ziel)
+/** Kleine Zeile unter dem Titel: „Quizzo“, „Quizzo · 3 Teams“, „Klassenfunk“, „Lernangebot · Biologie“ oder „Video · 1:30–2:45“ */
+export const startUntertitel = (k: Pick<Startknopf, 'ziel' | 'teams' | 'fach' | 'von' | 'bis'>): string =>
+  k.ziel === 'video' ? videoUntertitel(k) : k.ziel === 'quizzo' && k.teams ? `Quizzo · ${k.teams} Teams` : k.ziel === 'lernangebot' && k.fach ? `Lernangebot · ${k.fach}` : zielName(k.ziel)
 
-/** Zusatz je Ziel: Teams nur bei Quizzo (2–6), Fach nur beim Lernangebot */
-export type Startzusatz = { teams?: number | null; fach?: string | null }
+/** Zusatz je Ziel: Teams nur bei Quizzo (2–6), Fach nur beim Lernangebot, Anfang und Ende (Sekunden) nur beim Video */
+export type Startzusatz = { teams?: number | null; fach?: string | null; von?: number | null; bis?: number | null }
 function mitZusatz(k: Startknopf, z: Startzusatz): Startknopf {
   delete k.teams
   delete k.fach
+  delete k.von
+  delete k.bis
+  const zeit = (s: number | null | undefined) => (s && Number.isInteger(s) && s > 0 && s <= MAX_VIDEOZEIT ? s : undefined)
+  const von = zeit(z.von)
+  const bis = zeit(z.bis)
+  if (k.ziel === 'video' && von) k.von = von
+  if (k.ziel === 'video' && bis && bis > (von ?? 0)) k.bis = bis
   if (k.ziel === 'quizzo' && z.teams && z.teams >= 2 && z.teams <= 6) k.teams = Math.round(z.teams)
   const fach = z.fach?.trim().slice(0, MAX_STARTFACH)
   if (k.ziel === 'lernangebot' && fach) k.fach = fach
@@ -64,7 +72,7 @@ export const TIPP_ZEIT = 600
 /** War die Berührung ein Tipp (kein Strich, kein langes Drücken)? Weg in Bildschirmpunkten. */
 export const istTipp = (weg: number, dauer: number): boolean => weg <= TIPP_WEG && dauer <= TIPP_ZEIT
 
-/** Start-Knöpfe gehören nicht auf Schülergeräte: sie starten nur im Konto der Lehrkraft */
+/** Start-Knöpfe gehören nicht auf Schülergeräte: sie starten nur im Konto der Lehrkraft (Videos nur an ihrem Gerät) */
 export const ohneStartknoepfe = (elemente: Element[]): Element[] => elemente.filter((e) => e.art !== 'start')
 export const seitenOhneStartknoepfe = (seiten: Seite[]): Seite[] =>
   seiten.map((s) => (s.elemente.some((e) => e.art === 'start') ? { ...s, elemente: ohneStartknoepfe(s.elemente) } : s))

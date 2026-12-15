@@ -122,6 +122,8 @@ const ZEICHNUNGEN = {
   einklappen: 'M6 15l6-6 6 6',
   ausklappen: 'M6 9l6 6 6-6',
   start: 'M8 5l11 7-11 7z',
+  // Video: Bildschirm 16:9 mit Abspiel-Dreieck
+  video: 'M3 5.5h18v13H3zM10 9v6l5-3z',
   pause: 'M8 5v14M16 5v14',
   arbeitsform: 'M8 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM16 5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 1 0 0-5zM3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0',
   einzel: 'M12 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM6 20a6 6 0 0 1 12 0',

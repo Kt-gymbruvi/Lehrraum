@@ -12,11 +12,12 @@
 // Version 11 bringt gebogene Linien und Pfeile, sonst gleich wie Version 10;
 // Version 12 bringt gefüllte Flächen (ein Strich mit „flaeche“: Vieleck mit Löchern), sonst gleich wie Version 11;
 // Version 13 bringt Whiteboard-Blöcke (weitere Formarten, Text in geschlossenen Formen, helle Füllung) und
-// Klebezettel, sonst gleich wie Version 12).
+// Klebezettel, sonst gleich wie Version 12; Version 20 bringt Start-Knöpfe für YouTube-Videos (Ziel „video“ mit
+// Video-Kennung, Anfang und Ende), sonst gleich wie Version 19).
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 19
+export const TAFEL_VERSION = 20
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -220,7 +221,11 @@ export type Tabelle = Gemeinsam & {
 }
 
 /** Anwendungen, die ein Start-Knopf öffnen kann */
-export const STARTZIELE = ['quizzo', 'klassenfunk', 'lernangebot'] as const
+export const STARTZIELE = ['quizzo', 'klassenfunk', 'lernangebot', 'video'] as const
+/** Längste Zeit eines Videos (Anfang, Ende) in Sekunden: 10 Stunden wie im Klassenfunk */
+export const MAX_VIDEOZEIT = 36_000
+/** Kennung eines YouTube-Videos: genau 11 Zeichen */
+export const istVideoId = (x: unknown): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{11}$/.test(x)
 export type Startziel = (typeof STARTZIELE)[number]
 export const MAX_STARTTITEL = 120
 export const MAX_STARTFACH = 40
@@ -232,6 +237,8 @@ const istLernOrdner = (x: unknown): x is string => typeof x === 'string' && /^[a
  * einer Präsentation im Konto der Lehrkraft. Ein Tipp darauf startet sie sofort (SPEC-stunden-und-startknoepfe).
  * Seit Version 19 auch für ein Lernangebot der Startseite (`zielId` = Ordnername, dazu `fach`): ein Tipp öffnet es am
  * Beamer und gibt es bei laufendem Mitmachen an die Schülergeräte.
+ * Seit Version 20 auch für ein YouTube-Video (`zielId` = Video-Kennung, dazu `von`/`bis` in Sekunden): ein Tipp spielt
+ * es groß über der Tafel ab – über youtube-nocookie.com, erst nach dem Tipp, nur auf dem Gerät der Lehrkraft.
  * Quadratisch (b = h), nie gedreht. `titel` ist eine Kopie zum Anzeigen, damit der Knopf ohne Server beschriftet ist.
  */
 export type Startknopf = Gemeinsam & {
@@ -249,6 +256,9 @@ export type Startknopf = Gemeinsam & {
   teams?: number
   /** nur Lernangebot: Fach zum Anzeigen (z. B. „Biologie“) */
   fach?: string
+  /** nur Video: Anfang und Ende in Sekunden (fehlt: vom Anfang bzw. bis zum Schluss) */
+  von?: number
+  bis?: number
 }
 
 export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt | Startknopf
@@ -469,10 +479,18 @@ function pruefeElement(x: unknown): Element | null {
     const ziel = STARTZIELE.find((z) => z === x.ziel)
     if (!ziel || !istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || !istStartId(x.zielId)) return null
     if (ziel === 'lernangebot' && !istLernOrdner(x.zielId)) return null
+    if (ziel === 'video' && !istVideoId(x.zielId)) return null
     const titel = typeof x.titel === 'string' ? x.titel.trim().slice(0, MAX_STARTTITEL) : ''
     const k: Startknopf = { art: 'start', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, ziel, zielId: x.zielId, titel, ...zusatz(x, false) }
     if (ziel === 'quizzo' && istZahl(x.teams) && Number.isInteger(x.teams) && x.teams >= 2 && x.teams <= 6) k.teams = x.teams
     if (ziel === 'lernangebot' && typeof x.fach === 'string' && x.fach.trim()) k.fach = x.fach.trim().slice(0, MAX_STARTFACH)
+    if (ziel === 'video') {
+      const zeit = (z: unknown) => (istZahl(z) && Number.isInteger(z) && z >= 0 && z <= MAX_VIDEOZEIT ? z : undefined)
+      const von = zeit(x.von)
+      const bis = zeit(x.bis)
+      if (von) k.von = von
+      if (bis && bis > (von ?? 0)) k.bis = bis
+    }
     return k
   }
   if (!istFarbe(x.farbe)) return null
@@ -581,7 +599,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 19.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 20.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -590,7 +608,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

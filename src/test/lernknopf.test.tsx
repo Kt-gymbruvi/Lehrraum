@@ -42,7 +42,7 @@ const roh = (elemente: unknown[], version = TAFEL_VERSION) => pruefeTafel({ sche
 
 describe('Lernangebot-Knopf – Datenmodell Version 19', () => {
   it('prüft Ordnername und Fach; Fach nur beim Lernangebot, Teams nie', () => {
-    expect(TAFEL_VERSION).toBe(19)
+    expect(TAFEL_VERSION).toBe(20)
     const t = roh([
       knopf(),
       knopf({ id: 'k2', fach: '  Sport  ', teams: 3 }),

@@ -275,6 +275,7 @@ let buchPfad: Path2D | null = null
 
 function zeichneStart(ctx: Ctx, k: Startknopf) {
   if (k.ziel === 'lernangebot') return zeichneLernKnopf(ctx, k)
+  if (k.ziel === 'video') return zeichneVideoKnopf(ctx, k)
   const { symbol: q } = startLayout(k)
   ctx.save()
   ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
@@ -347,6 +348,49 @@ function zeichneLernKnopf(ctx: Ctx, k: Startknopf) {
   ctx.lineJoin = 'round'
   ctx.stroke((buchPfad ??= new Path2D(BUCH)))
   ctx.restore()
+  startSchrift(ctx, k)
+}
+
+/**
+ * Video-Knopf: dunkle 16:9-Fläche in der Kachel mit weißem Abspiel-Dreieck – bewusst ohne Vorschaubild von YouTube,
+ * damit vor dem Tipp keine Verbindung dorthin geht (Etappe V1)
+ */
+function zeichneVideoKnopf(ctx: Ctx, k: Startknopf) {
+  const { symbol: q } = startLayout(k)
+  ctx.save()
+  ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
+  ctx.shadowBlur = q.s * 0.08
+  ctx.shadowOffsetY = q.s * 0.03
+  ctx.fillStyle = '#1f2a33'
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.fill()
+  ctx.restore()
+  const mx = q.x + q.s / 2
+  const my = q.y + q.s / 2
+  const r = q.s * 0.25
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.16)'
+  ctx.beginPath()
+  ctx.arc(mx, my, r, 0, Math.PI * 2)
+  ctx.fill()
+  const d = r * 0.62
+  ctx.fillStyle = '#ffffff'
+  ctx.beginPath()
+  ctx.moveTo(mx - d * 0.45, my - d * 0.75)
+  ctx.lineTo(mx + d * 0.8, my)
+  ctx.lineTo(mx - d * 0.45, my + d * 0.75)
+  ctx.closePath()
+  ctx.fill()
+  // Zeitleiste unten in der Kachel – zeigt „Film“ ohne Bild
+  const rand = q.s * 0.14
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)'
+  ctx.beginPath()
+  ctx.roundRect(q.x + rand, q.y + q.s * 0.82, q.s - 2 * rand, q.s * 0.035, q.s * 0.02)
+  ctx.fill()
+  ctx.fillStyle = '#ff8a14'
+  ctx.beginPath()
+  ctx.roundRect(q.x + rand, q.y + q.s * 0.82, (q.s - 2 * rand) * 0.35, q.s * 0.035, q.s * 0.02)
+  ctx.fill()
   startSchrift(ctx, k)
 }
 

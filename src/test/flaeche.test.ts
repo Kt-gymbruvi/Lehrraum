@@ -24,7 +24,7 @@ describe('Fläche aus dem Raster', () => {
   })
 
   it('füllt nichts, wenn die Fläche offen ist oder bis an den Rand reicht', () => {
-    expect(freieFlaeche(raster(40, 40, [10, 10, 30, 30], 6), 40, 40, 20, 20)).toBeNull() // Lücke von 6 Pixeln
+    expect(freieFlaeche(raster(40, 40, [10, 10, 30, 30], 6), 40, 40, 20, 21)).toBeNull() // Lücke von 6 Pixeln
     expect(freieFlaeche(raster(40, 40, [10, 10, 30, 30]), 40, 40, 3, 3)).toBeNull() // draußen: reicht an den Rand
     expect(freieFlaeche(raster(40, 40, [10, 10, 30, 30]), 40, 40, -5, 3)).toBeNull()
   })
@@ -93,7 +93,7 @@ describe('Gefüllte Fläche als Element', () => {
     expect((pruefeElemente([{ ...f, punkte: [[0, 0, 0.5], [1, 1, 0.5]] }])[0] as Strich).flaeche).toBeUndefined() // kein Vieleck
     const roh = pruefeTafel({ ...neuesTafelbild(), seiten: [neueSeite([f])] })!
     expect((roh.seiten[0].elemente[0] as Strich).flaeche).toBe(true)
-    expect(roh.version).toBe(19)
+    expect(roh.version).toBe(20)
   })
 })
 

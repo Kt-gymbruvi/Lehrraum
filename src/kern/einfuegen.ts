@@ -1,6 +1,7 @@
 // Einfügen aus der Zwischenablage des Systems (langes Drücken mit dem Finger, Rechtsklick, Strg + V):
 // was eingefügt wird (PDF, Bild, Text oder die Kopie aus einer Lehrraum-Tafel) und wie Text auf die Tafel kommt.
 import { MAX_TEXT, type Text } from './modell.ts'
+import { youtubeAusText } from './video.ts'
 
 /**
  * Steht in der Zwischenablage des Systems, wenn in einer Lehrraum-Tafel kopiert wurde. Wer ihn findet, fügt die
@@ -31,7 +32,8 @@ export function wasEinfuegen(typen: string[], text: string | null, ablageDa: boo
   if (t.trim() === KOPIE_HINWEIS) return ablageDa ? 'ablage' : null
   if (typen.some((x) => x === 'application/pdf')) return 'pdf'
   const textDa = t.trim() !== ''
-  if (textDa && !nurAdresse(t)) return 'text'
+  // ein YouTube-Link wird ein Video-Knopf – auch wenn der Browser ein Vorschaubild dazulegt
+  if (textDa && (!nurAdresse(t) || youtubeAusText(t))) return 'text'
   if (typen.some((x) => x.startsWith('image/'))) return 'bild'
   if (textDa) return 'text'
   return ablageDa ? 'ablage' : null
