@@ -1,6 +1,6 @@
 # SPEC – Jahresplanung
 
-Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **Entwurf, noch nicht freigegeben**
+Stand: 15.12.2026 · Entscheidungen der Lehrkraft vom 15.12.2026 · **freigegeben am 15.12.2026**
 
 ## Wunsch der Lehrkraft (15.12.2026)
 Eine Jahresplanung, die „mehr oder weniger automatisch“ aus den Kerncurricula entsteht: Übersicht über das ganze

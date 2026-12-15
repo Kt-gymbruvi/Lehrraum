@@ -201,20 +201,45 @@ export function pruefeKlasse(roh: unknown): Klasse | null {
 }
 
 // ---------- Klassen aus dem Notenbuch ----------
-/** Eine Lerngruppe aus der Namensliste des Notenbuchs (schema „notenbuch/namen“) */
-export type NotenbuchKlasse = { id: string; name: string; fach: string; archiviert: boolean; schueler: Schueler[] }
+/**
+ * Eine Lerngruppe aus der Namensliste des Notenbuchs (schema „notenbuch/namen“, Version 1 oder 2).
+ * Zusätzliche Angaben fehlen, wenn das Notenbuch sie nicht liefert; `vorgaenger` (seit Version 2) ist die Kennung der
+ * Lerngruppe, aus der diese für ein neues Halbjahr kopiert wurde (SPEC-auszug-namen-v2).
+ */
+export type NotenbuchKlasse = {
+  id: string
+  name: string
+  fach: string
+  archiviert: boolean
+  schueler: Schueler[]
+  stufe?: 'Sek I' | 'Sek II'
+  schuljahr?: string
+  halbjahr?: 1 | 2
+  vorgaenger?: string
+}
 
-/** Prüft die entschlüsselte Namensliste des Notenbuchs; null, wenn sie nicht stimmt. */
+/** Prüft die entschlüsselte Namensliste des Notenbuchs (Version 1 oder 2); null, wenn sie nicht stimmt. */
 export function pruefeNamensliste(roh: unknown): NotenbuchKlasse[] | null {
   if (typeof roh !== 'object' || roh === null) return null
   const l = roh as Record<string, unknown>
-  if (l.schema !== 'notenbuch/namen' || l.version !== 1 || !Array.isArray(l.klassen)) return null
+  if (l.schema !== 'notenbuch/namen' || (l.version !== 1 && l.version !== 2) || !Array.isArray(l.klassen)) return null
   const klassen: NotenbuchKlasse[] = []
   for (const x of l.klassen) {
     if (typeof x !== 'object' || x === null) continue
     const k = x as Record<string, unknown>
     if (!istNotenbuchKennung(k.id) || klassen.some((v) => v.id === k.id)) continue
-    klassen.push({ id: k.id, name: sauber(k.name, GRENZEN.bezeichnung) || 'Lerngruppe', fach: sauber(k.fach, GRENZEN.fach), archiviert: k.archiviert === true, schueler: pruefeSchueler(k.schueler) })
+    const schuljahr = sauber(k.schuljahr, 9)
+    klassen.push({
+      id: k.id,
+      name: sauber(k.name, GRENZEN.bezeichnung) || 'Lerngruppe',
+      fach: sauber(k.fach, GRENZEN.fach),
+      archiviert: k.archiviert === true,
+      schueler: pruefeSchueler(k.schueler),
+      ...(k.stufe === 'Sek I' || k.stufe === 'Sek II' ? { stufe: k.stufe } : {}),
+      ...(/^\d{4}\/\d{2}$/.test(schuljahr) ? { schuljahr } : {}),
+      ...(k.halbjahr === 1 || k.halbjahr === 2 ? { halbjahr: k.halbjahr } : {}),
+      ...(l.version === 2 && istNotenbuchKennung(k.vorgaenger) && k.vorgaenger !== k.id ? { vorgaenger: k.vorgaenger } : {}),
+    })
     if (klassen.length >= MAX_KLASSEN) break
   }
   return klassen

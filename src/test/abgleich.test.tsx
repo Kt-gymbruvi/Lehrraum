@@ -102,10 +102,28 @@ describe('Namen – Logik', () => {
     expect(v3?.herkunft).toEqual({ notenbuch: 'nb12345' })
   })
 
-  it('prüft die Namensliste des Notenbuchs – und übernimmt nichts außer Namen', () => {
+  it('prüft die Namensliste des Notenbuchs – und übernimmt nichts außer Namen und Angaben der Lerngruppe', () => {
     expect(pruefeNamensliste({ schema: 'anders', version: 1, klassen: [] })).toBeNull()
-    const l = pruefeNamensliste({ schema: 'notenbuch/namen', version: 1, klassen: [{ ...nb('abc123', '7b', [['s1abc', 'Anna', 'Muster']]), noten: [1, 2] }] })
-    expect(l).toEqual([{ id: 'abc123', name: '7b', fach: 'Biologie', archiviert: false, schueler: [{ id: 's1abc', vorname: 'Anna', nachname: 'Muster' }] }])
+    expect(pruefeNamensliste({ schema: 'notenbuch/namen', version: 3, klassen: [] })).toBeNull()
+    const l = pruefeNamensliste({ schema: 'notenbuch/namen', version: 1, klassen: [{ ...nb('abc123', '7b', [['s1abc', 'Anna', 'Muster']]), noten: [1, 2], vorgaenger: 'alt123' }] })
+    // Version 1 kennt keinen Vorgänger; halbjahr: null fällt weg
+    expect(l).toEqual([{ id: 'abc123', name: '7b', fach: 'Biologie', archiviert: false, stufe: 'Sek I', schuljahr: '2026/27', schueler: [{ id: 's1abc', vorname: 'Anna', nachname: 'Muster' }] }])
+  })
+
+  it('liest Version 2 mit Vorgänger (SPEC-auszug-namen-v2)', () => {
+    const l = pruefeNamensliste({
+      schema: 'notenbuch/namen',
+      version: 2,
+      klassen: [
+        { ...nb('neu123', 'Q1 Bio'), stufe: 'Sek II', halbjahr: 2, vorgaenger: 'alt123' },
+        { ...nb('sel123', '8a'), vorgaenger: 'sel123', schuljahr: 'irgendwann', stufe: 'Sek III' },
+      ],
+      stundenplaene: [],
+    })
+    expect(l?.[0]).toMatchObject({ id: 'neu123', stufe: 'Sek II', halbjahr: 2, vorgaenger: 'alt123' })
+    expect(l?.[1]).not.toHaveProperty('vorgaenger') // auf sich selbst
+    expect(l?.[1]).not.toHaveProperty('schuljahr')
+    expect(l?.[1]).not.toHaveProperty('stufe')
   })
 })
 
