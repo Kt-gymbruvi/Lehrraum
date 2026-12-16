@@ -1,6 +1,10 @@
-// SPEC-zeitstrahl, Etappe Z4: „Wir sind bei …“ – Stand der Reihen am heutigen Termin korrigieren (hinterher, voraus).
+// SPEC-zeitstrahl, Etappe Z6: Stunden der Reihen abhaken – die erste offene ist die aktuelle, offene rücken nach.
+// Dazu Z5: Stunden aus Dateien.
 import { describe, expect, it } from 'vitest'
-import { friereEin, nachDateiname, setzeStand, verknuepfeStunden, standIndex, standOptionen, termine, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import {
+  abgehakt, abhakDatum, aktuelleReihe, ersteOffene, fuegeReiheEin, fuehrePlaeneZusammen, friereEin, hakeAb, nachDateiname, pruefeJahresplan,
+  pruefeJahresplanDatei, setzeStunde, stand, termine, verknuepfeStunden, verteile, type Jahresplan, type Kalender, type Reihe,
+} from '../kern/jahresplan.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 
 const kalender: Kalender = { schema: 'lehrraum/kalender', version: 1, schuljahr: '2026/27', von: '2027-01-11', bis: '2027-03-26', ferien: [], frei: [] }
@@ -11,76 +15,125 @@ const reihe = (id: string, mehr: Partial<Reihe> = {}): Reihe => ({
   id, titel: 'Reihe ' + id, stunden: 4, farbe: '#0f5c47', kc: [], stichworte: [1, 2, 3, 4].map((n) => `${id}${n}`), quelle: 'arbeitsplan', ...mehr,
 })
 const plan: Jahresplan = {
-  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
+  schema: 'lehrraum/jahresplan', version: 2, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
   reihen: [reihe('ra'), reihe('rb'), reihe('rc')], sondertermine: [], protokoll: {}, geaendertAm: '2026-12-16T00:00:00.000Z',
 }
-const rechne = (p: Jahresplan) => verteile(p, termine(p, kalender, stundenplan, nb))
-/** Plan wie am Tag `heute`: alles davor eingefroren */
-function am(heute: string, p = plan) {
-  const q = friereEin(p, rechne(p), heute, '2026-12-16T01:00:00.000Z')
-  const z = rechne(q)
-  return { p: q, z, i: standIndex(z) }
-}
-const bei = (p: Jahresplan, datum: string) => {
-  const z = rechne(p).find((x) => x.termin.datum === datum)!
-  return { reihe: z.reiheId, nr: z.nr, von: z.von, stichwort: z.stichwort }
-}
+const rechne = (p: Jahresplan, heute = '') => verteile(p, termine(p, kalender, stundenplan, nb), heute)
+const mitHaken = (haken: Record<string, string[]>, p = plan): Jahresplan => ({ ...p, reihen: p.reihen.map((r) => (haken[r.id] ? { ...r, erledigt: haken[r.id] } : r)) })
+/** „ra3“ = Stunde 3 von ra, „+“ = abgehakt, „-“ = vergangen ohne Haken, „·“ = frei */
+const zeile = (p: Jahresplan, heute: string, n = 6) =>
+  rechne(p, heute).slice(0, n).map((z) => (z.reiheId ? `${z.reiheId}${z.nr}${z.erledigt ? '+' : ''}` : z.vergangen ? '-' : '·'))
 
-describe('„Wir sind bei …“', () => {
-  it('findet den Termin und bietet laufende, frühere und nächste Reihe an', () => {
-    const { z, i, p } = am('2027-01-21') // a1–a3 gehalten, heute a4
-    expect(z[i].termin.datum).toBe('2027-01-21')
-    expect(standOptionen(p, z, i)).toEqual([
-      { reiheId: 'ra', titel: 'Reihe ra', bis: 4 },
-      { reiheId: 'rb', titel: 'Reihe rb', bis: 3 }, // von a bleibt mindestens eine Stunde
-    ])
-    expect(standOptionen(p, z, i + 1)).toEqual([]) // nur am ersten offenen Termin
-    // ohne eingefrorene Vergangenheit: der erste Termin
-    expect(standIndex(rechne(plan))).toBe(0)
+describe('Abhaken (Z6)', () => {
+  it('vergangene Termine zeigen ihre Haken, ab heute rücken die offenen Stunden nach', () => {
+    // 11.01. und 14.01. liegen zurück, heute ist der 18.01.
+    expect(zeile(plan, '2027-01-18')).toEqual(['-', '-', 'ra1', 'ra2', 'ra3', 'ra4'])
+    const zwei = mitHaken({ ra: ['2027-01-11', '2027-01-14'] })
+    expect(zeile(zwei, '2027-01-18')).toEqual(['ra1+', 'ra2+', 'ra3', 'ra4', 'rb1', 'rb2'])
+    // heute abgehakt: bleibt heute stehen, Morgiges rückt nicht vor
+    const heute = hakeAb(zwei, 'ra', 3, '2027-01-18')
+    expect(zeile(heute, '2027-01-18')).toEqual(['ra1+', 'ra2+', 'ra3+', 'ra4', 'rb1', 'rb2'])
+    // nicht abgehakt: am nächsten Termin ist dieselbe Stunde wieder dran
+    expect(zeile(zwei, '2027-01-21')).toEqual(['ra1+', 'ra2+', '-', 'ra3', 'ra4', 'rb1'])
+    // nachgetragen an einem Tag: der Termin zeigt die letzte, nichts wird verschoben
+    const nach = mitHaken({ ra: ['2027-01-18', '2027-01-18', '2027-01-18'] })
+    expect(zeile(nach, '2027-01-18')).toEqual(['-', '-', 'ra3+', 'ra4', 'rb1', 'rb2'])
+    // Lücke: die erste offene Stunde kommt zuerst
+    expect(zeile(mitHaken({ ra: ['', '2027-01-14'] }), '2027-01-18')).toEqual(['-', 'ra2+', 'ra1', 'ra3', 'ra4', 'rb1'])
+    // „frühestens ab“: Termine davor bleiben frei
+    const ab = mitHaken({ ra: ['2027-01-11', '2027-01-11', '2027-01-14', '2027-01-14'] }, { ...plan, reihen: [plan.reihen[0], reihe('rb', { ab: '2027-01-25' }), plan.reihen[2]] })
+    expect(zeile(ab, '2027-01-18')).toEqual(['ra2+', 'ra4+', '·', '·', 'rb1', 'rb2'])
+    // ohne „heute“: alles gilt als künftig (wie bisher)
+    expect(zeile(plan, '')).toEqual(['ra1', 'ra2', 'ra3', 'ra4', 'rb1', 'rb2'])
   })
 
-  it('hinterher in derselben Reihe: Platzhalter für die gehaltenen Stunden, die Reihe wird länger', () => {
-    const { p, z, i } = am('2027-01-25') // a1–a4 gehalten, heute b1
-    const neu = setzeStand(p, z, i, 'ra', 3, 'jetzt')
-    expect(neu.reihen[0]).toMatchObject({ stunden: 6, stichworte: ['ra1', 'ra2', 'ra2 (Fortsetzung)', 'ra2 (Fortsetzung)', 'ra3', 'ra4'] })
-    expect(bei(neu, '2027-01-25')).toEqual({ reihe: 'ra', nr: 5, von: 6, stichwort: 'ra3' })
-    expect(bei(neu, '2027-02-01')).toMatchObject({ reihe: 'rb', nr: 1 }) // alles rückt nach
-    expect(neu.geaendertAm).toBe('jetzt')
+  it('zwei Termine an einem Tag bekommen die letzten Haken des Tages der Reihe nach', () => {
+    const doppelt: Stundenplan[] = [{ ab: null, stunden: [{ von: '07:45', bis: '09:15' }, { von: '09:40', bis: '11:10' }], plan: { 'Mo-0': 'nb', 'Mo-1': 'nb' } }]
+    const p = mitHaken({ ra: ['2027-01-11'] })
+    const z = verteile(p, termine(p, kalender, doppelt, nb), '2027-01-11').slice(0, 3)
+    expect(z.map((x) => `${x.reiheId}${x.nr}${x.erledigt ? '+' : ''}`)).toEqual(['ra1+', 'ra2', 'ra3'])
   })
 
-  it('hinterher über die Grenze: gehaltene Stunden der späteren Reihe zählen zur früheren', () => {
-    const { p, z, i } = am('2027-01-28') // a1–a4, b1 gehalten, heute b2
-    const neu = setzeStand(p, z, i, 'ra', 4)
-    expect(neu.protokoll['2027-01-25#0'].reiheId).toBe('ra') // b1 war in Wirklichkeit noch a
-    expect(bei(neu, '2027-01-28')).toMatchObject({ reihe: 'ra', nr: 6, von: 6, stichwort: 'ra4' })
-    expect(bei(neu, '2027-02-01')).toMatchObject({ reihe: 'rb', nr: 1, stichwort: 'rb1' })
+  it('abhaken und Haken wegnehmen; Tag ohne Termin; erste offene Stunde', () => {
+    const p = hakeAb(plan, 'ra', 2, '2027-01-14', '2026-12-17T00:00:00.000Z')
+    expect(p.reihen[0].erledigt).toEqual(['', '2027-01-14'])
+    expect(p.geaendertAm).toBe('2026-12-17T00:00:00.000Z')
+    expect(hakeAb(p, 'ra', 2, '2027-01-14')).toBe(p) // unverändert
+    expect(hakeAb(p, 'ra', 5, '2027-01-14')).toBe(p) // gibt es nicht
+    expect(hakeAb(p, 'xx', 1, '2027-01-14')).toBe(p)
+    expect(hakeAb(p, 'ra', 1, 'gestern')).toBe(p)
+    expect(hakeAb(p, 'ra', 2, null).reihen[0].erledigt).toBeUndefined()
+    expect(ersteOffene(p.reihen[0])).toBe(1)
+    expect(abgehakt(p.reihen[0])).toBe(1)
+    const fertig = mitHaken({ ra: ['2027-01-11', '2027-01-11', '2027-01-11', '2027-01-11'] })
+    expect(ersteOffene(fertig.reihen[0])).toBe(0)
+    expect(aktuelleReihe(fertig)?.id).toBe('rb')
+    // Haken aus der Liste: der letzte Termin bis heute, am Dienstag also der Montag
+    expect(abhakDatum(rechne(plan, '2027-01-19'), '2027-01-19')).toBe('2027-01-18')
+    expect(abhakDatum(rechne(plan, '2027-01-18'), '2027-01-18')).toBe('2027-01-18')
+    expect(abhakDatum(rechne(plan, '2027-01-04'), '2027-01-04')).toBe('2027-01-04')
+    // weniger Stunden: Haken dahinter fallen weg; bleibt beim Speichern erhalten
+    const lang = mitHaken({ ra: ['2027-01-11', '2027-01-11', '2027-01-11', '2027-01-11'] })
+    expect(pruefeJahresplan(JSON.parse(JSON.stringify(lang)))).toEqual(lang)
+    expect(setzeStunde(lang, 'ra', 1, { stichwort: 'neu' }).reihen[0].erledigt).toHaveLength(4)
   })
 
-  it('voraus in derselben Reihe: übersprungene Stunden fallen weg', () => {
-    const { p, z, i } = am('2027-01-25') // heute b1
-    const neu = setzeStand(p, z, i, 'rb', 3)
-    expect(neu.reihen[1]).toMatchObject({ stunden: 2, stichworte: ['rb3', 'rb4'] })
-    expect(bei(neu, '2027-01-25')).toMatchObject({ reihe: 'rb', nr: 1, von: 2, stichwort: 'rb3' })
+  it('Stand: Reserve und nicht Untergebrachtes zählen nur offene Stunden ab heute', () => {
+    const p = mitHaken({ ra: ['2027-01-11', '2027-01-14'] })
+    const s = stand(p, rechne(p, '2027-01-18'), '2027-01-18')
+    // 20 Termine ab heute (18.01.–25.03.), 10 offene Stunden
+    expect(s.reserve).toBe(10)
+    expect(s.passtNicht).toEqual([])
+    expect(s.naechster?.termin.datum).toBe('2027-01-18')
+    const voll = { ...p, reihen: [...p.reihen, reihe('rd', { stunden: 20 })] }
+    expect(stand(voll, rechne(voll, '2027-01-18'), '2027-01-18').passtNicht).toEqual(['rd'])
   })
 
-  it('voraus in die nächste Reihe: die letzten Stunden gehören schon zu ihr', () => {
-    const { p, z, i } = am('2027-01-21') // a1–a3 gehalten, heute a4
-    const neu = setzeStand(p, z, i, 'rb', 2)
-    expect(neu.protokoll['2027-01-18#0'].reiheId).toBe('rb')
-    expect(neu.reihen[0]).toMatchObject({ stunden: 2, stichworte: ['ra1', 'ra2'] })
-    expect(bei(neu, '2027-01-21')).toMatchObject({ reihe: 'rb', nr: 2, von: 4, stichwort: 'rb2' })
+  it('Version 1 wird zu Version 2: bis gestern Gehaltenes ist abgehakt, „Nicht fertig“ fällt weg', () => {
+    const alt = {
+      ...plan, version: 1, eingefrorenBis: '2027-01-17',
+      protokoll: {
+        '2027-01-14#0': { status: 'gehalten', reiheId: 'ra' },
+        '2027-01-11#0': { status: 'gehalten', reiheId: 'ra', notiz: 'Start' },
+        '2027-01-18#0': { status: 'gehalten', verlaengert: { reiheId: 'ra', nr: 3 } },
+        '2027-01-21#0': { status: 'gehalten', reiheId: 'rb', notiz: 'später' },
+      },
+    }
+    const neu = pruefeJahresplan(JSON.parse(JSON.stringify(alt)))!
+    expect(neu.version).toBe(2)
+    expect(neu.reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14'])
+    expect(neu.reihen[1].erledigt).toBeUndefined() // 21.01. war noch nicht eingefroren
+    expect(neu.protokoll).toEqual({
+      '2027-01-14#0': { status: 'gehalten' },
+      '2027-01-11#0': { status: 'gehalten', notiz: 'Start' },
+      '2027-01-21#0': { status: 'gehalten', notiz: 'später' },
+    })
+    expect(zeile(neu, '2027-01-18')).toEqual(['ra1+', 'ra2+', 'ra3', 'ra4', 'rb1', 'rb2'])
+    // Einfrieren schreibt keine Reihe mehr ins Protokoll
+    const f = friereEin(neu, rechne(neu, '2027-01-19'), '2027-01-19')
+    expect(f.protokoll['2027-01-18#0']).toEqual({ status: 'gehalten' })
   })
 
-  it('lehnt Unmögliches ab und lässt den Plan, wie er ist', () => {
-    const { p, z, i } = am('2027-01-21')
-    expect(setzeStand(p, z, i, 'ra', 4)).toBe(p) // schon so
-    expect(setzeStand(p, z, i, 'rb', 4)).toBe(p) // von a bliebe nichts
-    expect(setzeStand(p, z, i, 'rc', 1)).toBe(p) // zwei Reihen voraus
-    expect(setzeStand(p, z, i, 'ra', 0)).toBe(p)
-    expect(setzeStand(p, z, i + 1, 'ra', 2)).toBe(p) // nicht der heutige Termin
-    // nächste Reihe mit „frühestens ab“ in der Zukunft wird nicht angeboten
-    const mitAb = am('2027-01-21', { ...plan, reihen: [reihe('ra'), reihe('rb', { ab: '2027-03-01' }), reihe('rc')] })
-    expect(standOptionen(mitAb.p, mitAb.z, mitAb.i).map((o) => o.reiheId)).toEqual(['ra'])
+  it('Abgleich: Haken auf einem Gerät und Stichwort auf dem anderen bleiben beide', () => {
+    const basis = mitHaken({ ra: ['2027-01-11'] })
+    const hier = { ...hakeAb(basis, 'ra', 2, '2027-01-14'), geaendertAm: '2026-12-17T10:00:00.000Z' }
+    const dort = { ...setzeStunde(basis, 'rb', 1, { stichwort: 'Neu' }), geaendertAm: '2026-12-17T11:00:00.000Z' }
+    const z = fuehrePlaeneZusammen(basis, hier, dort)
+    expect(z.reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14'])
+    expect(z.reihen[1].stichworte[0]).toBe('Neu')
+    // Haken dort weggenommen, hier nichts geändert → weg
+    const weg = { ...hakeAb(basis, 'ra', 1, null), geaendertAm: '2026-12-17T09:00:00.000Z' }
+    expect(fuehrePlaeneZusammen(basis, basis, weg).reihen[0].erledigt).toBeUndefined()
+  })
+
+  it('Dateien bringen keine Haken mit; eine ersetzte Reihe behält ihre Haken', () => {
+    const datei = pruefeJahresplanDatei({ schema: 'lehrraum/jahresplan-datei', version: 1, kalender, plaene: [{ ...mitHaken({ ra: ['2027-01-11'] }), klasse: '9a' }] })!
+    expect(datei.plaene[0].reihen[0].erledigt).toBeUndefined()
+    const p = mitHaken({ ra: ['2027-01-11', '2027-01-14', '2027-01-18'] })
+    const ersetzt = fuegeReiheEin(p, { reihe: { ...reihe('ra', { stunden: 2, erledigt: ['2027-01-04'] }), titel: 'Neu' }, farbeAngegeben: false }).plan
+    expect(ersetzt.reihen[0]).toMatchObject({ titel: 'Neu', stunden: 2, erledigt: ['2027-01-11', '2027-01-14'] })
+    const neu = fuegeReiheEin(p, { reihe: reihe('rz', { erledigt: ['2027-01-04'] }), farbeAngegeben: false }).plan
+    expect(neu.reihen[3].erledigt).toBeUndefined()
   })
 })
 

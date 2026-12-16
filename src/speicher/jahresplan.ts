@@ -3,7 +3,7 @@
 // auf dem Gerät; kommt bei jedem Abgleich neu). Pläne und Kalender gleicht `jahresplanabgleich.ts` zwischen Geräten ab.
 import {
   findeKlassen, friereEin, fuegeReiheEin, kennungenMitVorgaengern, ordneZu, pruefeJahresplan, pruefeJahresplanDatei, pruefeKalender,
-  pruefeReiheDatei, setzeStand, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
+  pruefeReiheDatei, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, klassenName, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
 import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
@@ -80,14 +80,20 @@ export async function leseJahresplanDatei(inhalt: string): Promise<Einspielergeb
   return { kalender: datei.kalender, plaene, offen, ersetzt }
 }
 
-/** Speichert Gelesenes: Kalender ersetzen; je Klasse und Schuljahr ersetzt der neue Plan den alten (Protokoll bleibt) */
+/** Speichert Gelesenes: Kalender ersetzen; je Klasse und Schuljahr ersetzt der neue Plan den alten (Protokoll und Haken bleiben) */
 export async function spieleEin(e: Einspielergebnis): Promise<void> {
   await speichereKalender(e.kalender)
   const vorhanden = await ladeJahresplaene()
   for (const p of e.plaene) {
     const alt = vorhanden.find((v) => v.klasseId === p.klasseId && v.schuljahr === p.schuljahr)
     // die Kennung des alten Plans bleibt, damit er auf den anderen Geräten ersetzt wird (und kein zweiter entsteht)
-    await speichereJahresplan(alt ? { ...p, id: alt.id, protokoll: alt.protokoll, ...(alt.eingefrorenBis ? { eingefrorenBis: alt.eingefrorenBis } : {}) } : p)
+    // abgehakte Stunden bleiben, wo die Reihe gleich heißt oder dieselbe Kennung hat
+    const reihen = alt ? p.reihen.map((r) => {
+      const vorher = alt.reihen.find((x) => x.id === r.id) ?? alt.reihen.find((x) => x.titel.trim().toLocaleLowerCase('de') === r.titel.trim().toLocaleLowerCase('de'))
+      const erledigt = (vorher?.erledigt ?? []).slice(0, r.stunden)
+      return erledigt.some(Boolean) ? { ...r, erledigt } : r
+    }) : p.reihen
+    await speichereJahresplan(alt ? { ...p, reihen, id: alt.id, protokoll: alt.protokoll, ...(alt.eingefrorenBis ? { eingefrorenBis: alt.eingefrorenBis } : {}) } : p)
   }
 }
 
@@ -140,30 +146,13 @@ export async function rechne(plan: Jahresplan, heute: string, klasse?: Klasse): 
   const kennungen = kennungenMitVorgaengern(k.herkunft.notenbuch, nb.vorgaenger)
   let p = plan
   let liste = termine(p, kalender, nb.stundenplaene, kennungen)
-  let zuteilung = verteile(p, liste)
+  let zuteilung = verteile(p, liste, heute)
   const eingefroren = friereEin(p, zuteilung, heute)
   if (eingefroren !== p) {
     p = eingefroren
     await speichereJahresplan(p)
     liste = termine(p, kalender, nb.stundenplaene, kennungen)
-    zuteilung = verteile(p, liste)
+    zuteilung = verteile(p, liste, heute)
   }
   return { plan: p, kalender, termine: liste, zuteilung }
-}
-
-// ---------- „Wir sind bei …“ (Z4) ----------
-/**
- * Setzt den Stand am Termin `datum`/`platz` auf Stunde `nr` der Reihe `reiheId` – am frisch gelesenen und
- * gerechneten Plan, nicht am angezeigten. false, wenn es dort nicht (mehr) geht.
- */
-export async function setzeStandGespeichert(planId: string, datum: string, platz: number, reiheId: string, nr: number, heute: string, klasse?: Klasse): Promise<boolean> {
-  const plan = (await ladeJahresplaene()).find((p) => p.id === planId)
-  if (!plan) return false
-  const r = await rechne(plan, heute, klasse)
-  if (!r) return false
-  const i = r.zuteilung.findIndex((z) => z.termin.datum === datum && z.termin.platz === platz)
-  const neu = setzeStand(r.plan, r.zuteilung, i, reiheId, nr)
-  if (neu === r.plan) return false
-  await speichereJahresplan(neu)
-  return true
 }

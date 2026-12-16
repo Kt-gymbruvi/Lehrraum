@@ -57,7 +57,7 @@ const kalender: Kalender = {
 }
 const reihe = (id: string, stunden: number, mehr: Partial<Reihe> = {}): Reihe => ({ id, titel: 'Reihe ' + id, stunden, farbe: '#0f5c47', kc: [], stichworte: [], quelle: 'arbeitsplan', ...mehr })
 const plan = (mehr: Partial<Jahresplan> = {}): Jahresplan => ({
-  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
+  schema: 'lehrraum/jahresplan', version: 2, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
   reihen: [reihe('r-a', 4), reihe('r-b', 6)], sondertermine: [], protokoll: {}, geaendertAm: '2026-12-15T08:00:00.000Z', ...mehr,
 })
 

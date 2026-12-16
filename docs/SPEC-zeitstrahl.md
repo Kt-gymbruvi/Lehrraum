@@ -39,13 +39,40 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - Bewegung reduzieren, weniger Transparenz, mehr Kontrast, hell/dunkel wie die übrige Tafel. Bedienbar mit Maus,
   Finger und Stift; die aufliegende Hand schließt die Karte nicht (`handballen.ts`).
 - Die Karte steht immer ganz im Fenster, ohne Rollen (Wunsch der Lehrkraft, 16.12.2026): unter dem Streifen, wenn sie
-  dort passt, sonst so weit nach oben verschoben wie nötig (gemessen in `Zeitstrahl.tsx`). Bei „Wir sind bei …“ wird
-  sie breiter (34 rem), Reihe und Stunde stehen nebeneinander, die übrigen Knöpfe der Karte treten zurück, bis
-  „Übernehmen“ oder „Abbrechen“. Lange Titel und Stichworte kürzen die Auswahlfelder, nie die Karte. Geprüft von
-  320 × 568 bis 1920 × 1080, hoch und quer.
+  dort passt, sonst so weit nach oben verschoben wie nötig (gemessen in `Zeitstrahl.tsx`). Die Liste zum Abhaken (Z6)
+  zeigt so viele Stunden (1–6, je 56 px), wie neben dem Rest der Karte ins Fenster passen – gemessen, nicht geschätzt –,
+  dazu Pfeile zum Blättern. Lange Titel und Stichworte werden gekürzt, nie die Karte. Geprüft von 320 × 568 bis
+  1920 × 1080, hoch und quer.
 - Der Streifen verändert die Tafel nie selbst – nur „Auf die Tafel“ fügt Seiten ein, als Befehl über `befehle.ts`.
 
-## „Nicht fertig“ (umgesetzt 16.12.2026, Z2)
+## Stunden abhaken (Z6, Wunsch der Lehrkraft vom 16.12.2026) – ersetzt „Nicht fertig“ (Z2) und „Wir sind bei …“ (Z4)
+- Anlass: „Das ganze System, wie ich ‚wir sind bei‘ bestimmen kann, ist Mist. Ich möchte einfach nur die Stunden der
+  Reihe als gemacht abhaken, dann sehe ich, was aktuell ist.“ Entscheidungen der Lehrkraft: abhaken im Zeitstrahl und
+  auf der Seite; offene Stunden rücken nach; „Wir sind bei …“ und „Nicht fertig“ entfallen; bis gestern Gehaltenes wird
+  als abgehakt übernommen.
+- **Modell:** Jede Reihe hat je Stunde einen Haken mit dem Tag, an dem sie abgehakt wurde (`erledigt`, '' = offen).
+  Die erste offene Stunde (in der Reihenfolge der Reihen) ist die aktuelle.
+- **Verteilen** (`verteile(plan, termine, heute)`): Termine **vor heute** zeigen, was an ihrem Tag abgehakt wurde
+  (sonst „nichts abgehakt“, gestrichelt). **Ab heute** bekommen die Termine die offenen Stunden der Reihe nach; ist
+  heute schon etwas abgehakt, bleibt es auf dem heutigen Termin stehen (damit springt die Karte nach dem Haken nicht
+  weiter). Hat ein Tag mehrere Termine, bekommen sie die letzten Haken des Tages. Nicht abgehakt = am nächsten Termin
+  wieder dran (ersetzt „Nicht fertig“). „Frühestens ab“ und Ausfälle wie bisher.
+- **Wo:** in der Karte einer Doppelstunde die Stunden ihrer Reihe (bei einer leeren Doppelstunde die aktuelle Reihe),
+  „aktuell“ markiert; der Haken bekommt den Tag der Doppelstunde, bei einer künftigen den letzten Termin bis heute. Auf
+  der Seite: Haken in der Stundenliste jeder Reihe (Tag: letzter Termin bis heute) und in der Woche an Terminen bis
+  heute („Stunde n abgehakt“).
+- **Stand und Bilanz:** Reserve = Termine ab heute ohne Abgehaktes minus offene Stunden; die Zahl an der Reihe ist
+  „abgehakt/geplant“.
+- **Format:** Jahresplan **Version 2**. Umwandlung von Version 1 in `pruefeJahresplan`: jede bis `eingefrorenBis`
+  gehaltene Stunde einer Reihe (Protokoll mit `reiheId`) wird der Reihe nach abgehakt, am Tag ihres Termins.
+  `reiheId` und `verlaengert` verschwinden aus dem Protokoll; das Einfrieren hält nur noch fest, welche Termine
+  stattfanden. Dateien (`jahresplan-datei`, `reihe-datei`) bringen keine Haken mit; eine ersetzte Reihe und ein neu
+  eingespielter Plan behalten die Haken gleichnamiger Reihen.
+- **Abgleich:** Reihen ohne Haken im Drei-Wege-Vergleich wie bisher, die Haken je Stunde für sich – abhaken auf dem
+  iPad und ein Stichwort am PC gehen nicht verloren. Restrisiko: Ein noch nicht neu geladener alter App-Stand kennt
+  Version 2 nicht und überspringt solche Pläne; nach dem Neuladen ist alles gleich.
+
+## „Nicht fertig“ (Z2, abgelöst durch Z6)
 - Nur am **heutigen** Termin einer Reihe (in der Karte des Zeitstrahls und in der Woche der Seite): Die Stunde wird
   beim nächsten Termin fortgesetzt. Die Reihe bekommt eine Stunde mehr; hinter der heutigen Stunde wird ein Eintrag
   eingeschoben (Stichwort „<Stichwort> (Fortsetzung)“, nie doppelt angehängt; gleiche Bibliotheksstunde). Alles
@@ -80,7 +107,7 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - Die Kopfzeile der Seite „Jahresplanung“ zeigt den Stand („Auf allen Geräten · 10:42“ bzw. die Meldung) statt „Nur auf
   diesem Gerät“. Der Abgleich nach Änderungen wartet 1,5 s, damit schnelle Tipps zusammen hochgehen.
 
-## „Wir sind bei …“ (Z4, Wunsch der Lehrkraft vom 16.12.2026)
+## „Wir sind bei …“ (Z4, abgelöst durch Z6)
 - Frage: Wie hake ich ab, was ich schon unterrichtet habe? Bisher indirekt: Jeder vergangene Termin gilt als
   gehalten, wie geplant; korrigieren ging nur über die Stundenzahl der Reihe. Gewählt: eine direkte Korrektur am
   heutigen Termin (Alternativen „Vergangenes nachtragen“ und „beides“ verworfen – mehr Tippen, mehr Regeln).
@@ -115,15 +142,19 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
   `termine`/`verteile`), Komponente `tafel/Zeitstrahl.tsx`, Knopf in der Kopfzeile, Karte mit „Auf die Tafel“ und
   „Fällt aus“. Tests in `src/test/`.
-- **Z2 – „Nicht fertig“ (umgesetzt 16.12.2026):** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
+- **Z2 – „Nicht fertig“ (umgesetzt 16.12.2026, durch Z6 ersetzt):** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
   Seite (Woche). Tests.
 - **Z3 – Abgleich (umgesetzt 16.12.2026):** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`,
   Zusammenführen in `kern/jahresplan.ts` (`fuehrePlaeneZusammen`, `fuehreKalenderZusammen`), Tests mit dem ersetzten
   `server.ts` (`jahresplanabgleich.test.ts`).
-- **Z4 – „Wir sind bei …“ (umgesetzt 16.12.2026):** `standIndex`, `standOptionen`, `setzeStand` in `kern/jahresplan.ts`,
+- **Z4 – „Wir sind bei …“ (umgesetzt 16.12.2026, durch Z6 ersetzt):** `standIndex`, `standOptionen`, `setzeStand` in `kern/jahresplan.ts`,
   `setzeStandGespeichert` in `speicher/jahresplan.ts`, Baustein `jahresplan/Standwahl.tsx`. Tests `stand.test.ts`.
 - **Z5 – Stunden aus Dateien (umgesetzt 16.12.2026):** `nachDateiname`, `verknuepfeStunden` in `kern/jahresplan.ts`,
   `leseStundendatei`, `legeStundeInBibliothek` in `speicher/bibliothek.ts`, Knöpfe in der Stundenliste der Seite.
+- **Z6 – Stunden abhaken (umgesetzt 16.12.2026):** `erledigt` an der Reihe, `verteile(…, heute)`, `hakeAb`,
+  `abhakDatum`, `ersteOffene`, `abgehakt`, `aktuelleReihe`, Umwandlung Version 1 → 2 in `kern/jahresplan.ts`; Liste
+  in der Karte (`tafel/Zeitstrahl.tsx`), Haken auf der Seite. `Standwahl.tsx`, `setzeStand`, `verlaengere` entfernt.
+  Tests `stand.test.ts`, `zeitstrahl.test.tsx`, `jahresplanung.test.tsx`, `jahresplan.test.ts`.
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

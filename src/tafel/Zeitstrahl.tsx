@@ -2,14 +2,14 @@
 // „Jahresplan“ in der Kopfzeile ein- und ausgeblendet. Zeigt das Schuljahr von links nach rechts (je Doppelstunde ein
 // Kästchen in der Farbe der Reihe, Ferien als Lücke) und „Du bist hier“. Notizen nur nach einem Tipp (Beamer).
 // Verändert die Tafel nie selbst: „Auf die Tafel“ reicht die Bibliotheksstunde an die Tafel weiter.
+// In der Karte einer Doppelstunde werden die Stunden der Reihe abgehakt (Z6); die erste offene ist die aktuelle.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { markiere, nimmVerlaengerungZurueck, standOptionen, verlaengere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
+import { abgehakt, abhakDatum, aktuelleReihe, ersteOffene, hakeAb, markiere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
 import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
-import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, setzeStandGespeichert, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
-import Standwahl from '../jahresplan/Standwahl.tsx'
+import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
@@ -57,9 +57,14 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const [heute, setHeute] = useState(heuteISO)
   const [daten, setDaten] = useState<Daten>({ art: 'laedt' })
   const [bibliothek, setBibliothek] = useState<BibStunde[]>([])
-  const [gewaehlt, setGewaehlt] = useState<{ i: number; x: number } | null>(null)
+  /** gewählte Doppelstunde; `reiheId`: Reihe, deren Stunden die Karte zum Abhaken zeigt (fest, solange die Karte offen ist) */
+  const [gewaehlt, setGewaehlt] = useState<{ i: number; x: number; reiheId: string | null } | null>(null)
+  /** erste Zeile der Abhakliste (0 = Stunde 1); null = um die passende Stunde herum */
+  const [fenster, setFenster] = useState<number | null>(null)
+  /** Zeilen der Abhakliste: so viele, wie neben dem Rest der Karte ins Fenster passen (gemessen, 1–6) */
+  const [zeilen, setZeilen] = useState(6)
+  const [, setGroesse] = useState(0)
   const [fehler, setFehler] = useState('')
-  const [standOffen, setStandOffen] = useState(false)
   const [lage, setLage] = useState<{ left: number; top: number } | null>(null)
   const wurzel = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
@@ -141,11 +146,14 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   useSchliessenDraussen(!!gewaehlt, () => [karte.current, band.current], () => setGewaehlt(null))
 
   function waehle(i: number, el: HTMLElement) {
-    setStandOffen(false)
+    setFenster(null)
     if (gewaehlt?.i === i) return setGewaehlt(null)
     const w = wurzel.current?.getBoundingClientRect()
     const r = el.getBoundingClientRect()
-    setGewaehlt({ i, x: w ? r.left - w.left + r.width / 2 : 0 })
+    const t = teile[i]
+    const plan = daten.art === 'da' ? daten.plan : null
+    const reiheId = (t?.art === 'termin' ? t.z.reiheId : null) ?? (plan ? (aktuelleReihe(plan) ?? plan.reihen[plan.reihen.length - 1])?.id ?? null : null)
+    setGewaehlt({ i, x: w ? r.left - w.left + r.width / 2 : 0, reiheId })
   }
 
   /** Änderung am frisch geladenen Plan speichern, danach neu rechnen */
@@ -164,32 +172,15 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       .then(laden)
       .then(abgleichen)
   }
-  /** „Wir sind bei …“: am frisch gelesenen Plan setzen, danach neu rechnen und abgleichen */
-  function setzeStandHier(z: Zuteilung, reiheId: string, nr: number) {
-    if (daten.art !== 'da') return
-    const id = daten.plan.id
-    setFehler('')
-    void inReihe(async () => {
-      try {
-        const ok = await setzeStandGespeichert(id, z.termin.datum, z.termin.platz, reiheId, nr, heuteISO(), klasse)
-        if (!ok && lebt.current) setFehler('Das ging hier nicht mehr – bitte noch einmal wählen.')
-        else if (lebt.current) setStandOffen(false)
-      } catch {
-        if (lebt.current) setFehler('Das Speichern hat nicht geklappt.')
-      }
-    })
-      .then(laden)
-      .then(abgleichen)
-  }
   function schalteAusfall(z: Zuteilung) {
     const aus = z.termin.status !== 'ausgefallen'
     aendere((p) => markiere(p, z.termin.datum, z.termin.platz, aus))
   }
-  function schalteFertig(z: Zuteilung) {
-    const { datum, platz, verlaengert } = z.termin
-    const reiheId = z.reiheId
-    if (!reiheId && !verlaengert) return
-    aendere((p) => (verlaengert ? nimmVerlaengerungZurueck(p, datum, platz) : verlaengere(p, datum, platz, reiheId!, z.nr)))
+  /** Stunde `nr` abhaken bzw. den Haken wegnehmen; Tag: der der gewählten Doppelstunde, bei einer künftigen der letzte bis heute */
+  function schalteHaken(z: Zuteilung, reiheId: string, nr: number, an: boolean) {
+    if (daten.art !== 'da') return
+    const datum = z.termin.datum <= heute ? z.termin.datum : abhakDatum(daten.zuteilung, heute)
+    aendere((p) => hakeAb(p, reiheId, nr, an ? datum : null))
   }
 
   // ---------- Anzeige ----------
@@ -249,8 +240,8 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       const r = reihe(a.reiheId)
       elemente.push(
         <div key={'a' + i} className="zs-abschnitt">
-          <span className="zs-titel" title={r?.titel ?? 'Reserve'}>
-            {r?.titel ?? 'Reserve'}
+          <span className="zs-titel" title={r?.titel ?? (a.leer ? 'nichts abgehakt' : 'Reserve')}>
+            {r?.titel ?? (a.leer ? 'nichts abgehakt' : 'Reserve')}
           </span>
           <div className="zs-reihe">{teile.slice(a.von, a.bis + 1).map((t, j) => kasten(t, a.von + j))}</div>
         </div>,
@@ -274,30 +265,36 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const gz = g?.art === 'termin' ? g.z : null
   const bib = gz?.bibliothek ? bibliothek.find((b) => b.id === gz.bibliothek) : undefined
   const zeit = gz && daten.art === 'da' ? uhrzeit(daten.nb, gz.termin.datum, gz.termin.platz) : ''
-  const standI = gz && daten.art === 'da' ? daten.zuteilung.indexOf(gz) : -1
-  const standGeht = standI >= 0 && daten.art === 'da' && standOptionen(daten.plan, daten.zuteilung, standI).length > 0
-  const kartenSchluessel = gz ? `${gewaehlt?.i}|${standOffen}|${fehler}` : ''
+  const listeReihe = gz && daten.art === 'da' && gewaehlt?.reiheId ? daten.plan.reihen.find((r) => r.id === gewaehlt.reiheId) : undefined
+  const fokus = listeReihe ? (gz?.reiheId === listeReihe.id ? gz.nr : ersteOffene(listeReihe) || listeReihe.stunden) : 1
+  const maxStart = listeReihe ? Math.max(0, listeReihe.stunden - zeilen) : 0
+  const start = Math.min(maxStart, Math.max(0, fenster ?? fokus - 1 - Math.floor((zeilen - 1) / 2)))
+
+  useEffect(() => {
+    const groesse = () => setGroesse((n) => n + 1)
+    window.addEventListener('resize', groesse)
+    return () => window.removeEventListener('resize', groesse)
+  }, [])
 
   // Karte ganz ins Fenster stellen: unter den Streifen, wenn sie dort passt, sonst so weit nach oben wie nötig
   useLayoutEffect(() => {
-    if (!kartenSchluessel) return
-    const stelle = () => {
-      const w = wurzel.current
-      const k = karte.current
-      if (!w || !k || !gewaehlt) return
-      const wr = w.getBoundingClientRect()
-      const rand = 8
-      const hoehe = k.offsetHeight
-      const breite = k.offsetWidth
-      const unten = window.innerHeight - rand
-      const oben = Math.max(rand, Math.min(wr.bottom + rand, unten - hoehe))
-      const links = Math.max(rand, Math.min(wr.left + gewaehlt.x - breite / 2, window.innerWidth - breite - rand))
-      setLage((l) => (l && l.left === links - wr.left && l.top === oben - wr.top ? l : { left: links - wr.left, top: oben - wr.top }))
+    const w = wurzel.current
+    const k = karte.current
+    if (!w || !k || !gewaehlt) return
+    const wr = w.getBoundingClientRect()
+    const rand = 8
+    // Zeilen der Liste: je 56 px, so viele wie neben dem Rest der Karte passen
+    const ol = k.querySelector('.zs-haken ol')
+    if (ol instanceof HTMLElement) {
+      const rest = k.scrollHeight - ol.offsetHeight // scrollHeight: auch wenn die Karte gerade gekappt ist
+      const passt = Math.max(1, Math.min(6, Math.floor((window.innerHeight - 2 * rand - rest) / 56)))
+      if (passt !== zeilen) return setZeilen(passt)
     }
-    stelle()
-    window.addEventListener('resize', stelle)
-    return () => window.removeEventListener('resize', stelle)
-  }, [kartenSchluessel, gewaehlt])
+    const oben = Math.max(rand, Math.min(wr.bottom + rand, window.innerHeight - rand - k.offsetHeight))
+    const links = Math.max(rand, Math.min(wr.left + gewaehlt.x - k.offsetWidth / 2, window.innerWidth - k.offsetWidth - rand))
+    const l = { left: Math.round(links - wr.left), top: Math.round(oben - wr.top) }
+    if (!lage || lage.left !== l.left || lage.top !== l.top) setLage(l)
+  })
 
   const aenderbar = !!gz && !gz.termin.eingefroren && gz.termin.datum >= heute && !gz.termin.sonder && gz.termin.status !== 'klausur'
 
@@ -306,11 +303,11 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       {inhalt}
       {gz && daten.art === 'da' && (
         <div
-          className={`zs-karte${standOffen && standGeht ? ' mit-stand' : ''}`}
+          className="zs-karte"
           ref={karte}
           role="dialog"
           aria-label="Doppelstunde"
-          style={lage ? { left: lage.left, top: lage.top } : { left: `clamp(0.5rem, calc(${gewaehlt!.x}px - 10rem), calc(100% - 20.5rem))` }}
+          style={lage ? { left: lage.left, top: lage.top } : { left: `clamp(0.5rem, calc(${gewaehlt!.x}px - 11rem), calc(100% - 22.5rem))` }}
         >
           <p className="zs-wann">
             {tag(gz.termin.datum)} {kurz(gz.termin.datum)} · {platzName(gz.termin.platz)} Stunde{zeit ? ` · ${zeit}` : ''}
@@ -319,7 +316,48 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
           {gz.termin.notiz && <p className="zs-notiz">Notiz: {gz.termin.notiz}</p>}
           {gz.bibliothek && <p className="zs-bib">{bib ? `Stunde: ${bib.titel}` : 'Verknüpfte Stunde fehlt auf diesem Gerät.'}</p>}
           {fehler && <p className="fehler">{fehler}</p>}
-          {!(standGeht && standOffen) && ( // beim Einstellen des Stands nur dieses Formular: die Karte bleibt niedrig
+          {listeReihe && gz.termin.status === 'gehalten' && (
+            <section className="zs-haken" aria-label={`Stunden von ${listeReihe.titel} abhaken`}>
+              <div className="zs-haken-kopf">
+                <span title={listeReihe.titel}>
+                  <b>
+                    {abgehakt(listeReihe)} von {listeReihe.stunden} abgehakt
+                  </b>{' '}
+                  · {listeReihe.titel}
+                </span>
+                {listeReihe.stunden > zeilen && (
+                  <>
+                    <button type="button" className="f-knopf" aria-label="Frühere Stunden" disabled={start === 0} onClick={() => setFenster(Math.max(0, start - zeilen))}>
+                      <Symbol name="hoch" />
+                    </button>
+                    <button type="button" className="f-knopf" aria-label="Weitere Stunden" disabled={start >= maxStart} onClick={() => setFenster(Math.min(maxStart, start + zeilen))}>
+                      <Symbol name="runter" />
+                    </button>
+                  </>
+                )}
+              </div>
+              <ol start={start + 1}>
+                {Array.from({ length: Math.min(zeilen, listeReihe.stunden - start) }, (_, j) => {
+                  const nr = start + j + 1
+                  const an = !!listeReihe.erledigt?.[nr - 1]
+                  const stichwort = listeReihe.stichworte[nr - 1]
+                  const aktuell = nr === ersteOffene(listeReihe)
+                  return (
+                    <li key={nr} className={(an ? 'erledigt' : '') + (aktuell ? ' aktuell' : '')}>
+                      <label>
+                        <input type="checkbox" checked={an} onChange={() => schalteHaken(gz, listeReihe.id, nr, !an)} />
+                        <span className="zs-haken-text">
+                          <b>{nr}</b>
+                          {stichwort ? ` ${stichwort}` : ''}
+                        </span>
+                        {aktuell && <small>aktuell</small>}
+                      </label>
+                    </li>
+                  )
+                })}
+              </ol>
+            </section>
+          )}
           <div className="zs-knoepfe">
             {bib && gz.termin.status === 'gehalten' && (
               <button
@@ -333,29 +371,15 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
                 <Symbol name="buch" /> Auf die Tafel
               </button>
             )}
-            {aenderbar && !gz.termin.verlaengert && (
+            {aenderbar && (
               <button type="button" className="f-knopf" onClick={() => schalteAusfall(gz)}>
                 {gz.termin.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
-              </button>
-            )}
-            {aenderbar && gz.termin.datum === heute && gz.termin.status === 'gehalten' && (gz.reiheId || gz.termin.verlaengert) && (
-              <button type="button" className="f-knopf" onClick={() => schalteFertig(gz)} title={gz.termin.verlaengert ? 'Die Fortsetzung wieder herausnehmen' : 'Die Stunde wird beim nächsten Termin fortgesetzt; alles Weitere rückt nach'}>
-                {gz.termin.verlaengert ? 'Doch fertig' : 'Nicht fertig'}
-              </button>
-            )}
-            {standGeht && !standOffen && (
-              <button type="button" className="f-knopf" onClick={() => setStandOffen(true)} title="Reihe und Stunde einstellen, an der du wirklich stehst">
-                Wir sind bei …
               </button>
             )}
             <a className="f-knopf" href="#/jahresplan">
               Jahresplanung
             </a>
           </div>
-          )}
-          {standGeht && standOffen && daten.art === 'da' && (
-            <Standwahl key={`${gz.termin.datum}|${gz.termin.platz}`} plan={daten.plan} zuteilung={daten.zuteilung} index={standI} beiWahl={(r, n) => setzeStandHier(gz, r, n)} abbrechen={() => setStandOffen(false)} />
-          )}
         </div>
       )}
     </div>

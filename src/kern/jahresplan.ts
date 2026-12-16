@@ -45,16 +45,19 @@ export type Reihe = {
   stichworte: string[]
   /** optional je Stunde: Kennung einer Stunde aus der Bibliothek ('' = keine; J5) */
   bibliothek?: string[]
+  /** je Stunde: Tag, an dem sie abgehakt wurde ('' = offen; seit Version 2, SPEC-zeitstrahl Z6) */
+  erledigt?: string[]
   quelle: Quelle
 }
 export type Sonderart = 'klausur' | 'ausfall' | 'sonstiges'
 export type Sondertermin = { datum: string; titel: string; art: Sonderart }
-/** `verlaengert`: an diesem Termin „Nicht fertig“ – die Stunde `nr` der Reihe wird beim nächsten Termin fortgesetzt (Z2) */
-export type Protokolleintrag = { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string; verlaengert?: { reiheId: string; nr: number } }
+/** Eintrag je Termin: ausgefallen oder (eingefroren) gehalten, dazu die Notiz. Welche Stunde lief, sagen die Haken der Reihen. */
+export type Protokolleintrag = { status: 'gehalten' | 'ausgefallen'; notiz?: string }
 
 export type Jahresplan = {
   schema: typeof JAHRESPLAN_SCHEMA
-  version: 1
+  /** Version 2: Fortschritt über abgehakte Stunden der Reihen (Version 1: über die Reihe eingefrorener Termine) */
+  version: 2
   id: string
   schuljahr: string
   /** Kennung der Lehrraum-Klasse */
@@ -121,6 +124,8 @@ function pruefeReihe(roh: unknown): Reihe | null {
   const stichworte = (Array.isArray(roh.stichworte) ? roh.stichworte : []).map((s) => text(s, GRENZEN_PLAN.stichwort)).slice(0, Math.min(stunden, GRENZEN_PLAN.stichworte))
   const bib = (Array.isArray(roh.bibliothek) ? roh.bibliothek : []).map((b) => (istBibId(b) ? b : '')).slice(0, Math.min(stunden, GRENZEN_PLAN.stichworte))
   while (bib.length && !bib[bib.length - 1]) bib.pop()
+  const erledigt = (Array.isArray(roh.erledigt) ? roh.erledigt : []).map((d) => (istDatum(d) ? d : '')).slice(0, stunden)
+  while (erledigt.length && !erledigt[erledigt.length - 1]) erledigt.pop()
   return {
     id: roh.id, titel, stunden,
     farbe: istFarbe(roh.farbe) ? roh.farbe.toLowerCase() : STANDARD_FARBE,
@@ -128,6 +133,7 @@ function pruefeReihe(roh: unknown): Reihe | null {
     ...(istDatum(roh.ab) ? { ab: roh.ab } : {}),
     stichworte,
     ...(bib.length ? { bibliothek: bib } : {}),
+    ...(erledigt.length ? { erledigt } : {}),
     quelle: roh.quelle === 'kc' || roh.quelle === 'eigen' ? roh.quelle : 'arbeitsplan',
   }
 }
@@ -157,26 +163,58 @@ function pruefeKern(roh: Record<string, unknown>) {
 }
 
 export function pruefeJahresplan(roh: unknown): Jahresplan | null {
-  if (!istObjekt(roh) || roh.schema !== JAHRESPLAN_SCHEMA || roh.version !== 1 || !istId(roh.klasseId)) return null
+  if (!istObjekt(roh) || roh.schema !== JAHRESPLAN_SCHEMA || (roh.version !== 1 && roh.version !== 2) || !istId(roh.klasseId)) return null
   const kern = pruefeKern(roh)
   if (!kern) return null
+  const eingefrorenBis = istDatum(roh.eingefrorenBis) ? roh.eingefrorenBis : undefined
   const protokoll: Record<string, Protokolleintrag> = {}
+  /** nur Version 1: Reihe gehaltener Termine, daraus werden Haken */
+  const alteReihe: { k: string; reiheId: string }[] = []
   if (istObjekt(roh.protokoll)) {
     for (const [k, v] of Object.entries(roh.protokoll)) {
       if (Object.keys(protokoll).length >= GRENZEN_PLAN.protokoll) break
-      if (!ausSchluessel(k) || !istObjekt(v) || (v.status !== 'gehalten' && v.status !== 'ausgefallen')) continue
+      const s = ausSchluessel(k)
+      if (!s || !istObjekt(v) || (v.status !== 'gehalten' && v.status !== 'ausgefallen')) continue
       const notiz = text(v.notiz, GRENZEN_PLAN.notiz)
-      const vl = istObjekt(v.verlaengert) && istId(v.verlaengert.reiheId) && Number.isInteger(v.verlaengert.nr) && (v.verlaengert.nr as number) >= 1
-        ? { verlaengert: { reiheId: v.verlaengert.reiheId, nr: v.verlaengert.nr as number } }
-        : {}
-      protokoll[k] = { status: v.status, ...(istId(v.reiheId) ? { reiheId: v.reiheId } : {}), ...(notiz ? { notiz } : {}), ...vl }
+      if (roh.version === 1 && v.status === 'gehalten' && istId(v.reiheId)) alteReihe.push({ k, reiheId: v.reiheId })
+      // „Nicht fertig“ (Version 1) hinterließ einen gehaltenen, nicht eingefrorenen Termin; ohne Notiz ist er überflüssig
+      if (v.status === 'gehalten' && !notiz && !(eingefrorenBis && s.datum <= eingefrorenBis)) continue
+      protokoll[k] = { status: v.status, ...(notiz ? { notiz } : {}) }
     }
   }
+  const reihen = roh.version === 1 ? hakenAusVersion1(kern.reihen, alteReihe, eingefrorenBis) : kern.reihen
   return {
-    schema: JAHRESPLAN_SCHEMA, version: 1, ...kern, klasseId: roh.klasseId, protokoll,
-    ...(istDatum(roh.eingefrorenBis) ? { eingefrorenBis: roh.eingefrorenBis } : {}),
+    schema: JAHRESPLAN_SCHEMA, version: 2, ...kern, reihen, klasseId: roh.klasseId, protokoll,
+    ...(eingefrorenBis ? { eingefrorenBis } : {}),
     geaendertAm: typeof roh.geaendertAm === 'string' ? roh.geaendertAm : new Date().toISOString(),
   }
+}
+
+const vergleicheSchluessel = (a: string, b: string) => {
+  const x = ausSchluessel(a)!
+  const y = ausSchluessel(b)!
+  return x.datum === y.datum ? x.platz - y.platz : x.datum < y.datum ? -1 : 1
+}
+/**
+ * Umwandlung Version 1 → 2: Jede bis `eingefrorenBis` gehaltene Stunde einer Reihe gilt als abgehakt, am Tag ihres
+ * Termins (der Reihe nach: der erste Termin einer Reihe hakt Stunde 1 ab, der zweite Stunde 2, …).
+ */
+function hakenAusVersion1(reihen: Reihe[], alte: readonly { k: string; reiheId: string }[], bis: string | undefined): Reihe[] {
+  if (!bis) return reihen
+  const je = new Map<string, string[]>()
+  for (const { k, reiheId } of [...alte].sort((a, b) => vergleicheSchluessel(a.k, b.k))) {
+    const d = ausSchluessel(k)!.datum
+    if (d <= bis) je.set(reiheId, [...(je.get(reiheId) ?? []), d])
+  }
+  return reihen.map((r) => {
+    const tage = (je.get(r.id) ?? []).slice(0, r.stunden)
+    return tage.length ? { ...r, erledigt: tage } : r
+  })
+}
+const ohneHaken = (r: Reihe): Reihe => {
+  const { erledigt: _weg, ...ohne } = r
+  void _weg
+  return ohne
 }
 
 /** Prüft eine eingespielte Datei; null, wenn sie keine Jahresplan-Datei ist */
@@ -190,7 +228,8 @@ export function pruefeJahresplanDatei(roh: unknown): JahresplanDatei | null {
     const kern = pruefeKern(p)
     const klasse = text(p.klasse, 30)
     if (!kern || !klasse || kern.schuljahr !== kalender.schuljahr || plaene.some((x) => x.id === kern.id)) continue
-    plaene.push({ schema: JAHRESPLAN_SCHEMA, version: 1, ...kern, klasse, ...(istId(p.klasseId) ? { klasseId: p.klasseId } : {}) })
+    const reihen = kern.reihen.map(ohneHaken) // Haken gehören zum Unterricht auf dem Gerät, nicht in die Datei
+    plaene.push({ schema: JAHRESPLAN_SCHEMA, version: 2, ...kern, reihen, klasse, ...(istId(p.klasseId) ? { klasseId: p.klasseId } : {}) })
     if (plaene.length >= GRENZEN_PLAN.plaene) break
   }
   return { schema: DATEI_SCHEMA, version: 1, kalender, plaene }
@@ -228,7 +267,7 @@ export function ordneZu(datei: JahresplanDatei, klassen: readonly KlasseKurz[], 
 
 // ---------- Termine ----------
 export type Terminstatus = 'gehalten' | 'ausgefallen' | 'klausur'
-export type Termin = { datum: string; platz: number; status: Terminstatus; eingefroren: boolean; notiz?: string; reiheId?: string; sonder?: string; verlaengert?: boolean }
+export type Termin = { datum: string; platz: number; status: Terminstatus; eingefroren: boolean; notiz?: string; sonder?: string }
 
 const tagNach = (datum: string) => {
   const [j, m, t] = datum.split('-').map(Number)
@@ -260,7 +299,7 @@ export function termine(plan: Jahresplan, kalender: Kalender, stundenplaene: rea
     for (const [k, e] of Object.entries(plan.protokoll)) {
       const s = ausSchluessel(k)
       if (!s || s.datum > grenze) continue
-      liste.push({ datum: s.datum, platz: s.platz, status: e.status, eingefroren: true, ...(e.notiz ? { notiz: e.notiz } : {}), ...(e.reiheId ? { reiheId: e.reiheId } : {}) })
+      liste.push({ datum: s.datum, platz: s.platz, status: e.status, eingefroren: true, ...(e.notiz ? { notiz: e.notiz } : {}) })
     }
   }
   const sonder = new Map(plan.sondertermine.filter((s) => s.art !== 'sonstiges').map((s) => [s.datum, s]))
@@ -277,46 +316,97 @@ export function termine(plan: Jahresplan, kalender: Kalender, stundenplaene: rea
       const e = plan.protokoll[protokollSchluessel(d, platz)]
       const s = sonder.get(d)
       const status: Terminstatus = s ? (s.art === 'klausur' ? 'klausur' : 'ausgefallen') : e?.status === 'ausgefallen' ? 'ausgefallen' : 'gehalten'
-      liste.push({ datum: d, platz, status, eingefroren: false, ...(e?.notiz ? { notiz: e.notiz } : {}), ...(s ? { sonder: s.titel } : {}), ...(e?.verlaengert ? { verlaengert: true } : {}) })
+      liste.push({ datum: d, platz, status, eingefroren: false, ...(e?.notiz ? { notiz: e.notiz } : {}), ...(s ? { sonder: s.titel } : {}) })
     }
   }
   return liste.sort((a, b) => (a.datum === b.datum ? a.platz - b.platz : a.datum < b.datum ? -1 : 1))
 }
 
 // ---------- Verteilen ----------
-export type Zuteilung = { termin: Termin; reiheId: string | null; nr: number; von: number; stichwort?: string; bibliothek?: string }
+/**
+ * `erledigt`: die Stunde ist abgehakt (an diesem Termin bzw. Tag); `vergangen`: Termin vor heute – dort steht nur, was
+ * an seinem Tag abgehakt wurde (sonst `reiheId: null`, „nichts abgehakt“).
+ */
+export type Zuteilung = { termin: Termin; reiheId: string | null; nr: number; von: number; stichwort?: string; bibliothek?: string; erledigt?: true; vergangen?: true }
+
+type Stelle = { r: Reihe; nr: number }
+const zuteilungAus = (t: Termin, x: Stelle, extra: Partial<Zuteilung> = {}): Zuteilung => {
+  const stichwort = x.r.stichworte[x.nr - 1]
+  const bib = x.r.bibliothek?.[x.nr - 1]
+  return { termin: t, reiheId: x.r.id, nr: x.nr, von: x.r.stunden, ...(stichwort ? { stichwort } : {}), ...(bib ? { bibliothek: bib } : {}), ...extra }
+}
+
+/** Offene (nicht abgehakte) Stunden aller Reihen in der Reihenfolge des Plans */
+export function offeneStunden(plan: Jahresplan): Stelle[] {
+  return plan.reihen.flatMap((r) => Array.from({ length: r.stunden }, (_, i) => i + 1).filter((nr) => !r.erledigt?.[nr - 1]).map((nr) => ({ r, nr })))
+}
 
 /**
- * Verteilt die Reihen der Reihe nach auf die Termine, die zählen. Eingefrorene Termine behalten ihre Reihe und
- * zählen dort; die restlichen Stunden jeder Reihe gehen auf die übrigen Termine (Nachrücken). Eine Reihe mit `ab`
- * beginnt nicht vorher – Termine davor bleiben frei (Puffer). Was nach allen Reihen übrig ist, ist Reserve
- * (`reiheId: null`).
+ * Ordnet den Terminen Stunden zu (SPEC-zeitstrahl, Z6 „Abhaken“):
+ * - Termine bis heute zeigen, was an ihrem Tag abgehakt wurde (hat ein Tag mehrere Termine: die letzten Haken des
+ *   Tages der Reihe nach). Ein vergangener Termin ohne Haken bleibt leer.
+ * - Ab heute bekommen die übrigen Termine die offenen Stunden der Reihe nach (Nachrücken) – heute zuerst, solange heute
+ *   noch nichts abgehakt ist. Eine Reihe mit `ab` beginnt nicht vorher; der Termin bleibt frei. Was übrig ist, ist
+ *   Reserve (`reiheId: null`).
+ * Ohne `heute` gilt jeder Termin als künftig.
  */
-export function verteile(plan: Jahresplan, liste: readonly Termin[]): Zuteilung[] {
-  const reihen = new Map(plan.reihen.map((r) => [r.id, r]))
+export function verteile(plan: Jahresplan, liste: readonly Termin[], heute = ''): Zuteilung[] {
+  const haken = new Map<string, Stelle[]>()
+  for (const r of plan.reihen) r.erledigt?.forEach((d, i) => {
+    if (d && i < r.stunden) haken.set(d, [...(haken.get(d) ?? []), { r, nr: i + 1 }])
+  })
+  const proTag = new Map<string, number>()
+  for (const t of liste) if (t.status === 'gehalten') proTag.set(t.datum, (proTag.get(t.datum) ?? 0) + 1)
+  const schon = new Map<string, number>()
+  const offen = offeneStunden(plan)
+  let k = 0
   const erg: Zuteilung[] = []
-  // laufende Nummer je Reihe; eingefrorene Termine liegen alle vor den übrigen und sind daher zuerst gezählt
-  const seit = new Map<string, number>()
-  const rest = (r: Reihe) => r.stunden - (seit.get(r.id) ?? 0)
-  let i = 0
   for (const t of liste) {
     if (t.status !== 'gehalten') { erg.push({ termin: t, reiheId: null, nr: 0, von: 0 }); continue }
-    let reihe: Reihe | undefined
-    if (t.eingefroren) reihe = t.reiheId ? reihen.get(t.reiheId) : undefined
-    else {
-      while (i < plan.reihen.length && rest(plan.reihen[i]) <= 0) i++
-      const kandidat = plan.reihen[i]
-      if (kandidat && !(kandidat.ab && t.datum < kandidat.ab)) reihe = kandidat
+    const vergangen = !!heute && t.datum < heute
+    if (heute && t.datum <= heute) {
+      const j = schon.get(t.datum) ?? 0
+      schon.set(t.datum, j + 1)
+      const h = haken.get(t.datum) ?? []
+      const x = h.slice(Math.max(0, h.length - proTag.get(t.datum)!))[j]
+      if (x) { erg.push(zuteilungAus(t, x, { erledigt: true, ...(vergangen ? { vergangen: true } : {}) })); continue }
+      if (vergangen) { erg.push({ termin: t, reiheId: null, nr: 0, von: 0, vergangen: true }); continue }
     }
-    if (!reihe) { erg.push({ termin: t, reiheId: null, nr: 0, von: 0 }); continue }
-    const nr = (seit.get(reihe.id) ?? 0) + 1
-    seit.set(reihe.id, nr)
-    const stichwort = reihe.stichworte[nr - 1]
-    const bib = reihe.bibliothek?.[nr - 1]
-    erg.push({ termin: t, reiheId: reihe.id, nr, von: reihe.stunden, ...(stichwort ? { stichwort } : {}), ...(bib ? { bibliothek: bib } : {}) })
+    const x = offen[k]
+    if (!x || (x.r.ab && t.datum < x.r.ab)) { erg.push({ termin: t, reiheId: null, nr: 0, von: 0 }); continue }
+    k++
+    erg.push(zuteilungAus(t, x))
   }
   return erg
 }
+
+// ---------- Abhaken (Z6) ----------
+/** Hakt Stunde `nr` der Reihe am Tag `datum` ab oder nimmt den Haken weg (`null`) */
+export function hakeAb(plan: Jahresplan, reiheId: string, nr: number, datum: string | null, jetzt = new Date().toISOString()): Jahresplan {
+  const r = plan.reihen.find((x) => x.id === reiheId)
+  if (!r || !Number.isInteger(nr) || nr < 1 || nr > r.stunden || (datum !== null && !istDatum(datum))) return plan
+  if ((r.erledigt?.[nr - 1] || null) === datum) return plan
+  const e = Array.from({ length: Math.max(r.erledigt?.length ?? 0, nr) }, (_, i) => r.erledigt?.[i] ?? '')
+  e[nr - 1] = datum ?? ''
+  return aendereReihe(plan, reiheId, { erledigt: e }, jetzt)
+}
+
+/** Tag für einen Haken ohne bestimmten Termin: der letzte gehaltene Termin bis heute (meist heute), sonst heute */
+export function abhakDatum(zuteilung: readonly Zuteilung[], heute: string): string {
+  let d = ''
+  for (const z of zuteilung) if (z.termin.status === 'gehalten' && z.termin.datum <= heute && z.termin.datum > d) d = z.termin.datum
+  return d || heute
+}
+
+/** Erste offene Stunde einer Reihe (ab 1); 0, wenn alle abgehakt sind */
+export function ersteOffene(r: Reihe): number {
+  for (let nr = 1; nr <= r.stunden; nr++) if (!r.erledigt?.[nr - 1]) return nr
+  return 0
+}
+/** Zahl der abgehakten Stunden einer Reihe */
+export const abgehakt = (r: Reihe): number => (r.erledigt ?? []).slice(0, r.stunden).filter(Boolean).length
+/** Die Reihe mit der ersten offenen Stunde des Plans („aktuell“) */
+export const aktuelleReihe = (plan: Jahresplan): Reihe | undefined => offeneStunden(plan)[0]?.r
 
 // ---------- Einfrieren ----------
 /**
@@ -333,7 +423,7 @@ export function friereEin(plan: Jahresplan, zuteilung: readonly Zuteilung[], heu
     if (t.eingefroren || t.datum > bis || t.status === 'klausur') continue
     const k = protokollSchluessel(t.datum, t.platz)
     const alt = protokoll[k]
-    protokoll[k] = { status: t.status, ...(z.reiheId ? { reiheId: z.reiheId } : {}), ...(alt?.notiz ? { notiz: alt.notiz } : {}) }
+    protokoll[k] = { status: t.status, ...(alt?.notiz ? { notiz: alt.notiz } : {}) }
     neu = true
   }
   return { ...plan, protokoll, eingefrorenBis: bis, geaendertAm: neu || plan.eingefrorenBis !== bis ? jetzt : plan.geaendertAm }
@@ -350,7 +440,7 @@ export function markiere(plan: Jahresplan, datum: string, platz: number, ausgefa
   const protokoll = { ...plan.protokoll }
   const eingefroren = !!plan.eingefrorenBis && datum <= plan.eingefrorenBis
   if (ausgefallen) protokoll[k] = { ...(alt ?? {}), status: 'ausgefallen' }
-  else if (eingefroren || alt?.notiz || alt?.verlaengert) protokoll[k] = { ...(alt ?? {}), status: 'gehalten' }
+  else if (eingefroren || alt?.notiz) protokoll[k] = { ...(alt ?? {}), status: 'gehalten' }
   else delete protokoll[k]
   return { ...plan, protokoll, geaendertAm: jetzt }
 }
@@ -371,14 +461,16 @@ export type Stand = {
 export function stand(plan: Jahresplan, zuteilung: readonly Zuteilung[], heute: string): Stand {
   const zaehlt = zuteilung.filter((z) => z.termin.status === 'gehalten')
   const geplant = plan.reihen.reduce((s, r) => s + r.stunden, 0)
+  // Plätze für offene Stunden: Termine ab heute, an denen nicht schon Abgehaktes steht
+  const plaetze = zaehlt.filter((z) => z.termin.datum >= heute && !z.erledigt)
   const untergebracht = new Map<string, number>()
-  for (const z of zaehlt) if (z.reiheId) untergebracht.set(z.reiheId, (untergebracht.get(z.reiheId) ?? 0) + 1)
+  for (const z of plaetze) if (z.reiheId) untergebracht.set(z.reiheId, (untergebracht.get(z.reiheId) ?? 0) + 1)
   return {
     naechster: zaehlt.find((z) => z.termin.datum >= heute) ?? null,
     verfuegbar: zaehlt.length,
     geplant,
-    reserve: zaehlt.length - geplant,
-    passtNicht: plan.reihen.filter((r) => (untergebracht.get(r.id) ?? 0) < r.stunden).map((r) => r.id),
+    reserve: plaetze.length - offeneStunden(plan).length,
+    passtNicht: plan.reihen.filter((r) => (untergebracht.get(r.id) ?? 0) < r.stunden - abgehakt(r)).map((r) => r.id),
   }
 }
 
@@ -417,7 +509,7 @@ export function uebertrageAufNachfolger(plaene: readonly Jahresplan[], nachfolge
 }
 
 // ---------- Bearbeiten (für die Oberfläche; jede Änderung setzt `geaendertAm`) ----------
-export type ReihenTeil = Partial<Pick<Reihe, 'titel' | 'stunden' | 'farbe' | 'kc' | 'ab' | 'stichworte' | 'bibliothek'>>
+export type ReihenTeil = Partial<Pick<Reihe, 'titel' | 'stunden' | 'farbe' | 'kc' | 'ab' | 'stichworte' | 'bibliothek' | 'erledigt'>>
 
 /** Ändert eine Reihe; Werte werden geprüft wie beim Laden (leerer Titel und Stunden außerhalb 1–200 bleiben alt) */
 export function aendereReihe(plan: Jahresplan, id: string, teil: ReihenTeil, jetzt = new Date().toISOString()): Jahresplan {
@@ -448,166 +540,6 @@ export function setzeStunde(plan: Jahresplan, id: string, nr: number, teil: { st
   return aendereReihe(plan, id, neu, jetzt)
 }
 
-// ---------- „Nicht fertig“ (SPEC-zeitstrahl, Z2) ----------
-const fortsetzung = (s: string) => (s ? text(`${s.replace(/ \(Fortsetzung\)$/, '')} (Fortsetzung)`, GRENZEN_PLAN.stichwort) : '')
-/** Fügt `wert` hinter Stelle `nr` (ab 1) ein; die Liste wird bis dahin mit '' aufgefüllt */
-function einschieben(liste: readonly string[], nr: number, wert: string): string[] {
-  const l = Array.from({ length: Math.max(liste.length, nr) }, (_, i) => liste[i] ?? '')
-  l.splice(nr, 0, wert)
-  return l
-}
-
-/**
- * „Nicht fertig“ am Termin `datum`/`platz`, an dem Stunde `nr` der Reihe `reiheId` lief: Die Reihe bekommt eine
- * Stunde mehr, hinter Stunde `nr` wird eine Fortsetzung eingeschoben (gleiches Stichwort mit „(Fortsetzung)“,
- * gleiche Bibliotheksstunde). Alles Folgende rückt nach. Nur für Termine, die noch nicht eingefroren sind.
- */
-export function verlaengere(plan: Jahresplan, datum: string, platz: number, reiheId: string, nr: number, jetzt = new Date().toISOString()): Jahresplan {
-  const k = protokollSchluessel(datum, platz)
-  const alt = plan.protokoll[k]
-  const r = plan.reihen.find((x) => x.id === reiheId)
-  if (!r || alt?.verlaengert || alt?.status === 'ausgefallen' || r.stunden >= GRENZEN_PLAN.stunden || !Number.isInteger(nr) || nr < 1 || nr > r.stunden) return plan
-  if (plan.eingefrorenBis && datum <= plan.eingefrorenBis) return plan
-  const teil: ReihenTeil = { stunden: r.stunden + 1, stichworte: einschieben(r.stichworte, nr, fortsetzung(r.stichworte[nr - 1] ?? '')) }
-  if (r.bibliothek?.length) teil.bibliothek = einschieben(r.bibliothek, nr, r.bibliothek[nr - 1] ?? '')
-  const neu = aendereReihe(plan, reiheId, teil, jetzt)
-  return { ...neu, protokoll: { ...neu.protokoll, [k]: { ...(alt ?? {}), status: 'gehalten', verlaengert: { reiheId, nr } } } }
-}
-
-/** „Doch fertig“: nimmt `verlaengere` am selben Termin zurück (solange er nicht eingefroren ist) */
-export function nimmVerlaengerungZurueck(plan: Jahresplan, datum: string, platz: number, jetzt = new Date().toISOString()): Jahresplan {
-  const k = protokollSchluessel(datum, platz)
-  const alt = plan.protokoll[k]
-  if (!alt?.verlaengert || (plan.eingefrorenBis && datum <= plan.eingefrorenBis)) return plan
-  const { reiheId, nr } = alt.verlaengert
-  const r = plan.reihen.find((x) => x.id === reiheId)
-  let neu = plan
-  if (r && r.stunden > 1 && nr < r.stunden) {
-    const weg = (l: readonly string[]) => l.filter((_, i) => i !== nr)
-    const teil: ReihenTeil = { stunden: r.stunden - 1, stichworte: weg(r.stichworte) }
-    if (r.bibliothek) teil.bibliothek = weg(r.bibliothek)
-    neu = aendereReihe(plan, reiheId, teil, jetzt)
-  }
-  const { verlaengert: _weg, ...ohne } = alt
-  void _weg
-  const protokoll = { ...neu.protokoll }
-  if (ohne.notiz || ohne.status === 'ausgefallen') protokoll[k] = ohne
-  else delete protokoll[k]
-  return { ...neu, protokoll, geaendertAm: jetzt }
-}
-
-// ---------- „Wir sind bei …“ (SPEC-zeitstrahl, Z4) ----------
-/**
- * Termin, an dem sich der Stand setzen lässt: der erste gehaltene, noch nicht eingefrorene Termin, vor dem nur
- * Eingefrorenes liegt (sonst ließen sich die Stunden davor nicht zuordnen). -1, wenn es keinen gibt.
- */
-export function standIndex(zuteilung: readonly Zuteilung[]): number {
-  for (let i = 0; i < zuteilung.length; i++) {
-    const t = zuteilung[i].termin
-    if (t.eingefroren) continue
-    if (t.status !== 'gehalten') continue
-    return zuteilung.slice(0, i).some((z) => z.termin.status === 'gehalten' && !z.termin.eingefroren) ? -1 : i
-  }
-  return -1
-}
-
-export type Standoption = { reiheId: string; titel: string; bis: number }
-
-type Standlage = { t: Zuteilung; ix: number; vorher: Zuteilung[]; zahl: (id: string) => number }
-function standLage(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number): Standlage | null {
-  if (index < 0 || index !== standIndex(zuteilung)) return null
-  const t = zuteilung[index]
-  const ix = t.reiheId ? plan.reihen.findIndex((r) => r.id === t.reiheId) : plan.reihen.length
-  if (ix < 0) return null
-  const vorher = zuteilung.slice(0, index).filter((z) => z.termin.status === 'gehalten' && z.reiheId)
-  return { t, ix, vorher, zahl: (id) => vorher.filter((z) => z.reiheId === id).length }
-}
-
-/**
- * Welche Reihe und Stunde man am Termin `index` wählen kann: die laufende Reihe und alle davor (man ist
- * hinterher), die laufende auch weiter vorn, und die nächste Reihe (man ist voraus), solange von der laufenden
- * mindestens eine Stunde bleibt. `bis` = höchste wählbare Stunde.
- */
-export function standOptionen(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number): Standoption[] {
-  const l = standLage(plan, zuteilung, index)
-  if (!l) return []
-  const erg: Standoption[] = []
-  let summe = 0 // Stunden der Reihen ab hier bis zur laufenden, die schon gehalten sind
-  if (l.ix < plan.reihen.length) summe = l.zahl(plan.reihen[l.ix].id)
-  for (let j = Math.min(l.ix, plan.reihen.length - 1); j >= 0; j--) {
-    const r = plan.reihen[j]
-    if (j < l.ix) summe += l.zahl(r.id)
-    const bis = j === l.ix ? r.stunden : Math.min(r.stunden, summe + 1)
-    erg.unshift({ reiheId: r.id, titel: r.titel, bis })
-  }
-  const naechste = plan.reihen[l.ix + 1]
-  const gehalten = l.t.reiheId ? l.t.nr - 1 : 0
-  if (l.t.reiheId && naechste && gehalten >= 1 && !(naechste.ab && l.t.termin.datum < naechste.ab)) {
-    erg.push({ reiheId: naechste.id, titel: naechste.titel, bis: Math.min(naechste.stunden, gehalten) })
-  }
-  return erg
-}
-
-/**
- * „Wir sind bei Stunde `nr` der Reihe `reiheId`“ am Termin `index`. Hinterher: die gehaltenen Stunden der Reihen
- * danach zählen zu dieser Reihe, sie bekommt so viele Stunden mehr (Platzhalter für die schon gehaltenen).
- * Voraus in derselben Reihe: übersprungene Stunden fallen weg. Voraus in die nächste Reihe: die letzten gehaltenen
- * Stunden zählen zu ihr, die laufende endet mit dem, was gehalten ist. Danach rückt alles nach. Unmöglich → derselbe Plan.
- */
-export function setzeStand(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number, reiheId: string, nr: number, jetzt = new Date().toISOString()): Jahresplan {
-  const l = standLage(plan, zuteilung, index)
-  const opt = standOptionen(plan, zuteilung, index).find((o) => o.reiheId === reiheId)
-  if (!l || !opt || !Number.isInteger(nr) || nr < 1 || nr > opt.bis) return plan
-  if (l.t.reiheId === reiheId && l.t.nr === nr) return plan
-  const ir = plan.reihen.findIndex((r) => r.id === reiheId)
-  const r = plan.reihen[ir]
-  const protokoll = { ...plan.protokoll }
-  const umhaengen = (zs: readonly Zuteilung[], ziel: string) => {
-    for (const z of zs) {
-      const k = protokollSchluessel(z.termin.datum, z.termin.platz)
-      if (protokoll[k]) protokoll[k] = { ...protokoll[k], reiheId: ziel }
-    }
-  }
-  let neu: Jahresplan
-  if (ir === l.ix + 1) {
-    // voraus in die nächste Reihe: die letzten nr−1 Stunden der laufenden gehören schon zu ihr
-    const x = plan.reihen[l.ix]
-    const ihre = l.vorher.filter((z) => z.reiheId === x.id)
-    umhaengen(ihre.slice(ihre.length - (nr - 1)), r.id)
-    const bleibt = ihre.length - (nr - 1)
-    const teil: ReihenTeil = { stunden: bleibt, stichworte: x.stichworte.slice(0, bleibt) }
-    if (x.bibliothek) teil.bibliothek = x.bibliothek.slice(0, bleibt)
-    neu = aendereReihe(plan, x.id, teil, jetzt)
-  } else {
-    // hinterher (oder voraus in derselben Reihe): alles Gehaltene von hier bis zur laufenden Reihe zählt zu r
-    const spaeter = new Set(plan.reihen.slice(ir + 1, l.ix + 1).map((x) => x.id))
-    umhaengen(l.vorher.filter((z) => spaeter.has(z.reiheId!)), r.id)
-    const gehalten = l.vorher.filter((z) => z.reiheId === r.id || spaeter.has(z.reiheId!)).length
-    const d = gehalten - (nr - 1)
-    const voll = (liste: readonly string[]) => Array.from({ length: Math.max(liste.length, nr - 1) }, (_, i) => liste[i] ?? '')
-    if (r.stunden + d > GRENZEN_PLAN.stunden) return plan
-    let teil: ReihenTeil
-    if (d >= 0) {
-      const platz = Array.from({ length: d }, () => fortsetzung(r.stichworte[nr - 2] ?? ''))
-      const s = voll(r.stichworte)
-      s.splice(nr - 1, 0, ...platz)
-      teil = { stunden: r.stunden + d, stichworte: s }
-      if (r.bibliothek?.length) {
-        const b = voll(r.bibliothek)
-        b.splice(nr - 1, 0, ...platz.map(() => ''))
-        teil.bibliothek = b
-      }
-    } else {
-      const weg = (liste: readonly string[]) => liste.filter((_, i) => i < gehalten || i >= nr - 1)
-      teil = { stunden: r.stunden + d, stichworte: weg(r.stichworte) }
-      if (r.bibliothek) teil.bibliothek = weg(r.bibliothek)
-    }
-    neu = aendereReihe(plan, r.id, teil, jetzt)
-  }
-  return { ...neu, protokoll, geaendertAm: jetzt }
-}
-
-// ---------- Stunden aus Dateien (SPEC-zeitstrahl, Z5) ----------
 /** Dateinamen natürlich geordnet: „2_…“ vor „10_…“, Groß/klein egal */
 export function nachDateiname<T extends { name: string }>(liste: readonly T[]): T[] {
   return [...liste].sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' }))
@@ -650,11 +582,12 @@ export function fuegeReiheEin(plan: Jahresplan, d: Pick<ReiheDatei, 'reihe' | 'f
   if (i < 0) {
     if (plan.reihen.length >= GRENZEN_PLAN.reihen) return { plan, ersetzt: null }
     const farbeFrei = d.farbeAngegeben ? d.reihe.farbe : STANDARD_FARBE
-    return { plan: { ...plan, reihen: [...plan.reihen, { ...d.reihe, farbe: farbeFrei }], geaendertAm: jetzt }, ersetzt: null }
+    return { plan: { ...plan, reihen: [...plan.reihen, { ...ohneHaken(d.reihe), farbe: farbeFrei }], geaendertAm: jetzt }, ersetzt: null }
   }
   const alt = plan.reihen[i]
   const reihen = [...plan.reihen]
-  reihen[i] = { ...d.reihe, id: alt.id, farbe: d.farbeAngegeben ? d.reihe.farbe : alt.farbe }
+  const erledigt = (alt.erledigt ?? []).slice(0, d.reihe.stunden) // abgehakte Stunden bleiben abgehakt
+  reihen[i] = { ...ohneHaken(d.reihe), id: alt.id, farbe: d.farbeAngegeben ? d.reihe.farbe : alt.farbe, ...(erledigt.some(Boolean) ? { erledigt } : {}) }
   return { plan: { ...plan, reihen, geaendertAm: jetzt }, ersetzt: alt }
 }
 
@@ -688,7 +621,7 @@ export function notiere(plan: Jahresplan, datum: string, platz: number, notiz: s
   const { notiz: _weg, ...ohne } = alt ?? { status }
   void _weg
   if (n) protokoll[k] = { ...ohne, status, notiz: n }
-  else if (alt && (eingefroren || alt.status === 'ausgefallen' || alt.verlaengert)) protokoll[k] = ohne
+  else if (alt && (eingefroren || alt.status === 'ausgefallen')) protokoll[k] = ohne
   else delete protokoll[k]
   return { ...plan, protokoll, geaendertAm: jetzt }
 }
@@ -760,10 +693,18 @@ export function fuehrePlaeneZusammen(basis: Jahresplan | null, hier: Jahresplan,
     if (e) protokoll[k] = e
   }
   const eingefrorenBis = [hier.eingefrorenBis, dort.eingefrorenBis].filter((x): x is string => !!x).sort().pop()
+  // Reihen ohne Haken nach dem Drei-Wege-Vergleich, die Haken je Stunde für sich (abhaken hier, Stichwort dort)
+  const geruest = (p: Jahresplan) => p.reihen.map(ohneHaken)
+  const haken = (p: Jahresplan | null, id: string) => p?.reihen.find((x) => x.id === id)?.erledigt ?? []
+  const reihen = waehle(basis ? geruest(basis) : undefined, geruest(hier), geruest(dort), geruest(neuer), mb).map((r) => {
+    const n = Math.max(haken(hier, r.id).length, haken(dort, r.id).length)
+    const erledigt = Array.from({ length: n }, (_, i) => waehle(haken(basis, r.id)[i] ?? '', haken(hier, r.id)[i] ?? '', haken(dort, r.id)[i] ?? '', haken(neuer, r.id)[i] ?? '', mb))
+    return erledigt.some(Boolean) ? { ...r, erledigt } : r
+  })
   const roh = {
     ...hier,
     klasseId: feld('klasseId'), fach: feld('fach'), jahrgang: feld('jahrgang'), niveau: feld('niveau'), beginn: feld('beginn'), ende: feld('ende'),
-    reihen: feld('reihen'), sondertermine: feld('sondertermine'), protokoll,
+    reihen, sondertermine: feld('sondertermine'), protokoll,
     eingefrorenBis, geaendertAm: neuer.geaendertAm,
   }
   return pruefeJahresplan(JSON.parse(JSON.stringify(roh))) ?? neuer

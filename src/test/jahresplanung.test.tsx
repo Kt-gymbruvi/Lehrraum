@@ -25,7 +25,7 @@ const stundenplan: Stundenplan[] = [{ ab: null, stunden, plan: { 'Mo-0': 'nbeins
 const reihe = (id: string, n: number): Reihe => ({ id, titel: 'Reihe ' + id, stunden: n, farbe: '#0f5c47', kc: [], stichworte: [], quelle: 'arbeitsplan' })
 const klasse: Klasse = { ...neueKlasse({ bezeichnung: '9a', fach: 'Biologie', jahrgang: '9' }), id: kennungAusNotenbuch('nbeins'), herkunft: { notenbuch: 'nbeins' } }
 const plan = (reihen: Reihe[]): Jahresplan => ({
-  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: klasse.id, fach: 'Biologie', jahrgang: '9',
+  schema: 'lehrraum/jahresplan', version: 2, id: 'plan1', schuljahr: '2026/27', klasseId: klasse.id, fach: 'Biologie', jahrgang: '9',
   reihen, sondertermine: [], protokoll: {}, geaendertAm: '2026-12-15T00:00:00.000Z',
 })
 const auszug = { schema: 'notenbuch/namen', version: 2, klassen: [{ id: 'nbeins', name: '9a', fach: 'Biologie', archiviert: false, schueler: [] }], stundenplaene: stundenplan }
@@ -35,7 +35,8 @@ async function vorbereiten(mitPlan = true) {
   await merkeAusNotenbuch(auszug)
   if (mitPlan) {
     await speichereKalender(kalender)
-    await speichereJahresplan(plan([reihe('r-a', 3), reihe('r-b', 3)]))
+    // die ersten beiden Stunden von r-a sind abgehakt (am 11. und 14.01.)
+    await speichereJahresplan(plan([{ ...reihe('r-a', 3), erledigt: ['2027-01-11', '2027-01-14'] }, reihe('r-b', 3)]))
   }
 }
 const zeige = () =>
@@ -150,32 +151,25 @@ describe('Jahresplanung – Seite', () => {
     expect((await ladeJahresplaene())[0].reihen[0]).toMatchObject({ stichworte: ['', '', 'Atemmechanismus'], bibliothek: ['', '', bib.id] })
   })
 
-  it('„Nicht fertig“ in der Woche nur am heutigen Termin; „Doch fertig“ nimmt es zurück', async () => {
+  it('hakt in der Woche die heutige Stunde ab; vergangene ohne Haken bleiben leer', async () => {
     await vorbereiten()
     zeige()
     const termin = (await screen.findByText(/Reihe r-a · Stunde 3\/3/)).closest('li')!
-    fireEvent.click(within(termin).getByRole('button', { name: 'Nicht fertig' }))
-    const neu = (await screen.findByText(/Reihe r-a · Stunde 3\/4/)).closest('li')!
-    expect(within(neu).queryByRole('button', { name: 'Fällt aus' })).toBeNull()
-    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(4)
-    fireEvent.click(within(neu).getByRole('button', { name: 'Doch fertig' }))
-    expect(await screen.findByText(/Reihe r-a · Stunde 3\/3/)).toBeInTheDocument()
-    // künftige Termine: kein „Nicht fertig“
+    fireEvent.click(within(termin).getByRole('checkbox', { name: 'Stunde 3 abgehakt' }))
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14', '2027-01-18']))
+    // heute bleibt Stunde 3 (abgehakt), die nächste Woche beginnt mit r-b
+    expect(await screen.findByRole('checkbox', { name: 'Stunde 3 abgehakt', checked: true })).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }))
-    await screen.findByRole('heading', { name: /KW 4/ })
-    expect(screen.queryByRole('button', { name: 'Nicht fertig' })).toBeNull()
-  })
-
-  it('„Wir sind bei …“ in der Woche: voraus in die nächste Reihe', async () => {
-    await vorbereiten()
-    zeige()
-    const termin = (await screen.findByText(/Reihe r-a · Stunde 3\/3/)).closest('li')!
-    fireEvent.click(within(termin).getByRole('button', { name: 'Wir sind bei …' }))
-    const wahl = within(screen.getByRole('form', { name: 'Wir sind bei' }))
-    fireEvent.change(wahl.getByLabelText('Reihe'), { target: { value: 'r-b' } })
-    fireEvent.click(wahl.getByRole('button', { name: 'Übernehmen' }))
-    expect(await screen.findByText(/Reihe r-b · Stunde 1\//)).toBeInTheDocument()
-    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(2) // r-a ist mit zwei Stunden fertig
+    expect(await screen.findByText(/Reihe r-b · Stunde 1\/3/)).toBeInTheDocument()
+    // künftige Termine: kein Haken in der Woche
+    expect(screen.queryByRole('checkbox', { name: /abgehakt/ })).toBeNull()
+    // in der Stundenliste von r-a Stunde 2 wieder öffnen: der 14.01. ist leer, heute bleibt Stunde 3
+    fireEvent.click(screen.getByRole('button', { name: 'Diese Woche' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stunden' })[0])
+    fireEvent.click(within(screen.getByRole('list', { name: 'Stunden von Reihe r-a planen' })).getByRole('checkbox', { name: 'Stunde 2 abgehakt' }))
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].erledigt).toEqual(['2027-01-11', '', '2027-01-18']))
+    fireEvent.click(screen.getByRole('button', { name: 'Vorige Woche' }))
+    expect(await screen.findByText('nichts abgehakt')).toBeInTheDocument()
   })
 
   it('Stunden aus Dateien: mehrere nach Namen geordnet ab einer Stunde, eine einzelne an einer Stunde', async () => {

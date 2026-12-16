@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  aendereReihe, entferneReihe, markiere, nachDateiname, standOptionen, verknuepfeStunden, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -14,14 +14,13 @@ import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, setzeStandGespeichert, speichereJahresplan, spieleEin, spieleReiheEin,
+  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import type { Stunde } from '../kern/stunde.ts'
 import { gleicheBibliothekAb, legeStundeInBibliothek, leseStundendatei } from '../speicher/bibliothek.ts'
-import Standwahl from './Standwahl.tsx'
 import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
 import '../klassen/klassen.css'
 import './jahresplan.css'
@@ -48,7 +47,6 @@ export default function Jahresplanung() {
   const [bibliothek, setBibliothek] = useState<BibStunde[]>([])
   const [notizOffen, setNotizOffen] = useState<string | null>(null)
   const [notizText, setNotizText] = useState('')
-  const [standOffen, setStandOffen] = useState<string | null>(null)
   const datei = useRef<HTMLInputElement>(null)
   const lebt = useRef(true)
   const abgleich = useAbgleich()
@@ -178,8 +176,6 @@ export default function Jahresplanung() {
     const r = reiheVon(e.plan, z.reiheId)
     const schluessel = `${e.plan.id}|${t.datum}|${t.platz}`
     const zeit = nb && planZeit(nb, t.datum, t.platz)
-    const standI = e.rechnung ? e.rechnung.zuteilung.indexOf(z) : -1
-    const standGeht = !!e.rechnung && standI >= 0 && standOptionen(e.rechnung.plan, e.rechnung.zuteilung, standI).length > 0
     return (
       <li key={schluessel} className={'jp-termin' + (t.status !== 'gehalten' ? ' aus' : '') + (t.datum === heute ? ' heute' : '')}>
         <div className="jp-wann">
@@ -203,7 +199,22 @@ export default function Jahresplanung() {
               {`${r.titel} · Stunde ${z.nr}/${z.von}${z.stichwort ? ` · ${z.stichwort}` : ''}${z.bibliothek && bibTitel(z.bibliothek) ? ` · Bibliothek: ${bibTitel(z.bibliothek)}` : ''}`}
             </span>
           ) : (
-            <span>Reserve</span>
+            <span>{z.vergangen ? 'nichts abgehakt' : 'Reserve'}</span>
+          )}
+          {r && t.status === 'gehalten' && t.datum <= heute && (
+            <label className="jp-abhaken">
+              <input
+                type="checkbox"
+                checked={!!z.erledigt}
+                onChange={() => {
+                  const reiheId = r.id
+                  const nr = z.nr
+                  const an = !z.erledigt
+                  void aendere(e.plan.id, (q) => hakeAb(q, reiheId, nr, an ? t.datum : null))
+                }}
+              />
+              Stunde {z.nr} abgehakt
+            </label>
           )}
           {t.notiz && <small className="jp-notiz">{t.notiz}</small>}
           {notizOffen === schluessel && (
@@ -224,24 +235,9 @@ export default function Jahresplanung() {
         </div>
         {!t.eingefroren && !t.sonder && (
           <div className="reihe klein jp-aktionen">
-            {!t.verlaengert && (
-              <button type="button" className="f-knopf" onClick={() => void aendere(e.plan.id, (q) => markiere(q, t.datum, t.platz, t.status !== 'ausgefallen'))}>
-                {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
-              </button>
-            )}
-            {t.datum === heute && t.status === 'gehalten' && z.reiheId && (
-              <button
-                type="button"
-                className="f-knopf"
-                title={t.verlaengert ? 'Die Fortsetzung wieder herausnehmen' : 'Die Stunde wird beim nächsten Termin fortgesetzt; alles Weitere rückt nach'}
-                onClick={() => {
-                  const reiheId = z.reiheId!
-                  void aendere(e.plan.id, (q) => (t.verlaengert ? nimmVerlaengerungZurueck(q, t.datum, t.platz) : verlaengere(q, t.datum, t.platz, reiheId, z.nr)))
-                }}
-              >
-                {t.verlaengert ? 'Doch fertig' : 'Nicht fertig'}
-              </button>
-            )}
+            <button type="button" className="f-knopf" onClick={() => void aendere(e.plan.id, (q) => markiere(q, t.datum, t.platz, t.status !== 'ausgefallen'))}>
+              {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
+            </button>
             <button
               type="button"
               className="f-knopf"
@@ -252,33 +248,7 @@ export default function Jahresplanung() {
             >
               Notiz
             </button>
-            {standGeht && standOffen !== schluessel && (
-              <button type="button" className="f-knopf" onClick={() => setStandOffen(schluessel)} title="Reihe und Stunde einstellen, an der du wirklich stehst">
-                Wir sind bei …
-              </button>
-            )}
           </div>
-        )}
-        {standGeht && standOffen === schluessel && e.rechnung && (
-          <Standwahl
-            plan={e.rechnung.plan}
-            zuteilung={e.rechnung.zuteilung}
-            index={standI}
-            abbrechen={() => setStandOffen(null)}
-            beiWahl={(reiheId, nr) =>
-              void inReihe(async () => {
-                setFehler('')
-                try {
-                  if (!(await setzeStandGespeichert(e.plan.id, t.datum, t.platz, reiheId, nr, heute, e.klasse))) setFehler('Das ging hier nicht mehr – bitte noch einmal wählen.')
-                  else setStandOffen(null)
-                } catch {
-                  setFehler('Das Speichern hat nicht geklappt.')
-                }
-                await ladenJetzt()
-                baldAbgleichen()
-              })
-            }
-          />
         )}
       </li>
     )
@@ -519,8 +489,8 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
   }
 
   const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
-  const gehalten = new Map<string, number>()
-  for (const z of e.rechnung?.zuteilung ?? []) if (z.reiheId && z.termin.status === 'gehalten' && z.termin.datum < heute) gehalten.set(z.reiheId, (gehalten.get(z.reiheId) ?? 0) + 1)
+  // Haken aus der Liste: am letzten gehaltenen Termin bis heute (meist heute)
+  const hakTag = e.rechnung ? abhakDatum(e.rechnung.zuteilung, heute) : heute
   const s = e.rechnung ? stand(p, e.rechnung.zuteilung, heute) : null
   // Stunden der Bibliothek zum Verknüpfen: zuerst die des Fachs; gibt es dort keine, alle
   const imFach = bibliothek.filter((b) => b.fach.trim().toLowerCase() === p.fach.trim().toLowerCase())
@@ -556,8 +526,8 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
               <button type="button" className="f-knopf" aria-label="Eine Stunde weniger" disabled={r.stunden <= 1} onClick={() => aendere((q) => aendereReihe(q, r.id, { stunden: stundenVon(q, r) - 1 }))}>
                 −
               </button>
-              <b title="gehalten / geplant">
-                {gehalten.get(r.id) ? `${gehalten.get(r.id)}/` : ''}
+              <b title="abgehakt / geplant">
+                {abgehakt(r) ? `${abgehakt(r)}/` : ''}
                 {r.stunden}
               </b>
               <button type="button" className="f-knopf" aria-label="Eine Stunde mehr" disabled={r.stunden >= 200} onClick={() => aendere((q) => aendereReihe(q, r.id, { stunden: stundenVon(q, r) + 1 }))}>
@@ -670,8 +640,16 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
                   const nr = j + 1
                   const bib = r.bibliothek?.[j] ?? ''
                   const fehlt = bib && !bibliothek.some((b) => b.id === bib)
+                  const an = !!r.erledigt?.[j]
                   return (
-                    <li key={nr}>
+                    <li key={nr} className={nr === ersteOffene(r) ? 'aktuell' : undefined}>
+                      <input
+                        type="checkbox"
+                        className="jp-haken"
+                        aria-label={`Stunde ${nr} abgehakt`}
+                        checked={an}
+                        onChange={() => aendere((q) => hakeAb(q, r.id, nr, an ? null : hakTag))}
+                      />
                       <span className="jp-nr">{nr}.</span>
                       <input
                         key={r.stichworte[j] ?? ''}

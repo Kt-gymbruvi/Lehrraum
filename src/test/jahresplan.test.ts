@@ -21,7 +21,7 @@ const stunden = [{ von: '07:45', bis: '09:15' }, { von: '09:40', bis: '11:10' }]
 const stundenplan: Stundenplan[] = [{ ab: null, stunden, plan: { 'Mo-0': 'nbeins', 'Do-1@g': 'nbeins', 'Di-0': 'andere' } }]
 const reihe = (id: string, stundenZahl: number, mehr: Partial<Reihe> = {}): Reihe => ({ id, titel: 'Reihe ' + id, stunden: stundenZahl, farbe: '#0f5c47', kc: [], stichworte: [], quelle: 'arbeitsplan', ...mehr })
 const plan = (reihen: Reihe[], mehr: Partial<Jahresplan> = {}): Jahresplan => ({
-  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
+  schema: 'lehrraum/jahresplan', version: 2, id: 'plan1', schuljahr: '2026/27', klasseId: 'aaaa1111', fach: 'Biologie', jahrgang: '9',
   reihen, sondertermine: [], protokoll: {}, geaendertAm: '2026-12-15T00:00:00.000Z', ...mehr,
 })
 const nb1 = new Set(['nbeins'])
@@ -42,7 +42,7 @@ describe('Jahresplan – Prüfung', () => {
     expect(p.niveau).toBe('eA')
     expect(Object.keys(p.protokoll)).toEqual(['2027-01-11#0'])
     expect(pruefeJahresplan({ ...roh, schema: 'anders' })).toBeNull()
-    expect(pruefeJahresplan({ ...roh, version: 2 })).toBeNull()
+    expect(pruefeJahresplan({ ...roh, version: 3 })).toBeNull()
   })
 
   it('liest eine Datei und ordnet die Pläne den Klassen zu', () => {
@@ -98,8 +98,9 @@ describe('Jahresplan – Verteilen und Nachrücken', () => {
     expect(z[1].stichwort).toBe('Versuch')
     expect(z[2]).not.toHaveProperty('stichwort')
     expect(z.filter((x) => x.reiheId === null)).toHaveLength(15 - 7)
-    const s = stand(p, z, '2027-01-12')
-    expect(s).toMatchObject({ verfuegbar: 15, geplant: 7, reserve: 8, passtNicht: [] })
+    // ab dem 12.01. (11.01. vorbei, nichts abgehakt): 14 Termine für 7 offene Stunden
+    const s = stand(p, verteile(p, termine(p, kalender, stundenplan, nb1), '2027-01-12'), '2027-01-12')
+    expect(s).toMatchObject({ verfuegbar: 15, geplant: 7, reserve: 7, passtNicht: [] })
     expect(s.naechster?.termin.datum).toBe('2027-01-14')
   })
 
@@ -133,23 +134,24 @@ describe('Jahresplan – Verteilen und Nachrücken', () => {
 })
 
 describe('Jahresplan – Einfrieren', () => {
-  it('hält Vergangenes fest: späterer Stundenplan und neue Reihenfolge ändern es nicht', () => {
-    const p = plan([reihe('r-a', 3), reihe('r-b', 3)])
-    const fest = friereEin(p, verteile(p, termine(p, kalender, stundenplan, nb1)), '2027-01-19', 'jetzt')
+  it('hält vergangene Termine fest: späterer Stundenplan ändert sie nicht; was lief, sagen die Haken', () => {
+    const p = plan([reihe('r-a', 3, { erledigt: ['2027-01-11', '2027-01-14'] }), reihe('r-b', 3)])
+    const fest = friereEin(p, verteile(p, termine(p, kalender, stundenplan, nb1), '2027-01-19'), '2027-01-19', 'jetzt')
     expect(fest.eingefrorenBis).toBe('2027-01-18')
     expect(fest.protokoll).toEqual({
-      '2027-01-11#0': { status: 'gehalten', reiheId: 'r-a' },
-      '2027-01-14#1': { status: 'gehalten', reiheId: 'r-a' },
-      '2027-01-18#0': { status: 'gehalten', reiheId: 'r-a' },
+      '2027-01-11#0': { status: 'gehalten' },
+      '2027-01-14#1': { status: 'gehalten' },
+      '2027-01-18#0': { status: 'gehalten' },
     })
     expect(friereEin(fest, [], '2027-01-19')).toBe(fest) // nichts Neues
     // Neuer Stundenplan rückwirkend (Montag weg) und Reihen getauscht
     const anders: Stundenplan[] = [{ ab: null, stunden, plan: { 'Di-0': 'nbeins' } }]
     const getauscht = { ...fest, reihen: [fest.reihen[1], fest.reihen[0]] }
-    const z = verteile(getauscht, termine(getauscht, kalender, anders, nb1))
-    expect(z.slice(0, 3).map((x) => [x.termin.datum, x.reiheId, x.nr])).toEqual([['2027-01-11', 'r-a', 1], ['2027-01-14', 'r-a', 2], ['2027-01-18', 'r-a', 3]])
-    // danach: r-b ganz, r-a ist schon fertig
-    expect(z.slice(3, 7).map((x) => [x.termin.datum, x.reiheId])).toEqual([['2027-01-19', 'r-b'], ['2027-01-26', 'r-b'], ['2027-02-09', 'r-b'], ['2027-02-16', null]])
+    const z = verteile(getauscht, termine(getauscht, kalender, anders, nb1), '2027-01-19')
+    // 18.01. lief, wurde aber nicht abgehakt
+    expect(z.slice(0, 3).map((x) => [x.termin.datum, x.reiheId, x.nr])).toEqual([['2027-01-11', 'r-a', 1], ['2027-01-14', 'r-a', 2], ['2027-01-18', null, 0]])
+    // danach: r-b ganz, dann die offene Stunde 3 von r-a
+    expect(z.slice(3, 7).map((x) => [x.termin.datum, x.reiheId])).toEqual([['2027-01-19', 'r-b'], ['2027-01-26', 'r-b'], ['2027-02-09', 'r-b'], ['2027-02-16', 'r-a']])
   })
 })
 

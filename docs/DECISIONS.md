@@ -3,6 +3,14 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Stunden abhaken statt „Wir sind bei …“ (SPEC-zeitstrahl, Z6)
+- **Die Lehrkraft hakt Stunden ab; die erste offene ist aktuell (Lehrkraft, nach Z4: „ist Mist“).** Der Fortschritt hängt nicht mehr am Kalender (vergangene Termine galten automatisch als gehalten), sondern an Haken je Stunde der Reihe. Das ersetzt „Wir sind bei …“ (Z4) und „Nicht fertig“ (Z2): Was nicht abgehakt ist, kommt beim nächsten Termin wieder.
+- **Haken mit Tag:** Damit zeigt der Zeitstrahl im Rückblick, was an welchem Tag lief, und der heute abgehakte Termin bleibt stehen, statt dass die Karte nach dem Haken eine Stunde weiterspringt. Nachträgliches Abhaken vieler Stunden an einem Tag zeigt die letzte und verschiebt nichts.
+- **Neue Version 2 mit Umwandlung** (Regel: nie still umdeuten): bis gestern Gehaltenes wird abgehakt (Wahl der Lehrkraft), `reiheId`/`verlaengert` im Protokoll entfallen.
+- **Haken im Abgleich je Stunde zusammenführen,** nicht als Teil der ganzen Reihe – sonst würde ein Stichwort am PC einen Haken am iPad überschreiben.
+- **Karte ohne Rollen:** Die Zahl der Zeilen wird gemessen; auf niedrigen Bildschirmen bleibt mindestens die aktuelle Stunde, der Rest per Pfeil.
+- Verworfen: nur Fortschrittszähler je Reihe ohne Tage (kein Rückblick im Zeitstrahl); Abhaken nur der Reihe nach (eine vergessene Stunde müsste man sonst erst nachholen).
+
 ## 2026-12-16 – Stunden aus Dateien (SPEC-zeitstrahl, Z5)
 - **Je Stunde und für die ganze Reihe (Lehrkraft).** Reihenfolge über die Dateinamen, weil Dateien aus OneDrive keine andere verlässliche Ordnung mitbringen.
 - **Über die Bibliothek, nicht direkt in den Plan:** Die Stunde ist dann auf allen Geräten (verschlüsselt) und „Auf die Tafel“ im Zeitstrahl funktioniert wie bisher; im Plan steht nur der Verweis.

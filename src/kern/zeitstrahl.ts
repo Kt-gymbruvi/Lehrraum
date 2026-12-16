@@ -49,7 +49,8 @@ export function hierIndex(teile: readonly Strahlteil[], heute: string): number {
   return letzter
 }
 
-export type Abschnitt = { reiheId: string | null; von: number; bis: number }
+/** `leer`: vergangene Termine, an denen nichts abgehakt wurde (statt „Reserve“) */
+export type Abschnitt = { reiheId: string | null; von: number; bis: number; leer?: true }
 
 /** Zusammenhängende Kästchen derselben Reihe (Ferien und Ausfälle unterbrechen nicht), für die Titel über dem Strahl */
 export function abschnitte(teile: readonly Strahlteil[]): Abschnitt[] {
@@ -58,9 +59,10 @@ export function abschnitte(teile: readonly Strahlteil[]): Abschnitt[] {
     const t = teile[i]
     if (t.art !== 'termin' || t.z.termin.status !== 'gehalten') continue
     const id = t.z.reiheId
+    const leer = !id && !!t.z.vergangen
     const letzter = erg[erg.length - 1]
-    if (letzter && letzter.reiheId === id) letzter.bis = i
-    else erg.push({ reiheId: id, von: i, bis: i })
+    if (letzter && letzter.reiheId === id && !!letzter.leer === leer) letzter.bis = i
+    else erg.push({ reiheId: id, von: i, bis: i, ...(leer ? { leer: true as const } : {}) })
   }
   return erg
 }
@@ -76,11 +78,11 @@ export function planFuer<T extends { plan: Jahresplan; kalender: Kalender }>(kan
   )
 }
 
-/** Text „Ernährung · Stunde 3/4 · Enzyme“ (ohne Notiz – die steht am Beamer nur nach einem Tipp) */
+/** Text „Ernährung · Stunde 3/4 · Enzyme“ (abgehakt mit „· abgehakt“; ohne Notiz – die steht am Beamer nur nach einem Tipp) */
 export function beschriftung(plan: Jahresplan, z: Zuteilung): string {
   if (z.termin.status === 'klausur') return z.termin.sonder ? `Klausur – ${z.termin.sonder}` : 'Klausur'
   if (z.termin.status === 'ausgefallen') return z.termin.sonder ? `fällt aus – ${z.termin.sonder}` : 'fällt aus'
   const r = z.reiheId ? plan.reihen.find((x) => x.id === z.reiheId) : undefined
-  if (!r) return 'Reserve'
-  return `${r.titel} · Stunde ${z.nr}/${z.von}${z.stichwort ? ` · ${z.stichwort}` : ''}`
+  if (!r) return z.vergangen ? 'nichts abgehakt' : 'Reserve'
+  return `${r.titel} · Stunde ${z.nr}/${z.von}${z.stichwort ? ` · ${z.stichwort}` : ''}${z.erledigt ? ' · abgehakt' : ''}`
 }

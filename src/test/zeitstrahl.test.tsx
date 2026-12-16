@@ -1,8 +1,8 @@
-// Zeitstrahl der Jahresplanung an der Tafel (SPEC-zeitstrahl, Etappe Z1)
+// Zeitstrahl der Jahresplanung an der Tafel (SPEC-zeitstrahl, Etappen Z1 und Z6: Abhaken in der Karte)
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
-import { friereEin, markiere, nimmVerlaengerungZurueck, notiere, pruefeJahresplan, termine, verlaengere, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import { termine, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 import { neueBibStunde } from '../kern/bibliothek.ts'
@@ -24,13 +24,16 @@ const stundenplan: Stundenplan[] = [{ ab: null, stunden, plan: { 'Mo-0': 'nbeins
 const reihe = (id: string, n: number, mehr: Partial<Reihe> = {}): Reihe => ({ id, titel: 'Reihe ' + id, stunden: n, farbe: '#0f5c47', kc: [], stichworte: [], quelle: 'arbeitsplan', ...mehr })
 const klasse: Klasse = { ...neueKlasse({ bezeichnung: '9a', fach: 'Biologie', jahrgang: '9' }), id: kennungAusNotenbuch('nbeins'), herkunft: { notenbuch: 'nbeins' } }
 const plan = (reihen: Reihe[], mehr: Partial<Jahresplan> = {}): Jahresplan => ({
-  schema: 'lehrraum/jahresplan', version: 1, id: 'plan1', schuljahr: '2026/27', klasseId: klasse.id, fach: 'Biologie', jahrgang: '9',
+  schema: 'lehrraum/jahresplan', version: 2, id: 'plan1', schuljahr: '2026/27', klasseId: klasse.id, fach: 'Biologie', jahrgang: '9',
   reihen, sondertermine: [], protokoll: {}, geaendertAm: '2026-12-15T00:00:00.000Z', ...mehr,
 })
 const auszug = { schema: 'notenbuch/namen', version: 2, klassen: [{ id: 'nbeins', name: '9a', fach: 'Biologie', archiviert: false, schueler: [] }], stundenplaene: stundenplan }
 const zugeteilt = (p: Jahresplan) => verteile(p, termine(p, kalender, stundenplan, new Set(['nbeins'])))
 
-async function vorbereiten(p: Jahresplan | null = plan([reihe('r-a', 3), reihe('r-b', 3)])) {
+/** Stunde 1 und 2 von r-a sind am 11. und 14.01. abgehakt */
+const bisher = { erledigt: ['2027-01-11', '2027-01-14'] }
+
+async function vorbereiten(p: Jahresplan | null = plan([reihe('r-a', 3, bisher), reihe('r-b', 3)])) {
   await speichereKlasse(klasse)
   await merkeAusNotenbuch(auszug)
   if (p) {
@@ -88,49 +91,9 @@ describe('Zeitstrahl – Logik', () => {
   })
 })
 
-describe('„Nicht fertig“ (Z2)', () => {
-  const basis = () => plan([reihe('r-a', 3, { stichworte: ['A', 'B', 'C'], bibliothek: ['', 'abcdef12'] }), reihe('r-b', 2)])
-  const was = (p: Jahresplan, datum: string) => {
-    const z = zugeteilt(p).find((x) => x.termin.datum === datum)!
-    return `${z.reiheId}:${z.nr}/${z.von}:${z.stichwort ?? ''}:${z.bibliothek ?? ''}`
-  }
-  it('setzt die Stunde beim nächsten Termin fort; alles Weitere rückt nach', () => {
-    const p = basis()
-    expect(was(p, '2027-01-18')).toBe('r-a:3/3:C:')
-    expect(was(p, '2027-01-25')).toBe('r-b:1/2::')
-    const v = verlaengere(p, '2027-01-18', 0, 'r-a', 3)
-    expect(v.reihen[0]).toMatchObject({ stunden: 4, stichworte: ['A', 'B', 'C', 'C (Fortsetzung)'] })
-    expect(v.protokoll['2027-01-18#0']).toEqual({ status: 'gehalten', verlaengert: { reiheId: 'r-a', nr: 3 } })
-    expect(was(v, '2027-01-18')).toBe('r-a:3/4:C:')
-    expect(was(v, '2027-01-25')).toBe('r-a:4/4:C (Fortsetzung):')
-    expect(was(v, '2027-01-28')).toBe('r-b:1/2::')
-    expect(verlaengere(v, '2027-01-18', 0, 'r-a', 3)).toBe(v) // nicht zweimal
-    expect(pruefeJahresplan(JSON.parse(JSON.stringify(v)))).toEqual(v) // bleibt beim Speichern erhalten
-    // mitten in der Reihe: Bibliotheksstunde wird mit fortgesetzt
-    const m = verlaengere(p, '2027-01-14', 1, 'r-a', 2)
-    expect(m.reihen[0]).toMatchObject({ stunden: 4, stichworte: ['A', 'B', 'B (Fortsetzung)', 'C'], bibliothek: ['', 'abcdef12', 'abcdef12'] })
-    expect(verlaengere(m, '2027-01-18', 0, 'r-a', 3).reihen[0].stichworte[3]).toBe('B (Fortsetzung)') // kein „(Fortsetzung) (Fortsetzung)“
-  })
-  it('„Doch fertig“ nimmt es zurück, Notiz bleibt; nach dem Einfrieren nicht mehr', () => {
-    const p = notiere(basis(), '2027-01-18', 0, 'Mikroskope')
-    const v = verlaengere(p, '2027-01-18', 0, 'r-a', 3)
-    const z = nimmVerlaengerungZurueck(v, '2027-01-18', 0)
-    expect(z.reihen).toEqual(p.reihen)
-    expect(z.protokoll).toEqual({ '2027-01-18#0': { status: 'gehalten', notiz: 'Mikroskope' } })
-    expect(nimmVerlaengerungZurueck(verlaengere(basis(), '2027-01-18', 0, 'r-a', 3), '2027-01-18', 0).protokoll).toEqual({})
-    // „Fällt aus“ zurücknehmen lässt die Verlängerung stehen
-    expect(markiere(markiere(v, '2027-01-18', 0, true), '2027-01-18', 0, false).protokoll['2027-01-18#0']?.verlaengert).toEqual({ reiheId: 'r-a', nr: 3 })
-    // Ab morgen eingefroren: die Reihe bleibt verlängert, zurücknehmen geht nicht mehr
-    const morgen = friereEin(v, zugeteilt(v), '2027-01-19')
-    expect(morgen.reihen[0].stunden).toBe(4)
-    expect(nimmVerlaengerungZurueck(morgen, '2027-01-18', 0)).toBe(morgen)
-    expect(verlaengere(morgen, '2027-01-18', 0, 'r-a', 3)).toBe(morgen)
-  })
-})
-
 describe('Zeitstrahl – Streifen', () => {
   it('zeigt „Heute“ mit Reihe und Stichwort; die Notiz erst nach einem Tipp', async () => {
-    await vorbereiten(plan([reihe('r-a', 3, { stichworte: ['', '', 'Enzyme'] }), reihe('r-b', 3)], { protokoll: { '2027-01-18#0': { status: 'gehalten', notiz: 'Mikroskope fehlen' } } }))
+    await vorbereiten(plan([reihe('r-a', 3, { ...bisher, stichworte: ['', '', 'Enzyme'] }), reihe('r-b', 3)], { protokoll: { '2027-01-18#0': { status: 'gehalten', notiz: 'Mikroskope fehlen' } } }))
     render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
     const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
     expect(await within(streifen).findByText('Heute')).toBeInTheDocument()
@@ -160,47 +123,56 @@ describe('Zeitstrahl – Streifen', () => {
     expect(within(streifen).getByRole('button', { name: /^Mo 18\.01\., 1\.\/2\. Stunde: fällt aus/ })).toBeInTheDocument()
   })
 
-  it('„Nicht fertig“ an der heutigen Stunde und „Doch fertig“', async () => {
-    await vorbereiten()
+  it('hakt in der Karte die Stunden der Reihe ab; die erste offene ist aktuell, offene rücken nach', async () => {
+    await vorbereiten(plan([reihe('r-a', 3, { ...bisher, stichworte: ['Atmung', 'Lunge', 'Herz'] }), reihe('r-b', 3)]))
     render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
     const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
     await within(streifen).findByText('Heute')
-    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 25\.01\./ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Nicht fertig' })).toBeNull() // nur heute
     fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 18\.01\./ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nicht fertig' }))
-    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/4')).length).toBeGreaterThan(0)
-    expect(within(streifen).getByRole('button', { name: /^Mo 25\.01\., 1\.\/2\. Stunde: Reihe r-a · Stunde 4\/4/ })).toBeInTheDocument()
-    const karte = within(screen.getByRole('dialog'))
-    expect(karte.queryByRole('button', { name: 'Fällt aus' })).toBeNull()
-    fireEvent.click(karte.getByRole('button', { name: 'Doch fertig' }))
-    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/3')).length).toBeGreaterThan(0)
-    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(3)
+    const liste = within(screen.getByRole('region', { name: 'Stunden von Reihe r-a abhaken' }))
+    expect(liste.getByText(/2 von 3 abgehakt/)).toBeInTheDocument()
+    expect(liste.getByRole('checkbox', { name: /1 Atmung/ })).toBeChecked()
+    expect(liste.getByRole('checkbox', { name: /3 Herz.*aktuell/ })).not.toBeChecked()
+    // heute Stunde 3 abhaken: bleibt heute, ab dem 21.01. kommt r-b
+    fireEvent.click(liste.getByRole('checkbox', { name: /3 Herz/ }))
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14', '2027-01-18']))
+    expect(await within(streifen).findByRole('button', { name: /^Mo 25\.01\., 1\.\/2\. Stunde: Reihe r-b · Stunde 1\/3/ })).toBeInTheDocument()
+    expect(within(streifen).getAllByText('Reihe r-a · Stunde 3/3 · Herz · abgehakt').length).toBeGreaterThan(0)
+    // Stunde 2 wieder öffnen: der 14.01. ist leer, Stunde 2 ist jetzt aktuell und kommt am 25.01.
+    fireEvent.click(within(screen.getByRole('region', { name: 'Stunden von Reihe r-a abhaken' })).getByRole('checkbox', { name: /2 Lunge/ }))
+    expect(await within(streifen).findByRole('button', { name: /^Do 14\.01\., 3\.\/4\. Stunde: nichts abgehakt/ })).toBeInTheDocument()
+    expect(within(streifen).getByRole('button', { name: /^Mo 25\.01\., 1\.\/2\. Stunde: Reihe r-a · Stunde 2\/3 · Lunge/ })).toBeInTheDocument()
+    expect(within(screen.getByRole('region', { name: 'Stunden von Reihe r-a abhaken' })).getByRole('checkbox', { name: /2 Lunge.*aktuell/ })).not.toBeChecked()
+    // eine vergangene Doppelstunde: der Haken bekommt ihren Tag
+    fireEvent.click(within(streifen).getByRole('button', { name: /^Do 14\.01\./ }))
+    fireEvent.click(within(screen.getByRole('region', { name: 'Stunden von Reihe r-a abhaken' })).getByRole('checkbox', { name: /2 Lunge/ }))
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14', '2027-01-18']))
+    // „Wir sind bei …“ und „Nicht fertig“ gibt es nicht mehr
+    expect(screen.queryByRole('button', { name: /Wir sind bei|Nicht fertig/ })).toBeNull()
   })
 
-  it('„Wir sind bei …“ an der heutigen Stunde: eine Stunde hinterher', async () => {
-    await vorbereiten(plan([reihe('r-a', 3, { stichworte: ['Atmung', 'Lunge', 'Herz'] }), reihe('r-b', 3)]))
+  it('lange Reihe: die Karte zeigt nur einige Stunden um die aktuelle und blättert', async () => {
+    const lang = reihe('r-a', 12, { erledigt: Array(7).fill('2027-01-11') })
+    await vorbereiten(plan([lang, reihe('r-b', 3)]))
     render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
     const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
     await within(streifen).findByText('Heute')
-    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 25\.01\./ }))
-    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Wir sind bei …' })).toBeNull() // nur am heutigen Termin
     fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 18\.01\./ }))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Wir sind bei …' }))
-    const wahl = within(screen.getByRole('form', { name: 'Wir sind bei' }))
-    expect(wahl.getByRole('button', { name: 'Übernehmen' })).toBeDisabled() // steht schon so
-    expect(wahl.getAllByRole('option').map((o) => o.textContent)).toEqual(['Reihe r-a', 'Reihe r-b', '1 von 3 – Atmung', '2 von 3 – Lunge', '3 von 3 – Herz'])
-    fireEvent.change(wahl.getByLabelText('Stunde'), { target: { value: '2' } })
-    fireEvent.click(wahl.getByRole('button', { name: 'Übernehmen' }))
-    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/4 · Lunge')).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('form', { name: 'Wir sind bei' })).toBeNull()
-    expect((await ladeJahresplaene())[0].reihen[0]).toMatchObject({ stunden: 4, stichworte: ['Atmung', 'Atmung (Fortsetzung)', 'Lunge', 'Herz'] })
+    const liste = () => within(screen.getByRole('region', { name: 'Stunden von Reihe r-a abhaken' }))
+    const nummern = () => liste().getAllByRole('checkbox').map((c) => Number(c.closest('label')!.querySelector('b')!.textContent))
+    expect(nummern()).toEqual([6, 7, 8, 9, 10, 11]) // jsdom: 768 px hoch → 6 Zeilen, Stunde 8 ist aktuell
+    fireEvent.click(liste().getByRole('button', { name: 'Weitere Stunden' }))
+    expect(nummern()).toEqual([7, 8, 9, 10, 11, 12])
+    expect(liste().getByRole('button', { name: 'Weitere Stunden' })).toBeDisabled()
+    fireEvent.click(liste().getByRole('button', { name: 'Frühere Stunden' }))
+    fireEvent.click(liste().getByRole('button', { name: 'Frühere Stunden' }))
+    expect(nummern()).toEqual([1, 2, 3, 4, 5, 6])
   })
 
   it('„Auf die Tafel“ reicht die verknüpfte Stunde der Bibliothek weiter', async () => {
     const bib = neueBibStunde({ titel: 'Lungenmodell bauen', fach: 'Biologie', jahrgang: '9', format: '16:9', seiten: [{ id: 's1', elemente: [] }] })
     await speichereBibStundeLokal(bib)
-    await vorbereiten(plan([reihe('r-a', 3, { bibliothek: ['', '', bib.id] }), reihe('r-b', 3)]))
+    await vorbereiten(plan([reihe('r-a', 3, { ...bisher, bibliothek: ['', '', bib.id] }), reihe('r-b', 3)]))
     const eingefuegt: string[] = []
     render(<Zeitstrahl klasse={klasse} beiStunde={(s) => eingefuegt.push(s.titel)} />)
     const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
