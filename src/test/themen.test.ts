@@ -20,10 +20,10 @@ describe('Thema der Stunde (T1)', () => {
   it('bildet die Termine der nächsten 14 Tage mit Reihe, Stunde und Stichwort – ohne Notizen', () => {
     const p = plan('p1', 'k1')
     const z = verteile(p, termine(p, kalender, sp, new Set(['nbeins'])), '2027-01-18')
-    const t = themenAus([{ plan: p, notenbuch: 'nbeins', zuteilung: z }], '2027-01-18', '2027-01-18T07:00:00.000Z')
+    const t = themenAus([{ plan: p, notenbuch: 'nbeins', zuteilung: z }], sp, '2027-01-18', '2027-01-18T07:00:00.000Z')
     expect(t.termine.map((x) => x.datum)).toEqual(['2027-01-18', '2027-01-25', '2027-02-01'])
-    expect(t.termine[0]).toEqual({ notenbuch: 'nbeins', datum: '2027-01-18', platz: 0, status: 'gehalten', reihe: 'Reihe r-a', nr: 2, von: 2, farbe: '#0f5c47', stichwort: 'Versuch' })
-    expect(t.termine[1]).toEqual({ notenbuch: 'nbeins', datum: '2027-01-25', platz: 0, status: 'ausgefallen' })
+    expect(t.termine[0]).toEqual({ notenbuch: 'nbeins', datum: '2027-01-18', platz: 0, beginn: '07:45', ende: '09:15', status: 'gehalten', reihe: 'Reihe r-a', nr: 2, von: 2, farbe: '#0f5c47', stichwort: 'Versuch' })
+    expect(t.termine[1]).toEqual({ notenbuch: 'nbeins', datum: '2027-01-25', platz: 0, beginn: '07:45', ende: '09:15', status: 'ausgefallen' })
     expect(JSON.stringify(t)).not.toContain('Max')
     expect(pruefeThemen(t)).toEqual(t)
     expect(pruefeThemen({ ...t, version: 2 })).toBeNull()

@@ -230,7 +230,7 @@ export async function merkeThemen(heute: string, stand = new Date().toISOString(
     const liste = termine(plan, kalender, nb.stundenplaene, kennungenMitVorgaengern(k.herkunft.notenbuch, nb.vorgaenger))
     eintraege.push({ plan, notenbuch: k.herkunft.notenbuch, zuteilung: verteile(plan, liste, heute) })
   }
-  const themen = themenAus(eintraege, heute, stand)
+  const themen = themenAus(eintraege, nb.stundenplaene, heute, stand)
   await vorgang('einstellungen', 'readwrite', (l) => l.put(themen, THEMEN_SCHLUESSEL))
   return themen
 }

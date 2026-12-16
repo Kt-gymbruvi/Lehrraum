@@ -3,6 +3,7 @@
 // nächsten Tage auf das Gerät (IndexedDB `lehrraum`, Lager `einstellungen`, Schlüssel `startseite:themen`), die
 // `gemeinsam/themen.js` der Startseite nur liest. Darin nur Titel, Stichworte und Zahlen – keine Namen, keine Notizen.
 import type { Jahresplan, Terminstatus, Zuteilung } from './jahresplan.ts'
+import { planAm, type Stundenplan } from './stundenplan.ts'
 
 export const THEMEN_SCHEMA = 'lehrraum/startseite-themen'
 export const THEMEN_SCHLUESSEL = 'startseite:themen'
@@ -16,6 +17,9 @@ export type ThemenTermin = {
   datum: string
   /** Platz im Stundenplan (Index der Doppelstunde, wie in `gemeinsam/stundenplan.js`) */
   platz: number
+  /** Uhrzeit der Doppelstunde laut Stundenplan an diesem Tag (HH:MM) */
+  beginn?: string
+  ende?: string
   status: Terminstatus
   reihe?: string
   nr?: number
@@ -35,6 +39,7 @@ const plusTage = (datum: string, n: number) => {
 /** Termine von heute bis `THEMEN_TAGE` Tage später aus den gerechneten Plänen, nach Datum und Platz geordnet */
 export function themenAus(
   eintraege: readonly { plan: Jahresplan; notenbuch: string; zuteilung: readonly Zuteilung[] }[],
+  stundenplaene: readonly Stundenplan[],
   heute: string,
   stand: string,
 ): Themen {
@@ -45,8 +50,9 @@ export function themenAus(
       const t = z.termin
       if (t.datum < heute || t.datum > bis) continue
       const r = z.reiheId ? plan.reihen.find((x) => x.id === z.reiheId) : undefined
+      const zeit = planAm(stundenplaene, t.datum)?.stunden[t.platz]
       termine.push({
-        notenbuch, datum: t.datum, platz: t.platz, status: t.status,
+        notenbuch, datum: t.datum, platz: t.platz, ...(zeit ? { beginn: zeit.von, ende: zeit.bis } : {}), status: t.status,
         ...(r && t.status === 'gehalten' ? { reihe: r.titel, nr: z.nr, von: z.von, farbe: r.farbe, ...(z.stichwort ? { stichwort: z.stichwort } : {}) } : {}),
         ...(t.sonder ? { sonder: t.sonder } : {}),
       })
@@ -71,8 +77,11 @@ export function pruefeThemen(roh: unknown): Themen | null {
     const x = t as Record<string, unknown>
     if (!istText(x.notenbuch, 64) || !istDatum(x.datum) || !istZahl(x.platz, 20)) continue
     if (x.status !== 'gehalten' && x.status !== 'ausgefallen' && x.status !== 'klausur') continue
+    const istZeit = (z: unknown): z is string => typeof z === 'string' && /^\d{1,2}:\d{2}$/.test(z)
     termine.push({
-      notenbuch: x.notenbuch, datum: x.datum, platz: x.platz, status: x.status,
+      notenbuch: x.notenbuch, datum: x.datum, platz: x.platz,
+      ...(istZeit(x.beginn) && istZeit(x.ende) ? { beginn: x.beginn, ende: x.ende } : {}),
+      status: x.status,
       ...(istText(x.reihe, 80) && istZahl(x.nr, 200) && istZahl(x.von, 200) ? { reihe: x.reihe, nr: x.nr, von: x.von } : {}),
       ...(istText(x.stichwort, 120) ? { stichwort: x.stichwort } : {}),
       ...(typeof x.farbe === 'string' && /^#[0-9a-f]{6}$/i.test(x.farbe) ? { farbe: x.farbe } : {}),

@@ -37,3 +37,4 @@ Wunsch der Lehrkraft (16.12.2026): In „Meine Klassen“ auf der Startseite seh
 ## Grenzen
 - Gerätebezogen: Auf einem Gerät, auf dem Lehrraum nie geöffnet wurde, gibt es keine Zeile.
 - Die Vorschau reicht 14 Tage; nach längerer Pause ohne Lehrraum verschwindet die Zeile.
+- Uhrzeiten (`beginn`, `ende`) stehen in der Vorschau – die Startseite braucht dafür den entschlüsselten Stundenplan nicht.
