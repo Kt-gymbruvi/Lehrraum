@@ -447,7 +447,7 @@ const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins
 function einspielText(e: Einspielergebnis): string {
   const k = e.kalender
   const kal = `Kalender ${kurz(k.von)}–${kurz(k.bis)} mit ${anzahl(k.ferien.length, 'Ferienabschnitt', 'Ferienabschnitten')} und ${anzahl(k.frei.length, 'freiem Tag', 'freien Tagen')}.`
-  if (!e.plaene.length) return kal + ' Keiner der Pläne passt zu einer deiner Klassen.'
+  if (!e.plaene.length) return kal + (e.offen.length ? ' Keiner der Pläne passt zu einer deiner Klassen.' : ' Die Datei enthält nur den Kalender; Pläne kommen später aus den Schulvorlagen oder einer weiteren Datei.')
   const ersetzt = e.ersetzt ? ` – ${e.ersetzt === 1 ? 'einer ersetzt einen bisherigen Plan' : `${e.ersetzt} ersetzen bisherige Pläne`} (Ausfälle und Notizen bleiben)` : ''
   return `${kal} Pläne für ${anzahl(e.plaene.length, 'Klasse', 'Klassen')}${ersetzt}.`
 }

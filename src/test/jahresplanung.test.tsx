@@ -10,7 +10,7 @@ import { neueSeite } from '../kern/modell.ts'
 import { packe } from '../kern/stunde.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
 import { speichereBibStundeLokal, speichereKlasse } from '../speicher/datenbank.ts'
-import { ladeJahresplaene, merkeAusNotenbuch, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
+import { ladeJahresplaene, ladeKalender, merkeAusNotenbuch, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
 
 // Unter Last (ganze Suite) braucht IndexedDB länger als die üblichen 1000 ms
 configure({ asyncUtilTimeout: 4000 })
@@ -285,6 +285,24 @@ describe('Jahresplanung – neue Klasse (Z7)', () => {
     const karte = (await screen.findByText(/0 Reihen/)).closest('details')!
     fireEvent.click(within(karte).getByRole('button', { name: /Reihe hinzufügen/ }))
     await waitFor(async () => expect((await ladeJahresplaene()).find((x) => x.klasseId === zehn.id)!.reihen.length).toBe(1))
+  })
+})
+
+describe('Jahresplanung – Kalender des nächsten Schuljahrs', () => {
+  it('spielt eine Datei nur mit dem Kalender ein; laufende Pläne bleiben', async () => {
+    await vorbereiten()
+    const vorher = await ladeJahresplaene()
+    zeige()
+    await screen.findByRole('heading', { name: 'Jahresband' })
+    const kal = { schema: 'lehrraum/kalender', version: 1, schuljahr: '2027/28', von: '2027-08-19', bis: '2028-07-10', ferien: [{ titel: 'Herbstferien', von: '2027-10-16', bis: '2027-10-30' }], frei: [{ datum: '2028-05-01', titel: 'Tag der Arbeit' }] }
+    const datei = { schema: 'lehrraum/jahresplan-datei', version: 1, kalender: kal, plaene: [] }
+    fireEvent.change(screen.getByTestId('jahresplan-datei'), { target: { files: [new File([JSON.stringify(datei)], 'kalender.json', { type: 'application/json' })] } })
+    const karte = await screen.findByRole('region', { name: 'Datei einspielen' })
+    expect(within(karte).getByText(/enthält nur den Kalender/)).toBeInTheDocument()
+    fireEvent.click(within(karte).getByRole('button', { name: 'Übernehmen' }))
+    await waitFor(async () => expect(await ladeKalender('2027/28')).toMatchObject({ von: '2027-08-19', bis: '2028-07-10' }))
+    // nur das Einfrieren beim Rechnen der Seite kommt hinzu; Reihen und Schuljahr bleiben
+    expect((await ladeJahresplaene()).map((p) => [p.id, p.schuljahr, p.reihen])).toEqual(vorher.map((p) => [p.id, p.schuljahr, p.reihen]))
   })
 })
 
