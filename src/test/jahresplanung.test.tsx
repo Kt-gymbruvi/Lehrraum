@@ -147,6 +147,22 @@ describe('Jahresplanung – Seite', () => {
     expect((await ladeJahresplaene())[0].reihen[0]).toMatchObject({ stichworte: ['', '', 'Atemmechanismus'], bibliothek: ['', '', bib.id] })
   })
 
+  it('„Nicht fertig“ in der Woche nur am heutigen Termin; „Doch fertig“ nimmt es zurück', async () => {
+    await vorbereiten()
+    zeige()
+    const termin = (await screen.findByText(/Reihe r-a · Stunde 3\/3/)).closest('li')!
+    fireEvent.click(within(termin).getByRole('button', { name: 'Nicht fertig' }))
+    const neu = (await screen.findByText(/Reihe r-a · Stunde 3\/4/)).closest('li')!
+    expect(within(neu).queryByRole('button', { name: 'Fällt aus' })).toBeNull()
+    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(4)
+    fireEvent.click(within(neu).getByRole('button', { name: 'Doch fertig' }))
+    expect(await screen.findByText(/Reihe r-a · Stunde 3\/3/)).toBeInTheDocument()
+    // künftige Termine: kein „Nicht fertig“
+    fireEvent.click(screen.getByRole('button', { name: 'Nächste Woche' }))
+    await screen.findByRole('heading', { name: /KW 4/ })
+    expect(screen.queryByRole('button', { name: 'Nicht fertig' })).toBeNull()
+  })
+
   it('speichert eine neue Farbe der Reihe (Wert wird vor dem Speichern festgehalten)', async () => {
     await vorbereiten()
     zeige()

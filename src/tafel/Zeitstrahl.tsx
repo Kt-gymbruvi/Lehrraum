@@ -3,7 +3,7 @@
 // Kästchen in der Farbe der Reihe, Ferien als Lücke) und „Du bist hier“. Notizen nur nach einem Tipp (Beamer).
 // Verändert die Tafel nie selbst: „Auf die Tafel“ reicht die Bibliotheksstunde an die Tafel weiter.
 import { useEffect, useRef, useState } from 'react'
-import { markiere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
+import { markiere, nimmVerlaengerungZurueck, verlaengere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
 import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
@@ -130,19 +130,29 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
     setGewaehlt({ i, x: w ? r.left - w.left + r.width / 2 : 0 })
   }
 
-  function schalteAusfall(z: Zuteilung) {
+  /** Änderung am frisch geladenen Plan speichern, danach neu rechnen */
+  function aendere(f: (p: Jahresplan) => Jahresplan) {
     if (daten.art !== 'da') return
     const id = daten.plan.id
-    const aus = z.termin.status !== 'ausgefallen'
     setFehler('')
     void inReihe(async () => {
       try {
         const aktuell = (await ladeJahresplaene()).find((p) => p.id === id)
-        if (aktuell) await speichereJahresplan(markiere(aktuell, z.termin.datum, z.termin.platz, aus))
+        if (aktuell) await speichereJahresplan(f(aktuell))
       } catch {
         if (lebt.current) setFehler('Das Speichern hat nicht geklappt.')
       }
     }).then(laden)
+  }
+  function schalteAusfall(z: Zuteilung) {
+    const aus = z.termin.status !== 'ausgefallen'
+    aendere((p) => markiere(p, z.termin.datum, z.termin.platz, aus))
+  }
+  function schalteFertig(z: Zuteilung) {
+    const { datum, platz, verlaengert } = z.termin
+    const reiheId = z.reiheId
+    if (!reiheId && !verlaengert) return
+    aendere((p) => (verlaengert ? nimmVerlaengerungZurueck(p, datum, platz) : verlaengere(p, datum, platz, reiheId!, z.nr)))
   }
 
   // ---------- Anzeige ----------
@@ -254,9 +264,14 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
                 <Symbol name="buch" /> Auf die Tafel
               </button>
             )}
-            {aenderbar && (
+            {aenderbar && !gz.termin.verlaengert && (
               <button type="button" className="f-knopf" onClick={() => schalteAusfall(gz)}>
                 {gz.termin.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
+              </button>
+            )}
+            {aenderbar && gz.termin.datum === heute && gz.termin.status === 'gehalten' && (gz.reiheId || gz.termin.verlaengert) && (
+              <button type="button" className="f-knopf" onClick={() => schalteFertig(gz)} title={gz.termin.verlaengert ? 'Die Fortsetzung wieder herausnehmen' : 'Die Stunde wird beim nächsten Termin fortgesetzt; alles Weitere rückt nach'}>
+                {gz.termin.verlaengert ? 'Doch fertig' : 'Nicht fertig'}
               </button>
             )}
             <a className="f-knopf" href="#/jahresplan">

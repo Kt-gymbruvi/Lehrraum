@@ -49,7 +49,8 @@ export type Reihe = {
 }
 export type Sonderart = 'klausur' | 'ausfall' | 'sonstiges'
 export type Sondertermin = { datum: string; titel: string; art: Sonderart }
-export type Protokolleintrag = { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string }
+/** `verlaengert`: an diesem Termin „Nicht fertig“ – die Stunde `nr` der Reihe wird beim nächsten Termin fortgesetzt (Z2) */
+export type Protokolleintrag = { status: 'gehalten' | 'ausgefallen'; reiheId?: string; notiz?: string; verlaengert?: { reiheId: string; nr: number } }
 
 export type Jahresplan = {
   schema: typeof JAHRESPLAN_SCHEMA
@@ -165,7 +166,10 @@ export function pruefeJahresplan(roh: unknown): Jahresplan | null {
       if (Object.keys(protokoll).length >= GRENZEN_PLAN.protokoll) break
       if (!ausSchluessel(k) || !istObjekt(v) || (v.status !== 'gehalten' && v.status !== 'ausgefallen')) continue
       const notiz = text(v.notiz, GRENZEN_PLAN.notiz)
-      protokoll[k] = { status: v.status, ...(istId(v.reiheId) ? { reiheId: v.reiheId } : {}), ...(notiz ? { notiz } : {}) }
+      const vl = istObjekt(v.verlaengert) && istId(v.verlaengert.reiheId) && Number.isInteger(v.verlaengert.nr) && (v.verlaengert.nr as number) >= 1
+        ? { verlaengert: { reiheId: v.verlaengert.reiheId, nr: v.verlaengert.nr as number } }
+        : {}
+      protokoll[k] = { status: v.status, ...(istId(v.reiheId) ? { reiheId: v.reiheId } : {}), ...(notiz ? { notiz } : {}), ...vl }
     }
   }
   return {
@@ -224,7 +228,7 @@ export function ordneZu(datei: JahresplanDatei, klassen: readonly KlasseKurz[], 
 
 // ---------- Termine ----------
 export type Terminstatus = 'gehalten' | 'ausgefallen' | 'klausur'
-export type Termin = { datum: string; platz: number; status: Terminstatus; eingefroren: boolean; notiz?: string; reiheId?: string; sonder?: string }
+export type Termin = { datum: string; platz: number; status: Terminstatus; eingefroren: boolean; notiz?: string; reiheId?: string; sonder?: string; verlaengert?: boolean }
 
 const tagNach = (datum: string) => {
   const [j, m, t] = datum.split('-').map(Number)
@@ -273,7 +277,7 @@ export function termine(plan: Jahresplan, kalender: Kalender, stundenplaene: rea
       const e = plan.protokoll[protokollSchluessel(d, platz)]
       const s = sonder.get(d)
       const status: Terminstatus = s ? (s.art === 'klausur' ? 'klausur' : 'ausgefallen') : e?.status === 'ausgefallen' ? 'ausgefallen' : 'gehalten'
-      liste.push({ datum: d, platz, status, eingefroren: false, ...(e?.notiz ? { notiz: e.notiz } : {}), ...(s ? { sonder: s.titel } : {}) })
+      liste.push({ datum: d, platz, status, eingefroren: false, ...(e?.notiz ? { notiz: e.notiz } : {}), ...(s ? { sonder: s.titel } : {}), ...(e?.verlaengert ? { verlaengert: true } : {}) })
     }
   }
   return liste.sort((a, b) => (a.datum === b.datum ? a.platz - b.platz : a.datum < b.datum ? -1 : 1))
@@ -346,7 +350,7 @@ export function markiere(plan: Jahresplan, datum: string, platz: number, ausgefa
   const protokoll = { ...plan.protokoll }
   const eingefroren = !!plan.eingefrorenBis && datum <= plan.eingefrorenBis
   if (ausgefallen) protokoll[k] = { ...(alt ?? {}), status: 'ausgefallen' }
-  else if (eingefroren || alt?.notiz) protokoll[k] = { ...(alt ?? {}), status: 'gehalten' }
+  else if (eingefroren || alt?.notiz || alt?.verlaengert) protokoll[k] = { ...(alt ?? {}), status: 'gehalten' }
   else delete protokoll[k]
   return { ...plan, protokoll, geaendertAm: jetzt }
 }
@@ -444,6 +448,54 @@ export function setzeStunde(plan: Jahresplan, id: string, nr: number, teil: { st
   return aendereReihe(plan, id, neu, jetzt)
 }
 
+// ---------- „Nicht fertig“ (SPEC-zeitstrahl, Z2) ----------
+const fortsetzung = (s: string) => (s ? text(`${s.replace(/ \(Fortsetzung\)$/, '')} (Fortsetzung)`, GRENZEN_PLAN.stichwort) : '')
+/** Fügt `wert` hinter Stelle `nr` (ab 1) ein; die Liste wird bis dahin mit '' aufgefüllt */
+function einschieben(liste: readonly string[], nr: number, wert: string): string[] {
+  const l = Array.from({ length: Math.max(liste.length, nr) }, (_, i) => liste[i] ?? '')
+  l.splice(nr, 0, wert)
+  return l
+}
+
+/**
+ * „Nicht fertig“ am Termin `datum`/`platz`, an dem Stunde `nr` der Reihe `reiheId` lief: Die Reihe bekommt eine
+ * Stunde mehr, hinter Stunde `nr` wird eine Fortsetzung eingeschoben (gleiches Stichwort mit „(Fortsetzung)“,
+ * gleiche Bibliotheksstunde). Alles Folgende rückt nach. Nur für Termine, die noch nicht eingefroren sind.
+ */
+export function verlaengere(plan: Jahresplan, datum: string, platz: number, reiheId: string, nr: number, jetzt = new Date().toISOString()): Jahresplan {
+  const k = protokollSchluessel(datum, platz)
+  const alt = plan.protokoll[k]
+  const r = plan.reihen.find((x) => x.id === reiheId)
+  if (!r || alt?.verlaengert || alt?.status === 'ausgefallen' || r.stunden >= GRENZEN_PLAN.stunden || !Number.isInteger(nr) || nr < 1 || nr > r.stunden) return plan
+  if (plan.eingefrorenBis && datum <= plan.eingefrorenBis) return plan
+  const teil: ReihenTeil = { stunden: r.stunden + 1, stichworte: einschieben(r.stichworte, nr, fortsetzung(r.stichworte[nr - 1] ?? '')) }
+  if (r.bibliothek?.length) teil.bibliothek = einschieben(r.bibliothek, nr, r.bibliothek[nr - 1] ?? '')
+  const neu = aendereReihe(plan, reiheId, teil, jetzt)
+  return { ...neu, protokoll: { ...neu.protokoll, [k]: { ...(alt ?? {}), status: 'gehalten', verlaengert: { reiheId, nr } } } }
+}
+
+/** „Doch fertig“: nimmt `verlaengere` am selben Termin zurück (solange er nicht eingefroren ist) */
+export function nimmVerlaengerungZurueck(plan: Jahresplan, datum: string, platz: number, jetzt = new Date().toISOString()): Jahresplan {
+  const k = protokollSchluessel(datum, platz)
+  const alt = plan.protokoll[k]
+  if (!alt?.verlaengert || (plan.eingefrorenBis && datum <= plan.eingefrorenBis)) return plan
+  const { reiheId, nr } = alt.verlaengert
+  const r = plan.reihen.find((x) => x.id === reiheId)
+  let neu = plan
+  if (r && r.stunden > 1 && nr < r.stunden) {
+    const weg = (l: readonly string[]) => l.filter((_, i) => i !== nr)
+    const teil: ReihenTeil = { stunden: r.stunden - 1, stichworte: weg(r.stichworte) }
+    if (r.bibliothek) teil.bibliothek = weg(r.bibliothek)
+    neu = aendereReihe(plan, reiheId, teil, jetzt)
+  }
+  const { verlaengert: _weg, ...ohne } = alt
+  void _weg
+  const protokoll = { ...neu.protokoll }
+  if (ohne.notiz || ohne.status === 'ausgefallen') protokoll[k] = ohne
+  else delete protokoll[k]
+  return { ...neu, protokoll, geaendertAm: jetzt }
+}
+
 // ---------- Reihe einspielen (Datei mit einer Reihe, J5) ----------
 export type ReiheDatei = { schema: typeof REIHE_DATEI_SCHEMA; version: 1; schuljahr: string; klasse: string; fach: string; reihe: Reihe; farbeAngegeben: boolean }
 
@@ -504,7 +556,7 @@ export function notiere(plan: Jahresplan, datum: string, platz: number, notiz: s
   const { notiz: _weg, ...ohne } = alt ?? { status }
   void _weg
   if (n) protokoll[k] = { ...ohne, status, notiz: n }
-  else if (alt && (eingefroren || alt.status === 'ausgefallen')) protokoll[k] = ohne
+  else if (alt && (eingefroren || alt.status === 'ausgefallen' || alt.verlaengert)) protokoll[k] = ohne
   else delete protokoll[k]
   return { ...plan, protokoll, geaendertAm: jetzt }
 }

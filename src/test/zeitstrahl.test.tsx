@@ -2,7 +2,7 @@
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
-import { termine, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import { friereEin, markiere, nimmVerlaengerungZurueck, notiere, pruefeJahresplan, termine, verlaengere, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 import { neueBibStunde } from '../kern/bibliothek.ts'
@@ -88,6 +88,46 @@ describe('Zeitstrahl – Logik', () => {
   })
 })
 
+describe('„Nicht fertig“ (Z2)', () => {
+  const basis = () => plan([reihe('r-a', 3, { stichworte: ['A', 'B', 'C'], bibliothek: ['', 'abcdef12'] }), reihe('r-b', 2)])
+  const was = (p: Jahresplan, datum: string) => {
+    const z = zugeteilt(p).find((x) => x.termin.datum === datum)!
+    return `${z.reiheId}:${z.nr}/${z.von}:${z.stichwort ?? ''}:${z.bibliothek ?? ''}`
+  }
+  it('setzt die Stunde beim nächsten Termin fort; alles Weitere rückt nach', () => {
+    const p = basis()
+    expect(was(p, '2027-01-18')).toBe('r-a:3/3:C:')
+    expect(was(p, '2027-01-25')).toBe('r-b:1/2::')
+    const v = verlaengere(p, '2027-01-18', 0, 'r-a', 3)
+    expect(v.reihen[0]).toMatchObject({ stunden: 4, stichworte: ['A', 'B', 'C', 'C (Fortsetzung)'] })
+    expect(v.protokoll['2027-01-18#0']).toEqual({ status: 'gehalten', verlaengert: { reiheId: 'r-a', nr: 3 } })
+    expect(was(v, '2027-01-18')).toBe('r-a:3/4:C:')
+    expect(was(v, '2027-01-25')).toBe('r-a:4/4:C (Fortsetzung):')
+    expect(was(v, '2027-01-28')).toBe('r-b:1/2::')
+    expect(verlaengere(v, '2027-01-18', 0, 'r-a', 3)).toBe(v) // nicht zweimal
+    expect(pruefeJahresplan(JSON.parse(JSON.stringify(v)))).toEqual(v) // bleibt beim Speichern erhalten
+    // mitten in der Reihe: Bibliotheksstunde wird mit fortgesetzt
+    const m = verlaengere(p, '2027-01-14', 1, 'r-a', 2)
+    expect(m.reihen[0]).toMatchObject({ stunden: 4, stichworte: ['A', 'B', 'B (Fortsetzung)', 'C'], bibliothek: ['', 'abcdef12', 'abcdef12'] })
+    expect(verlaengere(m, '2027-01-18', 0, 'r-a', 3).reihen[0].stichworte[3]).toBe('B (Fortsetzung)') // kein „(Fortsetzung) (Fortsetzung)“
+  })
+  it('„Doch fertig“ nimmt es zurück, Notiz bleibt; nach dem Einfrieren nicht mehr', () => {
+    const p = notiere(basis(), '2027-01-18', 0, 'Mikroskope')
+    const v = verlaengere(p, '2027-01-18', 0, 'r-a', 3)
+    const z = nimmVerlaengerungZurueck(v, '2027-01-18', 0)
+    expect(z.reihen).toEqual(p.reihen)
+    expect(z.protokoll).toEqual({ '2027-01-18#0': { status: 'gehalten', notiz: 'Mikroskope' } })
+    expect(nimmVerlaengerungZurueck(verlaengere(basis(), '2027-01-18', 0, 'r-a', 3), '2027-01-18', 0).protokoll).toEqual({})
+    // „Fällt aus“ zurücknehmen lässt die Verlängerung stehen
+    expect(markiere(markiere(v, '2027-01-18', 0, true), '2027-01-18', 0, false).protokoll['2027-01-18#0']?.verlaengert).toEqual({ reiheId: 'r-a', nr: 3 })
+    // Ab morgen eingefroren: die Reihe bleibt verlängert, zurücknehmen geht nicht mehr
+    const morgen = friereEin(v, zugeteilt(v), '2027-01-19')
+    expect(morgen.reihen[0].stunden).toBe(4)
+    expect(nimmVerlaengerungZurueck(morgen, '2027-01-18', 0)).toBe(morgen)
+    expect(verlaengere(morgen, '2027-01-18', 0, 'r-a', 3)).toBe(morgen)
+  })
+})
+
 describe('Zeitstrahl – Streifen', () => {
   it('zeigt „Heute“ mit Reihe und Stichwort; die Notiz erst nach einem Tipp', async () => {
     await vorbereiten(plan([reihe('r-a', 3, { stichworte: ['', '', 'Enzyme'] }), reihe('r-b', 3)], { protokoll: { '2027-01-18#0': { status: 'gehalten', notiz: 'Mikroskope fehlen' } } }))
@@ -118,6 +158,24 @@ describe('Zeitstrahl – Streifen', () => {
     expect(await within(streifen).findByText('Mo 25.01.')).toBeInTheDocument()
     expect(within(streifen).getByText('Reihe r-a · Stunde 3/3')).toBeInTheDocument()
     expect(within(streifen).getByRole('button', { name: /^Mo 18\.01\., 1\.\/2\. Stunde: fällt aus/ })).toBeInTheDocument()
+  })
+
+  it('„Nicht fertig“ an der heutigen Stunde und „Doch fertig“', async () => {
+    await vorbereiten()
+    render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
+    const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
+    await within(streifen).findByText('Heute')
+    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 25\.01\./ }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Nicht fertig' })).toBeNull() // nur heute
+    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 18\.01\./ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Nicht fertig' }))
+    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/4')).length).toBeGreaterThan(0)
+    expect(within(streifen).getByRole('button', { name: /^Mo 25\.01\., 1\.\/2\. Stunde: Reihe r-a · Stunde 4\/4/ })).toBeInTheDocument()
+    const karte = within(screen.getByRole('dialog'))
+    expect(karte.queryByRole('button', { name: 'Fällt aus' })).toBeNull()
+    fireEvent.click(karte.getByRole('button', { name: 'Doch fertig' }))
+    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/3')).length).toBeGreaterThan(0)
+    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(3)
   })
 
   it('„Auf die Tafel“ reicht die verknüpfte Stunde der Bibliothek weiter', async () => {

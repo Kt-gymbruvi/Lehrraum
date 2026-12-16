@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  aendereReihe, entferneReihe, markiere, setzeStunde, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  aendereReihe, entferneReihe, markiere, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -190,9 +190,24 @@ export default function Jahresplanung() {
         </div>
         {!t.eingefroren && !t.sonder && (
           <div className="reihe klein jp-aktionen">
-            <button type="button" className="f-knopf" onClick={() => void aendere(e.plan.id, (q) => markiere(q, t.datum, t.platz, t.status !== 'ausgefallen'))}>
-              {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
-            </button>
+            {!t.verlaengert && (
+              <button type="button" className="f-knopf" onClick={() => void aendere(e.plan.id, (q) => markiere(q, t.datum, t.platz, t.status !== 'ausgefallen'))}>
+                {t.status === 'ausgefallen' ? 'Findet statt' : 'Fällt aus'}
+              </button>
+            )}
+            {t.datum === heute && t.status === 'gehalten' && z.reiheId && (
+              <button
+                type="button"
+                className="f-knopf"
+                title={t.verlaengert ? 'Die Fortsetzung wieder herausnehmen' : 'Die Stunde wird beim nächsten Termin fortgesetzt; alles Weitere rückt nach'}
+                onClick={() => {
+                  const reiheId = z.reiheId!
+                  void aendere(e.plan.id, (q) => (t.verlaengert ? nimmVerlaengerungZurueck(q, t.datum, t.platz) : verlaengere(q, t.datum, t.platz, reiheId, z.nr)))
+                }}
+              >
+                {t.verlaengert ? 'Doch fertig' : 'Nicht fertig'}
+              </button>
+            )}
             <button
               type="button"
               className="f-knopf"

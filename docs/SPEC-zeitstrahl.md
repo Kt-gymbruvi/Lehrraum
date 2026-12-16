@@ -40,14 +40,16 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   Finger und Stift; die aufliegende Hand schließt die Karte nicht (`handballen.ts`).
 - Der Streifen verändert die Tafel nie selbst – nur „Auf die Tafel“ fügt Seiten ein, als Befehl über `befehle.ts`.
 
-## „Nicht fertig“
-- Am heutigen Termin: Die Stunde wird beim nächsten Termin wiederholt. Umsetzung im Modell: die Reihe bekommt eine
-  Stunde mehr; an der Stelle nach der heutigen Stunde wird ein Eintrag eingeschoben (Stichwort „<Stichwort>
-  (Fortsetzung)“, gleiche Bibliotheksstunde). Alles Folgende rückt nach, die Reserve wird kleiner.
-- Im Protokoll des Termins steht `verlaengert: true`, damit der Knopf heute „Doch fertig“ heißt und es sich zurücknehmen
-  lässt (Stunde und eingeschobener Eintrag wieder weg). Ab morgen ist der Termin eingefroren.
-- Formatänderung: optionales Feld `verlaengert` im Protokolleintrag, weiter Version 1 (wie `beginn`/`ende`,
-  `bibliothek`): alte Pläne bedeuten dasselbe; ein älterer App-Stand verwirft nur das Feld.
+## „Nicht fertig“ (umgesetzt 16.12.2026, Z2)
+- Nur am **heutigen** Termin einer Reihe (in der Karte des Zeitstrahls und in der Woche der Seite): Die Stunde wird
+  beim nächsten Termin fortgesetzt. Die Reihe bekommt eine Stunde mehr; hinter der heutigen Stunde wird ein Eintrag
+  eingeschoben (Stichwort „<Stichwort> (Fortsetzung)“, nie doppelt angehängt; gleiche Bibliotheksstunde). Alles
+  Folgende rückt nach, die Reserve wird kleiner.
+- Im Protokoll des Termins steht `verlaengert: { reiheId, nr }`; der Knopf heißt dann „Doch fertig“ und nimmt beides
+  zurück (eine Notiz bleibt). „Fällt aus“ ist dann ausgeblendet. Ab morgen ist der Termin eingefroren: die Reihe
+  bleibt verlängert, zurücknehmen geht nicht mehr (über −/+ auf der Seite schon).
+- Formatänderung: optionales Feld im Protokolleintrag, weiter Version 1 (wie `beginn`/`ende`, `bibliothek`): alte
+  Pläne bedeuten dasselbe; ein älterer App-Stand verwirft nur das Feld.
 
 ## Abgleich zwischen den Geräten
 - Wie die Bibliothek: je Jahresplan eine Zeile `k-jahresplan-<Kennung>` und je Schuljahr `k-kalender-<JJJJ-JJ>` in
@@ -66,7 +68,7 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
   `termine`/`verteile`), Komponente `tafel/Zeitstrahl.tsx`, Knopf in der Kopfzeile, Karte mit „Auf die Tafel“ und
   „Fällt aus“. Tests in `src/test/`.
-- **Z2 – „Nicht fertig“:** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
+- **Z2 – „Nicht fertig“ (umgesetzt 16.12.2026):** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
   Seite (Woche). Tests.
 - **Z3 – Abgleich:** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`, Tests mit dem
   ersetzten `server.ts`.
