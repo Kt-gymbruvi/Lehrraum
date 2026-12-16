@@ -10,7 +10,7 @@ import { neueSeite } from '../kern/modell.ts'
 import { packe } from '../kern/stunde.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
 import { speichereBibStundeLokal, speichereKlasse } from '../speicher/datenbank.ts'
-import { ladeJahresplaene, ladeKalender, merkeAusNotenbuch, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
+import { ladeJahresplaene, ladeKalender, legePlaeneAusVorlagenAn, merkeAusNotenbuch, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
 
 // Unter Last (ganze Suite) braucht IndexedDB länger als die üblichen 1000 ms
 configure({ asyncUtilTimeout: 4000 })
@@ -285,6 +285,35 @@ describe('Jahresplanung – neue Klasse (Z7)', () => {
     const karte = (await screen.findByText(/0 Reihen/)).closest('details')!
     fireEvent.click(within(karte).getByRole('button', { name: /Reihe hinzufügen/ }))
     await waitFor(async () => expect((await ladeJahresplaene()).find((x) => x.klasseId === zehn.id)!.reihen.length).toBe(1))
+  })
+})
+
+describe('Jahresplanung – an Termine anpassen', () => {
+  it('passt die offenen Stunden nach Rückfrage an die Termine an; Abgehaktes bleibt', async () => {
+    await vorbereiten()
+    zeige()
+    const karte = (await screen.findByText(/2 Reihen/)).closest('details')!
+    fireEvent.click(karte.querySelector('summary')!)
+    fireEvent.click(await within(karte).findByRole('button', { name: 'An Termine anpassen …' }))
+    // 14 Termine ab heute, 4 offene Stunden → 13, einer bleibt frei
+    expect(within(karte).getByText(/Die offenen Stunden \(4\) werden auf die 14 freien Termine ab heute verteilt: danach 13 Stunden, 1 bleiben/)).toBeInTheDocument()
+    fireEvent.click(within(karte).getByRole('button', { name: 'Anpassen' }))
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen.map((r) => r.stunden)).toEqual([6, 9]))
+    expect((await ladeJahresplaene())[0].reihen[0].erledigt).toEqual(['2027-01-11', '2027-01-14'])
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'An Termine anpassen …' })).toBeNull())
+  })
+
+  it('ein automatisch angelegter Plan aus einer Schulvorlage passt sich gleich an die Termine an', async () => {
+    await vorbereiten(false)
+    await speichereKalender(kalender)
+    await speichereSchulvorlage({
+      schema: 'lehrraum/schulvorlage', version: 1, id: 'bio-9', fach: 'Biologie', jahrgang: '9', quelle: 'Curriculum',
+      reihen: [reihe('r-x', 5), reihe('r-y', 4)], geaendertAm: '2026-12-01T00:00:00.000Z',
+    } as never)
+    expect(await legePlaeneAusVorlagenAn('2027-01-18')).toBe(1)
+    const p = (await ladeJahresplaene()).find((x) => x.klasseId === klasse.id)!
+    expect(p).toMatchObject({ beginn: '2027-01-18' })
+    expect(p.reihen.map((r) => r.stunden)).toEqual([7, 6])
   })
 })
 

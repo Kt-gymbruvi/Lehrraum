@@ -8,7 +8,7 @@ import {
 import { kennungAusNotenbuch, klassenName, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
 import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
 import { automatischePlaene, pruefeSchulvorlage, pruefeSchulvorlagenDatei, type Schulvorlage } from '../kern/schulvorlage.ts'
-import { laufendesSchuljahr } from '../kern/jahresplan.ts'
+import { laufendesSchuljahr, passeAnTermine } from '../kern/jahresplan.ts'
 import { ladeKlassen, vorgang } from './datenbank.ts'
 
 const PLAN = 'jahresplan:'
@@ -61,8 +61,26 @@ export async function legePlaeneAusVorlagenAn(heute: string): Promise<number> {
   const nachfolger = new Set(Object.keys(nb.vorgaenger))
   const ohneVorgaenger = klassen.filter((k) => !(k.herkunft && nachfolger.has(k.herkunft.notenbuch)))
   const neu = automatischePlaene(ohneVorgaenger, plaene, vorlagen, kalender, heute)
-  for (const p of neu) await speichereJahresplan(p)
+  for (const p of neu) {
+    await speichereJahresplan(p)
+    await passePlanAn(p.id, heute) // Stunden der Vorlage auf die Termine der Klasse strecken bzw. stauchen
+  }
   return neu.length
+}
+
+/**
+ * Stunden der Reihen eines gespeicherten Plans an die Termine aus dem Stundenplan anpassen (`passeAnTermine`).
+ * Ohne Stundenplan oder Kalender bleibt der Plan, wie er ist. Liefert, ob sich etwas geändert hat.
+ */
+export async function passePlanAn(id: string, heute: string): Promise<boolean> {
+  const plan = (await ladeJahresplaene()).find((p) => p.id === id)
+  if (!plan) return false
+  const r = await rechne(plan, heute)
+  if (!r) return false
+  const neu = passeAnTermine(r.plan, r.zuteilung, heute)
+  if (neu === r.plan) return false
+  await speichereJahresplan(neu)
+  return true
 }
 
 // ---------- Stundenplan aus dem Notenbuch ----------

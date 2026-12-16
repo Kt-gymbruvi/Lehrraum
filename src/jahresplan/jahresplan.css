@@ -466,3 +466,14 @@
   font: inherit;
   max-width: 100%;
 }
+
+/* Stunden der Reihen an die Termine anpassen */
+.jp-anpassen {
+  margin-top: 0.5rem;
+}
+.jp-anpassen p {
+  margin: 0 0 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.8rem;
+  background: var(--umgebung);
+}

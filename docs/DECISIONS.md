@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Reihen an die Termine anpassen
+- **Verhältnis statt fester Zahlen (Lehrkraft):** Lehrraum kennt die Termine jeder Klasse aus dem Stundenplan; die geschätzten Stunden der Vorlagen werden darauf gestreckt bzw. gestaucht. Feste Zahlen je Jahrgang wären bei jedem Stundenplanwechsel falsch.
+- **10 % Puffer** für Ausfälle, Klausuren, Projekttage; **nur das offene Ende** jeder Reihe wird angepasst – Abgehaktes ist Geschichte.
+- **Stichworte gehen nie verloren:** beim Stauchen zusammengelegt, beim Strecken verteilt (die Lehrkraft sieht, wo neue Stunden ohne Stichwort liegen).
+- **Automatisch nur bei Schulvorlagen,** bei Plänen anderer Klassen nicht (die sind schon echte Planung); sonst nur nach Rückfrage.
+
 ## 2026-12-16 – Schulvorlagen aus den Curricula (SPEC-zeitstrahl, Z8)
 - **Eigene Art „Schulvorlage“ statt Pläne ohne Klasse:** Ein Plan gehört immer zu Klasse und Schuljahr; Vorlagen als Schein-Pläne hätten überall Sonderfälle gebraucht (Jahresband, Zeitstrahl, Nachfolger).
 - **Automatisch nur bei genau einer passenden Vorlage (Lehrkraft):** sonst müsste Lehrraum raten (z. B. gA/eA bei „Q1 Bio“).

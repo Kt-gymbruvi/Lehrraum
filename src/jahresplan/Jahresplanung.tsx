@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, klassenOhnePlan, fuelleLeerenPlan, laufendesSchuljahr, leererPlan, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
+  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, klassenOhnePlan, fuelleLeerenPlan, laufendesSchuljahr, passeAnTermine, leererPlan, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -15,7 +15,7 @@ import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, legePlaeneAusVorlagenAn, ladeKalender, ladeSchulvorlagen, rechne, speichereJahresplan, spieleEin, spieleReiheEin, spieleVorlagenEin,
+  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, legePlaeneAusVorlagenAn, ladeKalender, passePlanAn, ladeSchulvorlagen, rechne, speichereJahresplan, spieleEin, spieleReiheEin, spieleVorlagenEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
@@ -145,6 +145,40 @@ export default function Jahresplanung() {
         const kal = vorlage && !vorlage.klasseId ? await ladeKalender(a.schuljahr) : null
         if (kal && heute > kal.von && heute <= kal.bis) neu = { ...neu, beginn: heute }
         await speichereJahresplan(neu)
+        if (kal) await passePlanAn(neu.id, heute) // Stunden der Schulvorlage auf die Termine der Klasse anpassen
+      } catch {
+        setFehler('Das Speichern hat nicht geklappt.')
+      }
+      await ladenJetzt()
+      baldAbgleichen()
+    })
+  }
+
+  /** Plan ohne Reihen aus einer Vorlage füllen; Schulvorlage: mitten im Schuljahr ab heute und an die Termine angepasst */
+  function fuellen(id: string, v: Jahresplan) {
+    return inReihe(async () => {
+      setFehler('')
+      try {
+        const aktuell = (await ladeJahresplaene()).find((x) => x.id === id)
+        if (aktuell) {
+          const schulvorlage = !v.klasseId
+          const kal = schulvorlage ? await ladeKalender(aktuell.schuljahr) : null
+          await speichereJahresplan(fuelleLeerenPlan(aktuell, v, kal && heute > kal.von && heute <= kal.bis ? heute : null))
+          if (schulvorlage) await passePlanAn(id, heute)
+        }
+      } catch {
+        setFehler('Das Speichern hat nicht geklappt.')
+      }
+      await ladenJetzt()
+      baldAbgleichen()
+    })
+  }
+  /** Stunden der Reihen an die Termine ab heute anpassen */
+  function anpassen(id: string) {
+    return inReihe(async () => {
+      setFehler('')
+      try {
+        await passePlanAn(id, heute)
       } catch {
         setFehler('Das Speichern hat nicht geklappt.')
       }
@@ -422,13 +456,7 @@ export default function Jahresplanung() {
             <section aria-labelledby="jp-reihen-titel">
               <h2 id="jp-reihen-titel">Reihen</h2>
               {eintraege.map((e) => (
-                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} bibliothek={bibliothek} fuellen={(v) => {
-                  // Schulvorlage mitten im Schuljahr: ab heute geplant (wie beim Anlegen)
-                  void ladeKalender(e.plan.schuljahr).then((kal) => {
-                    const beginn = !v.klasseId && kal && heute > kal.von && heute <= kal.bis ? heute : null
-                    return aendere(e.plan.id, (q) => fuelleLeerenPlan(q, v, beginn))
-                  }, () => setFehler('Der Speicher dieses Geräts lässt sich nicht lesen.'))
-                }} />
+                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} bibliothek={bibliothek} fuellen={(v) => void fuellen(e.plan.id, v)} anpassen={() => void anpassen(e.plan.id)} />
               ))}
             </section>
             <p className="hinweis fuss">
@@ -503,10 +531,12 @@ function Band({ e, heute }: { e: Eintrag; heute: string }) {
 const stundenVon = (q: Jahresplan, r: Reihe) => q.reihen.find((x) => x.id === r.id)?.stunden ?? r.stunden
 const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | undefined => (id ? p.reihen.find((r) => r.id === id) : undefined)
 
-function Reihen({ e, heute, aendere, bibliothek, fuellen }: {
-  e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[]; fuellen: (vorlage: Jahresplan) => void
+function Reihen({ e, heute, aendere, bibliothek, fuellen, anpassen }: {
+  e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[]
+  fuellen: (vorlage: Jahresplan) => void; anpassen: () => void
 }) {
   const [wahl, setWahl] = useState(0)
+  const [anpassenFrage, setAnpassenFrage] = useState(false)
   const [loeschen, setLoeschen] = useState<string | null>(null)
   const [stundenOffen, setStundenOffen] = useState<string | null>(null)
   // Stunden aus Dateien (Z5): eine Datei für eine Stunde oder mehrere für die Reihe
@@ -565,6 +595,17 @@ function Reihen({ e, heute, aendere, bibliothek, fuellen }: {
   // Haken aus der Liste: am letzten gehaltenen Termin bis heute (meist heute)
   const hakTag = e.rechnung ? abhakDatum(e.rechnung.zuteilung, heute) : heute
   const s = e.rechnung ? stand(p, e.rechnung.zuteilung, heute) : null
+  // Vorschlag „An Termine anpassen“: nur, wenn sich dabei etwas ändert
+  const vorschlag = (() => {
+    if (!e.rechnung || !p.reihen.length) return null
+    const q = passeAnTermine(e.rechnung.plan, e.rechnung.zuteilung, heute)
+    if (q === e.rechnung.plan) return null
+    const offen = (x: Jahresplan) => x.reihen.reduce((sum, r) => sum + r.stunden - abgehakt(r), 0)
+    const frei = e.rechnung.zuteilung.filter((z) => z.termin.status === 'gehalten' && z.termin.datum >= heute && !z.erledigt).length
+    return {
+      text: `Die offenen Stunden (${offen(e.rechnung.plan)}) werden auf die ${frei} freien Termine ab heute verteilt: danach ${offen(q)} Stunden, ${frei - offen(q)} bleiben als Puffer. Abgehaktes bleibt; Stichworte werden mitverteilt, neue Stunden haben noch keins.`,
+    }
+  })()
   // Stunden der Bibliothek zum Verknüpfen: zuerst die des Fachs; gibt es dort keine, alle
   const imFach = bibliothek.filter((b) => b.fach.trim().toLowerCase() === p.fach.trim().toLowerCase())
   const zurWahl = imFach.length ? imFach : bibliothek
@@ -792,6 +833,27 @@ function Reihen({ e, heute, aendere, bibliothek, fuellen }: {
         <Symbol name="plus" /> Reihe hinzufügen
       </button>
       {s && s.passtNicht.length > 0 && <p className="fehler">Nicht ganz untergebracht: {s.passtNicht.map((id) => p.reihen.find((r) => r.id === id)?.titel).join(', ')}.</p>}
+      {vorschlag && (
+        <div className="jp-anpassen">
+          {anpassenFrage ? (
+            <>
+              <p>{vorschlag.text}</p>
+              <span className="reihe klein">
+                <button type="button" className="f-knopf" onClick={() => { setAnpassenFrage(false); anpassen() }}>
+                  Anpassen
+                </button>
+                <button type="button" className="f-knopf" onClick={() => setAnpassenFrage(false)}>
+                  Abbrechen
+                </button>
+              </span>
+            </>
+          ) : (
+            <button type="button" className="f-knopf" onClick={() => setAnpassenFrage(true)}>
+              An Termine anpassen …
+            </button>
+          )}
+        </div>
+      )}
     </details>
   )
 }

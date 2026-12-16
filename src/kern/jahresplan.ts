@@ -474,6 +474,78 @@ export function stand(plan: Jahresplan, zuteilung: readonly Zuteilung[], heute: 
   }
 }
 
+// ---------- An Termine anpassen ----------
+/** Teil der freien Termine, der beim Anpassen als Puffer frei bleibt */
+export const PUFFER = 0.1
+
+/** `gesamt` auf ganze Zahlen im Verhältnis von `gewichte` aufteilen (größter Rest), jede mindestens `min` */
+function teileAuf(gewichte: readonly number[], gesamt: number, min: number): number[] {
+  const n = gewichte.length
+  if (!n) return []
+  const frei = Math.max(0, gesamt - min * n)
+  const summe = gewichte.reduce((s, g) => s + g, 0) || 1
+  const roh = gewichte.map((g) => (frei * g) / summe)
+  const erg = roh.map((x) => Math.floor(x))
+  const rest = roh.map((x, i) => ({ i, r: x - erg[i] })).sort((a, b) => b.r - a.r || a.i - b.i)
+  for (let k = 0, fehlt = frei - erg.reduce((s, x) => s + x, 0); k < fehlt; k++) erg[rest[k % n].i]++
+  return erg.map((x) => x + min)
+}
+
+/** Stunden eines offenen Endes neu auf `n` Stunden verteilen: Stichworte und Bibliothek strecken bzw. zusammenlegen */
+function verteileEnde(stich: readonly string[], bib: readonly string[], n: number): { stich: string[]; bib: string[] } {
+  const alt = stich.length
+  const s = Array.from({ length: n }, () => '')
+  const b = Array.from({ length: n }, () => '')
+  if (n >= alt) {
+    // Strecken: Stunde i an die Stelle i·n/alt – dazwischen bleiben neue Stunden ohne Stichwort
+    for (let i = 0; i < alt; i++) {
+      const j = Math.floor((i * n) / alt)
+      s[j] = stich[i]
+      b[j] = bib[i]
+    }
+  } else {
+    // Kürzen: benachbarte Stunden zusammenlegen, kein Stichwort geht verloren
+    for (let j = 0; j < n; j++) {
+      const teil = Array.from({ length: Math.floor(((j + 1) * alt) / n) - Math.floor((j * alt) / n) }, (_, k) => Math.floor((j * alt) / n) + k)
+      s[j] = teil.map((i) => stich[i].trim()).filter(Boolean).join(' · ')
+      b[j] = teil.map((i) => bib[i]).find(Boolean) ?? ''
+    }
+  }
+  return { stich: s, bib: b }
+}
+
+/**
+ * Stunden der Reihen an die Termine anpassen (Wunsch der Lehrkraft, 16.12.2026): Die offenen Stunden nach der letzten
+ * abgehakten Stunde jeder Reihe werden im Verhältnis auf die freien Termine ab heute verteilt; `PUFFER` bleibt frei,
+ * jede Reihe mit offenen Stunden behält mindestens eine. Abgehaktes und offene Lücken davor bleiben, wie sie sind.
+ * Stichworte und Stunden der Bibliothek werden mitgestreckt bzw. zusammengelegt.
+ */
+export function passeAnTermine(plan: Jahresplan, zuteilung: readonly Zuteilung[], heute: string, jetzt = new Date().toISOString()): Jahresplan {
+  const plaetze = zuteilung.filter((z) => z.termin.status === 'gehalten' && z.termin.datum >= heute && !z.erledigt).length
+  const teile = plan.reihen.map((r) => {
+    let letzter = 0
+    for (let nr = 1; nr <= r.stunden; nr++) if (r.erledigt?.[nr - 1]) letzter = nr
+    const luecken = letzter - abgehakt(r)
+    return { r, letzter, luecken, ende: r.stunden - letzter }
+  })
+  const mitEnde = teile.filter((t) => t.ende > 0)
+  if (!mitEnde.length || plaetze <= 0) return plan
+  const ziel = plaetze - Math.round(plaetze * PUFFER) - teile.reduce((s, t) => s + t.luecken, 0)
+  const neu = teileAuf(mitEnde.map((t) => t.ende), Math.max(ziel, mitEnde.length), 1)
+  const reihen = plan.reihen.map((r) => {
+    const i = mitEnde.findIndex((t) => t.r === r)
+    if (i < 0) return r
+    const t = mitEnde[i]
+    const n = Math.min(neu[i], GRENZEN_PLAN.stunden - t.letzter)
+    if (n === t.ende) return r
+    const stich = Array.from({ length: r.stunden }, (_, k) => r.stichworte[k] ?? '')
+    const bib = Array.from({ length: r.stunden }, (_, k) => r.bibliothek?.[k] ?? '')
+    const v = verteileEnde(stich.slice(t.letzter), bib.slice(t.letzter), n)
+    return pruefeReihe({ ...r, stunden: t.letzter + n, stichworte: [...stich.slice(0, t.letzter), ...v.stich], bibliothek: [...bib.slice(0, t.letzter), ...v.bib] }) ?? r
+  })
+  return reihen.every((r, k) => r === plan.reihen[k]) ? plan : { ...plan, reihen, geaendertAm: jetzt }
+}
+
 /** KC-Abschnitte (z. B. aus `kc-biologie.js` der Startseite), die keine Reihe nennt */
 export function kcOhneReihe(plan: Jahresplan, abschnitte: readonly string[]): string[] {
   const da = new Set(plan.reihen.flatMap((r) => r.kc.map((k) => k.replace(/\s+/g, ' ').trim())))
