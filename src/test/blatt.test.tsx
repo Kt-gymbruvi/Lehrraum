@@ -95,6 +95,13 @@ describe('Blatt – Logik', () => {
     expect(istEingepasst({ ...k, zoom: k.zoom * 2 }, FORMAT_MASS['16:9'], 1000, 800)).toBe(false)
   })
 
+  it('Einpassen in eine winzige Fläche (Handy quer mit Zeitstrahl): Zoom bleibt positiv', () => {
+    const blatt = FORMAT_MASS['16:9']
+    expect(passZoom(blatt, 600, 10)).toBeGreaterThan(0)
+    expect(passZoom(blatt, 600, -50)).toBeGreaterThan(0)
+    expect(eingepasst(blatt, 600, 0).zoom).toBeGreaterThan(0)
+  })
+
   it('Begrenzen: nicht kleiner als das ganze Blatt, höchstens ZOOM_MAX, das Blatt bleibt im Bild', () => {
     const blatt = FORMAT_MASS['16:9']
     const min = passZoom(blatt, 1000, 800)

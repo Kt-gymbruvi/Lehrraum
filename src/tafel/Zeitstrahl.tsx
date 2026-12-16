@@ -2,7 +2,7 @@
 // „Jahresplan“ in der Kopfzeile ein- und ausgeblendet. Zeigt das Schuljahr von links nach rechts (je Doppelstunde ein
 // Kästchen in der Farbe der Reihe, Ferien als Lücke) und „Du bist hier“. Notizen nur nach einem Tipp (Beamer).
 // Verändert die Tafel nie selbst: „Auf die Tafel“ reicht die Bibliotheksstunde an die Tafel weiter.
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { markiere, nimmVerlaengerungZurueck, standOptionen, verlaengere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
 import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
@@ -60,6 +60,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const [gewaehlt, setGewaehlt] = useState<{ i: number; x: number } | null>(null)
   const [fehler, setFehler] = useState('')
   const [standOffen, setStandOffen] = useState(false)
+  const [lage, setLage] = useState<{ left: number; top: number } | null>(null)
   const wurzel = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const karte = useRef<HTMLDivElement>(null)
@@ -275,13 +276,42 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const zeit = gz && daten.art === 'da' ? uhrzeit(daten.nb, gz.termin.datum, gz.termin.platz) : ''
   const standI = gz && daten.art === 'da' ? daten.zuteilung.indexOf(gz) : -1
   const standGeht = standI >= 0 && daten.art === 'da' && standOptionen(daten.plan, daten.zuteilung, standI).length > 0
+  const kartenSchluessel = gz ? `${gewaehlt?.i}|${standOffen}|${fehler}` : ''
+
+  // Karte ganz ins Fenster stellen: unter den Streifen, wenn sie dort passt, sonst so weit nach oben wie nötig
+  useLayoutEffect(() => {
+    if (!kartenSchluessel) return
+    const stelle = () => {
+      const w = wurzel.current
+      const k = karte.current
+      if (!w || !k || !gewaehlt) return
+      const wr = w.getBoundingClientRect()
+      const rand = 8
+      const hoehe = k.offsetHeight
+      const breite = k.offsetWidth
+      const unten = window.innerHeight - rand
+      const oben = Math.max(rand, Math.min(wr.bottom + rand, unten - hoehe))
+      const links = Math.max(rand, Math.min(wr.left + gewaehlt.x - breite / 2, window.innerWidth - breite - rand))
+      setLage((l) => (l && l.left === links - wr.left && l.top === oben - wr.top ? l : { left: links - wr.left, top: oben - wr.top }))
+    }
+    stelle()
+    window.addEventListener('resize', stelle)
+    return () => window.removeEventListener('resize', stelle)
+  }, [kartenSchluessel, gewaehlt])
+
   const aenderbar = !!gz && !gz.termin.eingefroren && gz.termin.datum >= heute && !gz.termin.sonder && gz.termin.status !== 'klausur'
 
   return (
     <div className="zeitstrahl" ref={wurzel} role="region" aria-label="Jahresplan">
       {inhalt}
       {gz && daten.art === 'da' && (
-        <div className="zs-karte" ref={karte} role="dialog" aria-label="Doppelstunde" style={{ left: `clamp(0.5rem, calc(${gewaehlt!.x}px - 10rem), calc(100% - 20.5rem))` }}>
+        <div
+          className={`zs-karte${standOffen && standGeht ? ' mit-stand' : ''}`}
+          ref={karte}
+          role="dialog"
+          aria-label="Doppelstunde"
+          style={lage ? { left: lage.left, top: lage.top } : { left: `clamp(0.5rem, calc(${gewaehlt!.x}px - 10rem), calc(100% - 20.5rem))` }}
+        >
           <p className="zs-wann">
             {tag(gz.termin.datum)} {kurz(gz.termin.datum)} · {platzName(gz.termin.platz)} Stunde{zeit ? ` · ${zeit}` : ''}
           </p>
@@ -289,6 +319,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
           {gz.termin.notiz && <p className="zs-notiz">Notiz: {gz.termin.notiz}</p>}
           {gz.bibliothek && <p className="zs-bib">{bib ? `Stunde: ${bib.titel}` : 'Verknüpfte Stunde fehlt auf diesem Gerät.'}</p>}
           {fehler && <p className="fehler">{fehler}</p>}
+          {!(standGeht && standOffen) && ( // beim Einstellen des Stands nur dieses Formular: die Karte bleibt niedrig
           <div className="zs-knoepfe">
             {bib && gz.termin.status === 'gehalten' && (
               <button
@@ -321,6 +352,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
               Jahresplanung
             </a>
           </div>
+          )}
           {standGeht && standOffen && daten.art === 'da' && (
             <Standwahl key={`${gz.termin.datum}|${gz.termin.platz}`} plan={daten.plan} zuteilung={daten.zuteilung} index={standI} beiWahl={(r, n) => setzeStandHier(gz, r, n)} abbrechen={() => setStandOffen(false)} />
           )}

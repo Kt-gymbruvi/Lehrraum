@@ -38,6 +38,11 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   „Kein Stundenplan aus dem Notenbuch – in ‚Meine Klassen‘ abgleichen.“) und Link zur Jahresplanung.
 - Bewegung reduzieren, weniger Transparenz, mehr Kontrast, hell/dunkel wie die übrige Tafel. Bedienbar mit Maus,
   Finger und Stift; die aufliegende Hand schließt die Karte nicht (`handballen.ts`).
+- Die Karte steht immer ganz im Fenster, ohne Rollen (Wunsch der Lehrkraft, 16.12.2026): unter dem Streifen, wenn sie
+  dort passt, sonst so weit nach oben verschoben wie nötig (gemessen in `Zeitstrahl.tsx`). Bei „Wir sind bei …“ wird
+  sie breiter (34 rem), Reihe und Stunde stehen nebeneinander, die übrigen Knöpfe der Karte treten zurück, bis
+  „Übernehmen“ oder „Abbrechen“. Lange Titel und Stichworte kürzen die Auswahlfelder, nie die Karte. Geprüft von
+  320 × 568 bis 1920 × 1080, hoch und quer.
 - Der Streifen verändert die Tafel nie selbst – nur „Auf die Tafel“ fügt Seiten ein, als Befehl über `befehle.ts`.
 
 ## „Nicht fertig“ (umgesetzt 16.12.2026, Z2)

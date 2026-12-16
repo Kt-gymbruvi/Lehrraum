@@ -33,6 +33,7 @@ export default function Standwahl({ plan, zuteilung, index, beiWahl, abbrechen }
       }}
     >
       <p className="standwahl-titel">Wir sind bei …</p>
+      <div className="standwahl-felder">
       <label>
         Reihe
         <select
@@ -63,6 +64,7 @@ export default function Standwahl({ plan, zuteilung, index, beiWahl, abbrechen }
           })}
         </select>
       </label>
+      </div>
       <p className="standwahl-hinweis">Alles Weitere rückt nach. Vergangene Stunden zählen dann zu dieser Reihe.</p>
       <div className="standwahl-knoepfe">
         <button type="submit" className="f-knopf haupt" disabled={unveraendert}>

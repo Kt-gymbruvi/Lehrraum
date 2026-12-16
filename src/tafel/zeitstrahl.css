@@ -183,7 +183,8 @@
   top: calc(100% + 0.5rem);
   width: 20rem;
   max-width: calc(100% - 1rem);
-  max-height: calc(100dvh - 10rem); /* mit „Wir sind bei …“ wird die Karte hoch: auf kleinen Bildschirmen in sich rollen */
+  /* Lage rechnet Zeitstrahl.tsx so, dass die Karte ganz im Fenster steht; rollen nur als letzter Ausweg */
+  max-height: calc(100dvh - 1rem);
   overflow-y: auto;
   box-sizing: border-box;
   padding: 0.875rem 1rem 1rem;
@@ -192,6 +193,11 @@
   border: 1px solid var(--linie);
   box-shadow: var(--schatten-hoch);
   color: var(--text);
+}
+/* „Wir sind bei …“: breiter, damit die Felder nebeneinander passen und die Karte niedrig bleibt */
+.zs-karte.mit-stand {
+  width: 34rem;
+  max-width: calc(100vw - 1rem);
 }
 .zs-karte p {
   margin: 0 0 0.375rem;

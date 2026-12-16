@@ -39,8 +39,12 @@ export function blattVon(format: Format, seite: Seite): Blatt | null {
 
 /** Zoom, bei dem das ganze Blatt in die Fläche passt */
 export function passZoom(blatt: Blatt, flaecheB: number, flaecheH: number): number {
-  return Math.min((flaecheB - 2 * BLATT_RAND) / blatt[0], (flaecheH - 2 * BLATT_RAND) / blatt[1])
+  // nie null oder negativ, auch wenn die Fläche kleiner als der Rand ist (Handy quer mit Zeitstrahl) – sonst bricht das Zeichnen ab
+  return Math.max(PASS_ZOOM_MIN, Math.min((flaecheB - 2 * BLATT_RAND) / blatt[0], (flaecheH - 2 * BLATT_RAND) / blatt[1]))
 }
+
+/** Kleinster Zoom beim Einpassen */
+export const PASS_ZOOM_MIN = 0.01
 
 /** Ansicht, die das ganze Blatt mittig zeigt */
 export function eingepasst(blatt: Blatt, flaecheB: number, flaecheH: number): Kamera {
