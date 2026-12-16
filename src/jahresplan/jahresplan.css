@@ -319,3 +319,52 @@
     padding-left: 0;
   }
 }
+
+/* Stunden aus Dateien (Z5) */
+.jp-dateien {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0 0 3.25rem;
+}
+.jp-dateien p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.jp-vorschau {
+  flex-basis: 100%;
+  margin: 0.25rem 0 0 3.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--linie);
+  border-radius: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
+}
+.jp-vorschau ol {
+  margin: 0;
+  padding-left: 1.25rem;
+  display: grid;
+  gap: 0.25rem;
+}
+.jp-vorschau small {
+  color: var(--text-2);
+}
+.jp-vorschau select {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--linie);
+  background: var(--umgebung);
+  color: inherit;
+  font: inherit;
+}
+@media (max-width: 40rem) {
+  .jp-dateien {
+    padding-left: 0;
+  }
+  .jp-vorschau {
+    margin-left: 0;
+  }
+}

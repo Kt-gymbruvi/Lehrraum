@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Stunden aus Dateien (SPEC-zeitstrahl, Z5)
+- **Je Stunde und für die ganze Reihe (Lehrkraft).** Reihenfolge über die Dateinamen, weil Dateien aus OneDrive keine andere verlässliche Ordnung mitbringen.
+- **Über die Bibliothek, nicht direkt in den Plan:** Die Stunde ist dann auf allen Geräten (verschlüsselt) und „Auf die Tafel“ im Zeitstrahl funktioniert wie bisher; im Plan steht nur der Verweis.
+- **Kein OneDrive-Anschluss:** fremde Server sind ausgeschlossen; die Dateiauswahl des Geräts reicht.
+- **Doppelte Stunden vermeiden:** gleicher Titel und gleiche Seiten → vorhandene Stunde wiederverwenden.
+
 ## 2026-12-16 – „Wir sind bei …“ statt Abhaken (SPEC-zeitstrahl, Z4)
 - **Stand korrigieren statt einzelne Stunden abhaken (Lehrkraft):** Vergangene Termine gelten weiter automatisch als gehalten; wer vor oder hinter dem Plan ist, sagt am heutigen Termin einmal, wo er steht. Verworfen: Vergangenes einzeln nachtragen (mehr Tippen, Regeln für eingefrorene Tage).
 - **Nur am ersten offenen Termin:** Davor ist alles eingefroren, also eindeutig zuzuordnen.

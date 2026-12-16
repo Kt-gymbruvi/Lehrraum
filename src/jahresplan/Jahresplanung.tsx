@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  aendereReihe, entferneReihe, markiere, standOptionen, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  aendereReihe, entferneReihe, markiere, nachDateiname, standOptionen, verknuepfeStunden, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -19,6 +19,8 @@ import {
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
 import { Symbol } from '../ui/Symbol.tsx'
+import type { Stunde } from '../kern/stunde.ts'
+import { gleicheBibliothekAb, legeStundeInBibliothek, leseStundendatei } from '../speicher/bibliothek.ts'
 import Standwahl from './Standwahl.tsx'
 import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
 import '../klassen/klassen.css'
@@ -464,7 +466,58 @@ const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | und
 function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[] }) {
   const [loeschen, setLoeschen] = useState<string | null>(null)
   const [stundenOffen, setStundenOffen] = useState<string | null>(null)
+  // Stunden aus Dateien (Z5): eine Datei für eine Stunde oder mehrere für die Reihe
+  const einzeln = useRef<HTMLInputElement>(null)
+  const mehrere = useRef<HTMLInputElement>(null)
+  const ziel = useRef<{ reiheId: string; nr: number } | null>(null)
+  const [vorschau, setVorschau] = useState<{ reiheId: string; stunden: { name: string; stunde: Stunde }[]; kaputt: string[]; ab: number } | null>(null)
+  const [dateiStand, setDateiStand] = useState<{ reiheId: string; text: string; fehler?: boolean } | null>(null)
   const p = e.plan
+  const angaben = { fach: p.fach, jahrgang: p.jahrgang }
+
+  /** Stunden in die Bibliothek legen und ab Stunde `ab` der Reihe verknüpfen */
+  async function uebernimmStunden(reiheId: string, ab: number, stunden: readonly Stunde[]) {
+    setDateiStand({ reiheId, text: 'Wird übernommen …' })
+    try {
+      const ids: string[] = []
+      for (const st of stunden) ids.push((await legeStundeInBibliothek(st, angaben)).id)
+      aendere((q) => verknuepfeStunden(q, reiheId, ab, ids))
+      setDateiStand({ reiheId, text: ids.length === 1 ? `„${stunden[0].titel}“ liegt in der Bibliothek und ist mit Stunde ${ab} verknüpft.` : `${ids.length} Stunden liegen in der Bibliothek und sind ab Stunde ${ab} verknüpft.` })
+      void gleicheBibliothekAb().catch(() => undefined)
+    } catch (err) {
+      setDateiStand({ reiheId, text: err instanceof Error ? err.message : 'Das Übernehmen hat nicht geklappt.', fehler: true })
+    }
+  }
+  async function einzelnGewaehlt(ev: ChangeEvent<HTMLInputElement>) {
+    const d = ev.target.files?.[0]
+    ev.target.value = ''
+    const z = ziel.current
+    if (!d || !z) return
+    try {
+      await uebernimmStunden(z.reiheId, z.nr, [await leseStundendatei(d)])
+    } catch (err) {
+      setDateiStand({ reiheId: z.reiheId, text: err instanceof Error ? err.message : 'Die Datei lässt sich nicht lesen.', fehler: true })
+    }
+  }
+  async function mehrereGewaehlt(ev: ChangeEvent<HTMLInputElement>) {
+    const liste = nachDateiname([...(ev.target.files ?? [])])
+    ev.target.value = ''
+    const z = ziel.current
+    if (!liste.length || !z) return
+    setDateiStand({ reiheId: z.reiheId, text: 'Dateien werden gelesen …' })
+    const stunden: { name: string; stunde: Stunde }[] = []
+    const kaputt: string[] = []
+    for (const d of liste) {
+      try {
+        stunden.push({ name: d.name, stunde: await leseStundendatei(d) })
+      } catch {
+        kaputt.push(d.name)
+      }
+    }
+    setDateiStand(null)
+    setVorschau({ reiheId: z.reiheId, stunden, kaputt, ab: 1 })
+  }
+
   const name = e.klasse ? klassenName(e.klasse) : 'Klasse fehlt'
   const gehalten = new Map<string, number>()
   for (const z of e.rechnung?.zuteilung ?? []) if (z.reiheId && z.termin.status === 'gehalten' && z.termin.datum < heute) gehalten.set(z.reiheId, (gehalten.get(z.reiheId) ?? 0) + 1)
@@ -543,6 +596,75 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
               )}
             </span>
             {stundenOffen === r.id && (
+              <div className="jp-dateien">
+                <button
+                  type="button"
+                  className="f-knopf"
+                  onClick={() => {
+                    ziel.current = { reiheId: r.id, nr: 1 }
+                    mehrere.current?.click()
+                  }}
+                >
+                  Stunden aus Dateien …
+                </button>
+                <span className="hinweis">.lehrraum-Dateien, z. B. aus OneDrive – nach Dateinamen geordnet (01_…, 02_…)</span>
+                {dateiStand?.reiheId === r.id && (
+                  <p className={dateiStand.fehler ? 'fehler' : 'hinweis'} role="status">
+                    {dateiStand.text}
+                  </p>
+                )}
+              </div>
+            )}
+            {vorschau?.reiheId === r.id && (
+              <section className="jp-vorschau" aria-label="Stunden aus Dateien">
+                {vorschau.stunden.length > 0 ? (
+                  <>
+                    <label>
+                      Ab Stunde{' '}
+                      <select value={vorschau.ab} onChange={(ev) => setVorschau({ ...vorschau, ab: Number(ev.target.value) })}>
+                        {Array.from({ length: r.stunden + 1 }, (_, j) => j + 1).map((n) => (
+                          <option key={n} value={n}>
+                            {n <= r.stunden ? n : `${n} (neu)`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <ol>
+                      {vorschau.stunden.map((x, j) => (
+                        <li key={x.name}>
+                          <b>Stunde {vorschau.ab + j}</b> ← {x.stunde.titel} <small>({x.name})</small>
+                        </li>
+                      ))}
+                    </ol>
+                    {vorschau.ab - 1 + vorschau.stunden.length > r.stunden && (
+                      <p className="hinweis">Die Reihe bekommt {vorschau.ab - 1 + vorschau.stunden.length - r.stunden} Stunden mehr; alles Weitere rückt nach.</p>
+                    )}
+                  </>
+                ) : (
+                  <p className="fehler">Keine der Dateien ist eine Lehrraum-Stunde.</p>
+                )}
+                {vorschau.kaputt.length > 0 && <p className="fehler">Übergangen (keine Lehrraum-Stunde oder beschädigt): {vorschau.kaputt.join(', ')}</p>}
+                <div className="reihe klein">
+                  {vorschau.stunden.length > 0 && (
+                    <button
+                      type="button"
+                      className="f-knopf haupt"
+                      onClick={() => {
+                        const v = vorschau
+                        setVorschau(null)
+                        void uebernimmStunden(v.reiheId, v.ab, v.stunden.map((x) => x.stunde))
+                      }}
+                    >
+                      Übernehmen
+                    </button>
+                  )}
+                  <button type="button" className="f-knopf" onClick={() => setVorschau(null)}>
+                    Abbrechen
+                  </button>
+                </div>
+              </section>
+            )}
+            {stundenOffen === r.id && (
               <ol className="jp-stundenliste" aria-label={`Stunden von ${r.titel} planen`}>
                 {Array.from({ length: r.stunden }, (_, j) => {
                   const nr = j + 1
@@ -575,6 +697,18 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
                           </option>
                         ))}
                       </select>
+                      <button
+                        type="button"
+                        className="f-knopf"
+                        aria-label={`Datei für Stunde ${nr}`}
+                        title="Eine .lehrraum-Datei in die Bibliothek legen und mit dieser Stunde verknüpfen"
+                        onClick={() => {
+                          ziel.current = { reiheId: r.id, nr }
+                          einzeln.current?.click()
+                        }}
+                      >
+                        Datei …
+                      </button>
                     </li>
                   )
                 })}
@@ -583,6 +717,9 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
           </li>
         ))}
       </ol>
+      {/* ohne `accept`: am iPad wären .lehrraum-Dateien sonst ausgegraut (unbekannte Endung); erkannt wird am Inhalt */}
+      <input ref={einzeln} type="file" hidden data-testid="stunde-datei" onChange={(ev) => void einzelnGewaehlt(ev)} />
+      <input ref={mehrere} type="file" multiple hidden data-testid="stunden-dateien" onChange={(ev) => void mehrereGewaehlt(ev)} />
       <button type="button" className="f-knopf" onClick={() => aendere((q) => neueReihe(q, neueId(), PALETTE[q.reihen.length % PALETTE.length].wert.toLowerCase()))}>
         <Symbol name="plus" /> Reihe hinzufügen
       </button>

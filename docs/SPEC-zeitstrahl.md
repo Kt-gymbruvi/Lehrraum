@@ -93,6 +93,19 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - Kein neues Format: geändert werden nur Reihen und `reiheId` im Protokoll. Nicht zurückzunehmen außer durch eine
   neue Wahl.
 
+## Stunden aus Dateien (Z5, Wunsch der Lehrkraft vom 16.12.2026)
+- Fertige Doppelstunden liegen als `.lehrraum`-Dateien z. B. in OneDrive. Gewählt: **beides** – je Stunde „Datei …“
+  und an der Reihe „Stunden aus Dateien …“ für mehrere auf einmal.
+- Kein Zugriff auf OneDrive selbst (keine fremden Server): gewählt wird über die Dateiauswahl des Geräts; am iPad
+  erscheint OneDrive dort, wenn die OneDrive-App installiert ist. Die Dateiauswahl hat kein `accept`, weil iPadOS
+  Dateien mit unbekannter Endung sonst ausgraut; erkannt wird am Inhalt (wie „Stunde einspielen“).
+- Jede Datei wird geprüft (`entpacke`), als Stunde in die Bibliothek gelegt (Fach und Jahrgang des Plans, Bilder auf
+  das Gerät, verschlüsselter Abgleich wie jede Bibliotheksstunde) und mit der Stunde der Reihe verknüpft. Liegt
+  dieselbe Stunde (gleicher Titel, gleiche Seiten) schon in der Bibliothek, wird sie wiederverwendet.
+- Mehrere Dateien: nach Dateinamen natürlich geordnet (2 vor 10), Vorschau „Stunde n ← Titel (Datei)“, wählbar
+  „ab Stunde“; reichen die Stunden der Reihe nicht, wird sie länger. Was keine Stunde ist, wird genannt und übergangen.
+- Kein neues Format: nur `bibliothek` und `stunden` der Reihe ändern sich.
+
 ## Etappen
 - **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
   `termine`/`verteile`), Komponente `tafel/Zeitstrahl.tsx`, Knopf in der Kopfzeile, Karte mit „Auf die Tafel“ und
@@ -104,6 +117,8 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   `server.ts` (`jahresplanabgleich.test.ts`).
 - **Z4 – „Wir sind bei …“ (umgesetzt 16.12.2026):** `standIndex`, `standOptionen`, `setzeStand` in `kern/jahresplan.ts`,
   `setzeStandGespeichert` in `speicher/jahresplan.ts`, Baustein `jahresplan/Standwahl.tsx`. Tests `stand.test.ts`.
+- **Z5 – Stunden aus Dateien (umgesetzt 16.12.2026):** `nachDateiname`, `verknuepfeStunden` in `kern/jahresplan.ts`,
+  `leseStundendatei`, `legeStundeInBibliothek` in `speicher/bibliothek.ts`, Knöpfe in der Stundenliste der Seite.
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

@@ -607,6 +607,27 @@ export function setzeStand(plan: Jahresplan, zuteilung: readonly Zuteilung[], in
   return { ...neu, protokoll, geaendertAm: jetzt }
 }
 
+// ---------- Stunden aus Dateien (SPEC-zeitstrahl, Z5) ----------
+/** Dateinamen natürlich geordnet: „2_…“ vor „10_…“, Groß/klein egal */
+export function nachDateiname<T extends { name: string }>(liste: readonly T[]): T[] {
+  return [...liste].sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true, sensitivity: 'base' }))
+}
+
+/**
+ * Verknüpft Stunden der Bibliothek der Reihe nach mit den Stunden `ab`, `ab + 1`, … der Reihe. Reichen die Stunden
+ * der Reihe nicht, bekommt sie so viele mehr (höchstens bis zur Grenze; was darüber hinausgeht, bleibt weg).
+ */
+export function verknuepfeStunden(plan: Jahresplan, reiheId: string, ab: number, ids: readonly string[], jetzt = new Date().toISOString()): Jahresplan {
+  const r = plan.reihen.find((x) => x.id === reiheId)
+  if (!r || !Number.isInteger(ab) || ab < 1 || ab > r.stunden + 1 || !ids.length) return plan
+  const stunden = Math.min(GRENZEN_PLAN.stunden, Math.max(r.stunden, ab - 1 + ids.length))
+  const b = Array.from({ length: Math.max(r.bibliothek?.length ?? 0, stunden) }, (_, i) => r.bibliothek?.[i] ?? '').slice(0, stunden)
+  ids.forEach((id, i) => {
+    if (ab - 1 + i < stunden) b[ab - 1 + i] = id
+  })
+  return aendereReihe(plan, reiheId, { stunden, bibliothek: b }, jetzt)
+}
+
 // ---------- Reihe einspielen (Datei mit einer Reihe, J5) ----------
 export type ReiheDatei = { schema: typeof REIHE_DATEI_SCHEMA; version: 1; schuljahr: string; klasse: string; fach: string; reihe: Reihe; farbeAngegeben: boolean }
 

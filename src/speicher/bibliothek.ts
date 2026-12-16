@@ -2,7 +2,9 @@
 // Je Stunde eine Zeile in `lr_tafeln` mit der Kennung „k-stunde-<Kennung>“, verschlüsselt mit dem Tafel-Schlüssel;
 // Bilder wie bei Tafeln im Speicherbereich `lr-dateien`. Die zuletzt geänderte Fassung gilt; Gelöschtes bleibt als
 // Grabstein (ohne Seiten), damit es auf den anderen Geräten auch verschwindet.
-import { bearbeitet, BIB_PRAEFIX, geloescht, idAusKennung, serverKennung, type BibStunde } from '../kern/bibliothek.ts'
+import { bearbeitet, BIB_PRAEFIX, geloescht, idAusKennung, neueBibStunde, serverKennung, type BibStunde } from '../kern/bibliothek.ts'
+import { entpacke, istStunde, MAX_STUNDE_BYTES, type Stunde } from '../kern/stunde.ts'
+import { bytesVon, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
 import { b64 } from '../kern/tresor.ts'
 import { ladeBibliothekLokal, ladeBibStundeLokal, speichereBibStundeLokal, vorgang } from './datenbank.ts'
 import { ladeTafelRevs, ladeTafelZeile, speichereTafelZeile, TresorKonflikt } from './server.ts'
@@ -47,6 +49,30 @@ export async function loescheBibStunde(id: string): Promise<void> {
 export async function merkeBenutzt(id: string, jetzt = new Date().toISOString()): Promise<void> {
   const s = await ladeBibStundeLokal(id)
   if (s && !s.geloescht) await speichereBibStundeLokal({ ...s, benutztAm: jetzt })
+}
+
+// ---------- Stunden-Datei in die Bibliothek (SPEC-zeitstrahl, Z5) ----------
+/** Liest eine `.lehrraum`-Datei (am Inhalt erkannt, nicht an der Endung); wirft mit deutscher Meldung */
+export async function leseStundendatei(datei: Blob): Promise<Stunde> {
+  if (datei.size > MAX_STUNDE_BYTES) throw new Error('Die Datei ist zu groß (höchstens 150 MB).')
+  const bytes = new Uint8Array(await bytesVon(datei))
+  if (!istStunde(bytes.subarray(0, 16))) throw new Error('Das ist keine Lehrraum-Stunde (Dateien mit der Endung .lehrraum).')
+  return entpacke(bytes)
+}
+
+/**
+ * Legt eine gelesene Stunde in die Bibliothek (Bilder auf das Gerät, was schon da ist, bleibt). Liegt dieselbe
+ * Stunde (gleicher Titel, gleiche Seiten) schon dort, wird sie wiederverwendet statt verdoppelt.
+ */
+export async function legeStundeInBibliothek(stunde: Stunde, angaben: { fach: string; jahrgang: string }): Promise<BibStunde> {
+  for (const d of stunde.dateien) {
+    if (!(await ladeDateiEintrag(d.id))) await legeDateiAb(d.id, new Blob([d.bytes as Uint8Array<ArrayBuffer>], { type: d.typ }))
+  }
+  const neu = neueBibStunde({ titel: stunde.titel, fach: angaben.fach, jahrgang: angaben.jahrgang, format: stunde.format, seiten: stunde.seiten })
+  const gleich = (await ladeBibliothekLokal()).find((b) => !b.geloescht && b.titel === neu.titel && JSON.stringify(b.seiten) === JSON.stringify(neu.seiten))
+  if (gleich) return gleich
+  await speichereBibStundeLokal(neu)
+  return neu
 }
 
 // ---------- Abgleich ----------

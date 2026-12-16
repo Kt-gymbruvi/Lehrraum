@@ -6,6 +6,9 @@ import type { Jahresplan, Kalender, Reihe } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 import { neueBibStunde } from '../kern/bibliothek.ts'
+import { neueSeite } from '../kern/modell.ts'
+import { packe } from '../kern/stunde.ts'
+import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
 import { speichereBibStundeLokal, speichereKlasse } from '../speicher/datenbank.ts'
 import { ladeJahresplaene, merkeAusNotenbuch, speichereJahresplan, speichereKalender } from '../speicher/jahresplan.ts'
 
@@ -173,6 +176,40 @@ describe('Jahresplanung – Seite', () => {
     fireEvent.click(wahl.getByRole('button', { name: 'Übernehmen' }))
     expect(await screen.findByText(/Reihe r-b · Stunde 1\//)).toBeInTheDocument()
     expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(2) // r-a ist mit zwei Stunden fertig
+  })
+
+  it('Stunden aus Dateien: mehrere nach Namen geordnet ab einer Stunde, eine einzelne an einer Stunde', async () => {
+    await vorbereiten()
+    zeige()
+    await screen.findByText(/Reihe r-a · Stunde 3\/3/)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stunden' })[0])
+    const seiten = new Map<string, ReturnType<typeof neueSeite>>()
+    const seite = (titel: string) => seiten.get(titel) ?? seiten.set(titel, neueSeite()).get(titel)!
+    const datei = (titel: string, name: string) => new File([packe(titel, '16:9', [seite(titel)], []) as Uint8Array<ArrayBuffer>], name)
+    fireEvent.click(screen.getAllByRole('button', { name: 'Stunden aus Dateien …' })[0])
+    fireEvent.change(screen.getByTestId('stunden-dateien'), {
+      target: { files: [datei('Lunge', '2_lunge.lehrraum'), new File(['kaputt'], 'notiz.txt'), datei('Atmung', '1_atmung.lehrraum'), datei('Herz', '10_herz.lehrraum')] },
+    })
+    const vorschau = await screen.findByRole('region', { name: 'Stunden aus Dateien' })
+    expect(within(vorschau).getAllByRole('listitem').map((l) => l.textContent)).toEqual([
+      'Stunde 1 ← Atmung (1_atmung.lehrraum)', 'Stunde 2 ← Lunge (2_lunge.lehrraum)', 'Stunde 3 ← Herz (10_herz.lehrraum)',
+    ])
+    expect(within(vorschau).getByText(/Übergangen.*notiz\.txt/)).toBeInTheDocument()
+    fireEvent.change(within(vorschau).getByRole('combobox'), { target: { value: '2' } })
+    expect(within(vorschau).getByText(/bekommt 1 Stunden mehr/)).toBeInTheDocument()
+    fireEvent.click(within(vorschau).getByRole('button', { name: 'Übernehmen' }))
+    expect(await screen.findByText('3 Stunden liegen in der Bibliothek und sind ab Stunde 2 verknüpft.')).toBeInTheDocument()
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(4))
+    const bib = await ladeBibliothekLokal()
+    expect(bib.map((b) => [b.titel, b.fach, b.jahrgang])).toEqual(expect.arrayContaining([['Atmung', 'Biologie', '9'], ['Lunge', 'Biologie', '9'], ['Herz', 'Biologie', '9']]))
+    const r = (await ladeJahresplaene())[0].reihen[0]
+    expect(r.bibliothek?.map((id) => bib.find((b) => b.id === id)?.titel ?? '')).toEqual(['', 'Atmung', 'Lunge', 'Herz'])
+    // einzeln: dieselbe Datei noch einmal an Stunde 1 – wird nicht verdoppelt
+    fireEvent.click(await screen.findByRole('button', { name: 'Datei für Stunde 1' }))
+    fireEvent.change(screen.getByTestId('stunde-datei'), { target: { files: [datei('Atmung', 'Atmung.lehrraum')] } })
+    expect(await screen.findByText('„Atmung“ liegt in der Bibliothek und ist mit Stunde 1 verknüpft.')).toBeInTheDocument()
+    await waitFor(async () => expect((await ladeJahresplaene())[0].reihen[0].bibliothek?.[0]).toBe(r.bibliothek?.[1]))
+    expect(await ladeBibliothekLokal()).toHaveLength(3)
   })
 
   it('speichert eine neue Farbe der Reihe (Wert wird vor dem Speichern festgehalten)', async () => {

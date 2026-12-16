@@ -1,6 +1,6 @@
 // SPEC-zeitstrahl, Etappe Z4: „Wir sind bei …“ – Stand der Reihen am heutigen Termin korrigieren (hinterher, voraus).
 import { describe, expect, it } from 'vitest'
-import { friereEin, setzeStand, standIndex, standOptionen, termine, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import { friereEin, nachDateiname, setzeStand, verknuepfeStunden, standIndex, standOptionen, termine, verteile, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 
 const kalender: Kalender = { schema: 'lehrraum/kalender', version: 1, schuljahr: '2026/27', von: '2027-01-11', bis: '2027-03-26', ferien: [], frei: [] }
@@ -81,5 +81,24 @@ describe('„Wir sind bei …“', () => {
     // nächste Reihe mit „frühestens ab“ in der Zukunft wird nicht angeboten
     const mitAb = am('2027-01-21', { ...plan, reihen: [reihe('ra'), reihe('rb', { ab: '2027-03-01' }), reihe('rc')] })
     expect(standOptionen(mitAb.p, mitAb.z, mitAb.i).map((o) => o.reiheId)).toEqual(['ra'])
+  })
+})
+
+describe('Stunden aus Dateien (Z5)', () => {
+  it('ordnet Dateinamen natürlich', () => {
+    const namen = ['10_Abschluss.lehrraum', '2_Lunge.lehrraum', '1_atmung.lehrraum', '01b_Modell.lehrraum']
+    expect(nachDateiname(namen.map((name) => ({ name }))).map((x) => x.name)).toEqual(['1_atmung.lehrraum', '01b_Modell.lehrraum', '2_Lunge.lehrraum', '10_Abschluss.lehrraum'])
+  })
+
+  it('verknüpft ab einer Stunde der Reihe nach; reichen die Stunden nicht, wird die Reihe länger', () => {
+    const a = verknuepfeStunden(plan, 'ra', 2, ['aaaa1111', 'bbbb2222'], 'jetzt')
+    expect(a.reihen[0]).toMatchObject({ stunden: 4, bibliothek: ['', 'aaaa1111', 'bbbb2222'] })
+    expect(a.geaendertAm).toBe('jetzt')
+    const b = verknuepfeStunden(plan, 'ra', 4, ['aaaa1111', 'bbbb2222', 'cccc3333'])
+    expect(b.reihen[0]).toMatchObject({ stunden: 6, bibliothek: ['', '', '', 'aaaa1111', 'bbbb2222', 'cccc3333'] })
+    expect(b.reihen[0].stichworte).toEqual(['ra1', 'ra2', 'ra3', 'ra4']) // Stichworte bleiben
+    expect(verknuepfeStunden(plan, 'ra', 6, ['aaaa1111'])).toBe(plan) // Lücke
+    expect(verknuepfeStunden(plan, 'xx', 1, ['aaaa1111'])).toBe(plan)
+    expect(verknuepfeStunden(plan, 'ra', 1, [])).toBe(plan)
   })
 })
