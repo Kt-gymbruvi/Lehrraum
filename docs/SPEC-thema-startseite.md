@@ -38,3 +38,7 @@ Wunsch der Lehrkraft (16.12.2026): In „Meine Klassen“ auf der Startseite seh
 - Gerätebezogen: Auf einem Gerät, auf dem Lehrraum nie geöffnet wurde, gibt es keine Zeile.
 - Die Vorschau reicht 14 Tage; nach längerer Pause ohne Lehrraum verschwindet die Zeile.
 - Uhrzeiten (`beginn`, `ende`) stehen in der Vorschau – die Startseite braucht dafür den entschlüsselten Stundenplan nicht.
+
+## Nachtrag 16.12.2026 (Rückmeldung der Lehrkraft)
+- Abends (heute keine Stunde mehr) zeigt die Startseite die nächste Doppelstunde der Vorschau: „Morgen · 1./2. Stunde …“, innerhalb einer Woche mit Wochentag, sonst mit Datum.
+- Platz geändert: Die Zeile steht in der grünen Karte statt „Bereit für die nächste Stunde?“, weil sie unter den Klassenkarten bei 13 Klassen die Seite über den Bildschirm schob. Format der Vorschau unverändert, Lehrraum braucht keine Änderung.
