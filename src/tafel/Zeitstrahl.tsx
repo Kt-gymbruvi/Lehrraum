@@ -5,7 +5,7 @@
 // In der Karte einer Doppelstunde werden die Stunden der Reihe abgehakt (Z6); die erste offene ist die aktuelle.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { abgehakt, abhakDatum, aktuelleReihe, ersteOffene, hakeAb, laufendesSchuljahr, markiere, vorlagenFuer, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
-import type { Klasse } from '../kern/klassen.ts'
+import { klassenName, type Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
@@ -205,6 +205,13 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
     inhalt = (
       <p className="zs-hinweis">
         Kein Stundenplan aus dem Notenbuch – in <a href="#/klassen">„Meine Klassen“</a> abgleichen.
+      </p>
+    )
+  else if (!teile.length)
+    inhalt = (
+      <p className="zs-hinweis">
+        {klassenName(klasse)} steht im Stundenplan des Notenbuchs an keinem Schultag bis zum Schuljahresende. Trag die Stunden dort ein und gleiche in{' '}
+        <a href="#/klassen">„Meine Klassen“</a> ab – dann erscheinen sie hier.
       </p>
     )
   else {

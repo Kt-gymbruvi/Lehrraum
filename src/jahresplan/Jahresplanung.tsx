@@ -470,7 +470,7 @@ function Band({ e, heute }: { e: Eintrag; heute: string }) {
     <div className="jp-band" style={{ ['--wochen' as string]: ws.length }}>
       <div className="jp-band-name">
         <b>{name}</b>
-        <small>{n ? (nr ? `Stunde ${n.nr}/${n.von} ${nr.titel}` : 'Reserve') : 'Schuljahr vorbei'}</small>
+        <small>{n ? (nr ? `Stunde ${n.nr}/${n.von} ${nr.titel}` : 'Reserve') : zuteilung.length ? 'Schuljahr vorbei' : 'Nicht im Stundenplan des Notenbuchs'}</small>
       </div>
       <ol className="jp-wochen" aria-label={`Jahresband ${name}`}>
         {ws.map((w, i) => {

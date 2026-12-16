@@ -197,6 +197,13 @@ describe('Zeitstrahl – Streifen', () => {
     render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
     expect(await screen.findByText(/Kein Stundenplan aus dem Notenbuch/)).toBeInTheDocument()
   })
+  it('Klasse steht in keinem Stundenplan: Hinweis statt „Schuljahr vorbei“', async () => {
+    await vorbereiten()
+    await merkeAusNotenbuch({ ...auszug, stundenplaene: [{ ab: null, stunden, plan: { 'Mo-0': 'nbandere' } }] })
+    render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
+    expect(await screen.findByText(/9a Biologie steht im Stundenplan des Notenbuchs an keinem Schultag/)).toBeInTheDocument()
+    expect(screen.queryByText('Schuljahr vorbei')).toBeNull()
+  })
   it('ohne Plan, aber mit passendem Plan einer Parallelklasse: Hinweis aufs Übernehmen (Z7)', async () => {
     await vorbereiten(null)
     await speichereKalender(kalender)
