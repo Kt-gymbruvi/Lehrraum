@@ -257,14 +257,33 @@ describe('Jahresplanung – neue Klasse (Z7)', () => {
     await speichereKlasse(neueKlasse({ bezeichnung: '9c', fach: 'Sport', jahrgang: '9' }))
     zeige()
     const abschnitt = (await screen.findByRole('heading', { name: 'Klassen ohne Jahresplan' })).closest('section')!
-    expect(within(abschnitt).getByText(/Plan von 9a Biologie \(2026\/27\) übernehmen/)).toBeInTheDocument()
-    expect(within(abschnitt).queryByText(/9c/)).toBeNull() // Sport: kein passender Plan
+    expect(within(abschnitt).getByRole('combobox', { name: 'Plan für 9b Biologie' })).toHaveDisplayValue('9a Biologie (2026/27)')
+    // Sport: kein passender Plan – steht unter „Ohne passenden Plan“ mit „Leeren Plan anlegen“
+    expect(within(abschnitt).getByText('Ohne passenden Plan zum Übernehmen (1)')).toBeInTheDocument()
+    expect(within(abschnitt).getByRole('button', { name: 'Leeren Plan für 9c Sport anlegen' })).toBeInTheDocument()
     fireEvent.click(within(abschnitt).getByRole('button', { name: 'Plan für 9b Biologie übernehmen' }))
     await waitFor(async () => expect((await ladeJahresplaene()).some((p) => p.klasseId === neu.id)).toBe(true))
     const p = (await ladeJahresplaene()).find((x) => x.klasseId === neu.id)!
     expect(p.reihen.map((r) => r.id)).toEqual(['r-a', 'r-b'])
     expect(p.reihen.some((r) => r.erledigt?.some(Boolean))).toBe(false)
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Plan für 9b Biologie' })).toBeNull())
+    expect((await screen.findAllByText('Nur Klassen aus dem Notenbuch haben einen Stundenplan.')).length).toBe(1) // der neue Plan steht im Jahresband
+  })
+
+  it('zeigt jede Klasse ohne Plan – auch ohne passende Vorlage – und legt einen leeren Plan an', async () => {
+    await vorbereiten()
+    const zehn: Klasse = neueKlasse({ bezeichnung: '10c', fach: 'Biologie', jahrgang: '' })
+    await speichereKlasse(zehn)
+    zeige()
+    const abschnitt = (await screen.findByRole('heading', { name: 'Klassen ohne Jahresplan' })).closest('section')!
+    fireEvent.click(within(abschnitt).getByRole('button', { name: 'Leeren Plan für 10c Biologie anlegen' }))
+    await waitFor(async () => expect((await ladeJahresplaene()).some((p) => p.klasseId === zehn.id)).toBe(true))
+    const p = (await ladeJahresplaene()).find((x) => x.klasseId === zehn.id)!
+    expect(p).toMatchObject({ schuljahr: '2026/27', fach: 'Biologie', jahrgang: '10', reihen: [] })
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Klassen ohne Jahresplan' })).toBeNull())
-    expect(await screen.findByText('Nur Klassen aus dem Notenbuch haben einen Stundenplan.')).toBeInTheDocument() // der neue Plan steht im Jahresband
+    // der leere Plan lässt sich mit „Reihe hinzufügen“ füllen
+    const karte = (await screen.findByText(/0 Reihen/)).closest('details')!
+    fireEvent.click(within(karte).getByRole('button', { name: /Reihe hinzufügen/ }))
+    await waitFor(async () => expect((await ladeJahresplaene()).find((x) => x.klasseId === zehn.id)!.reihen.length).toBe(1))
   })
 })

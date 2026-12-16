@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, laufendesSchuljahr, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
+  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, klassenOhnePlan, laufendesSchuljahr, leererPlan, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -97,9 +97,8 @@ export default function Jahresplanung() {
       setEintraege(liste)
       const schuljahr = laufendesSchuljahr(kalender, heute)
       const name = (id: string) => { const k = klassen.find((x) => x.id === id); return k ? klassenName(k) : 'frühere Klasse' }
-      setAngebote(schuljahr ? klassen
+      setAngebote(schuljahr ? klassenOhnePlan(klassen, plaene, schuljahr)
         .map((k) => ({ klasse: k, schuljahr, vorlagen: vorlagenFuer(k, plaene, schuljahr).map((p) => ({ plan: p, name: `${name(p.klasseId)} (${p.schuljahr})` })) }))
-        .filter((a) => a.vorlagen.length > 0)
         .sort((a, b) => klassenName(a.klasse).localeCompare(klassenName(b.klasse), 'de', { numeric: true })) : [])
       setNb(aus)
       setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
@@ -127,12 +126,12 @@ export default function Jahresplanung() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abgleich])
 
-  /** Neuer Plan für eine Klasse aus einer Vorlage (Z7): Reihen ja, Haken und Notizen nein */
-  function uebernimm(a: Angebot, vorlage: Jahresplan) {
+  /** Neuer Plan für eine Klasse aus einer Vorlage (Z7: Reihen ja, Haken und Notizen nein) oder leer (`null`) */
+  function uebernimm(a: Angebot, vorlage: Jahresplan | null) {
     return inReihe(async () => {
       try {
         if ((await ladeJahresplaene()).some((p) => p.klasseId === a.klasse.id && p.schuljahr === a.schuljahr)) return
-        await speichereJahresplan(uebernehmeVorlage(vorlage, a.klasse.id, a.schuljahr, neueId()))
+        await speichereJahresplan(vorlage ? uebernehmeVorlage(vorlage, a.klasse.id, a.schuljahr, neueId()) : leererPlan(a.klasse, a.schuljahr, neueId()))
       } catch {
         setFehler('Das Speichern hat nicht geklappt.')
       }
@@ -342,10 +341,23 @@ export default function Jahresplanung() {
         {angebote.length > 0 && (
           <section className="jp-neu" aria-labelledby="jp-neu-titel">
             <h2 id="jp-neu-titel">Klassen ohne Jahresplan</h2>
-            <ul>
-              {angebote.map((a) => <Angebotszeile key={a.klasse.id} angebot={a} beiUebernehmen={(p) => void uebernimm(a, p)} />)}
-            </ul>
-            <p className="jp-neu-hinweis">Übernommen werden die Reihen mit Stunden, Stichworten und Stunden der Bibliothek – keine Haken, Notizen oder Klausurtermine.</p>
+            {angebote.some((a) => a.vorlagen.length > 0) && (
+              <>
+                <ul>
+                  {angebote.filter((a) => a.vorlagen.length > 0).map((a) => <Angebotszeile key={a.klasse.id} angebot={a} beiUebernehmen={(p) => void uebernimm(a, p)} />)}
+                </ul>
+                <p className="jp-neu-hinweis">Übernommen werden die Reihen mit Stunden, Stichworten und Stunden der Bibliothek – keine Haken, Notizen oder Klausurtermine.</p>
+              </>
+            )}
+            {angebote.some((a) => a.vorlagen.length === 0) && (
+              <details className="jp-neu-weitere" open={!angebote.some((a) => a.vorlagen.length > 0)}>
+                <summary>{`Ohne passenden Plan zum Übernehmen (${angebote.filter((a) => a.vorlagen.length === 0).length})`}</summary>
+                <ul>
+                  {angebote.filter((a) => a.vorlagen.length === 0).map((a) => <Angebotszeile key={a.klasse.id} angebot={a} beiUebernehmen={(p) => void uebernimm(a, p)} />)}
+                </ul>
+                <p className="jp-neu-hinweis">Ein leerer Plan bekommt seine Reihen unten über „Reihe hinzufügen“ oder über „Datei einspielen“.</p>
+              </details>
+            )}
           </section>
         )}
         {eintraege && eintraege.length === 0 && (
@@ -740,23 +752,33 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
 }
 
 /** Eine Klasse ohne Plan: passende Pläne zur Wahl, „Übernehmen“ legt den neuen Plan an */
-function Angebotszeile({ angebot, beiUebernehmen }: { angebot: Angebot; beiUebernehmen: (p: Jahresplan) => void }) {
+function Angebotszeile({ angebot, beiUebernehmen }: { angebot: Angebot; beiUebernehmen: (p: Jahresplan | null) => void }) {
   const [wahl, setWahl] = useState(0)
   const name = klassenName(angebot.klasse)
-  const vorlage = angebot.vorlagen[Math.min(wahl, angebot.vorlagen.length - 1)]
+  const n = angebot.vorlagen.length
+  if (n === 0)
+    return (
+      <li>
+        <span className="jp-neu-text"><b>{name}</b></span>
+        <button type="button" className="f-knopf" aria-label={`Leeren Plan für ${name} anlegen`} onClick={() => beiUebernehmen(null)}>
+          Leeren Plan anlegen
+        </button>
+      </li>
+    )
+  // letzte Wahl = leerer Plan
+  const vorlage = wahl < n ? angebot.vorlagen[wahl] : null
   return (
     <li>
       <span className="jp-neu-text">
         <b>{name}</b>
-        {angebot.vorlagen.length === 1 ? ` – Plan von ${vorlage.name} übernehmen?` : ' – Plan übernehmen von'}
+        {' – Plan übernehmen von'}
       </span>
-      {angebot.vorlagen.length > 1 && (
-        <select aria-label={`Plan für ${name}`} value={wahl} onChange={(e) => setWahl(Number(e.target.value))}>
-          {angebot.vorlagen.map((v, i) => <option key={v.plan.id} value={i}>{v.name}</option>)}
-        </select>
-      )}
-      <button type="button" className="f-knopf haupt" aria-label={`Plan für ${name} übernehmen`} onClick={() => beiUebernehmen(vorlage.plan)}>
-        Übernehmen
+      <select aria-label={`Plan für ${name}`} value={wahl} onChange={(e) => setWahl(Number(e.target.value))}>
+        {angebot.vorlagen.map((v, i) => <option key={v.plan.id} value={i}>{v.name}</option>)}
+        <option value={n}>keinem – leerer Plan</option>
+      </select>
+      <button type="button" className="f-knopf haupt" aria-label={`Plan für ${name} übernehmen`} onClick={() => beiUebernehmen(vorlage ? vorlage.plan : null)}>
+        {vorlage ? 'Übernehmen' : 'Anlegen'}
       </button>
     </li>
   )

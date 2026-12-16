@@ -1,6 +1,6 @@
 // SPEC-zeitstrahl, Etappe Z7: neue Klasse ohne Plan – Plan einer passenden Klasse übernehmen.
 import { describe, expect, it } from 'vitest'
-import { jahrgangVon, laufendesSchuljahr, pruefeJahresplan, uebernehmeVorlage, vorlagenFuer, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import { jahrgangVon, klassenOhnePlan, laufendesSchuljahr, leererPlan, pruefeJahresplan, uebernehmeVorlage, vorlagenFuer, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 
 const reihe = (id: string, mehr: Partial<Reihe> = {}): Reihe => ({
   id, titel: 'Reihe ' + id, stunden: 3, farbe: '#0f5c47', kc: ['1.1'], stichworte: ['a', 'b', 'c'], quelle: 'arbeitsplan', ...mehr,
@@ -72,5 +72,15 @@ describe('Plan für eine neue Klasse (Z7)', () => {
     expect(laufendesSchuljahr(liste, '2027-07-20')).toBe('2027/28') // Sommerferien: das kommende
     expect(laufendesSchuljahr(liste, '2029-01-01')).toBe('2027/28')
     expect(laufendesSchuljahr([], '2026-12-16')).toBeNull()
+  })
+
+  it('findet Klassen ohne Plan und legt einen leeren Plan an', () => {
+    const plaene = [plan('p8a', 'k-8a')]
+    const klassen = [klasse('k-8a', '8a'), klasse('k-10c', '10c'), klasse('k-alt', '7a', { archiviert: true })]
+    expect(klassenOhnePlan(klassen, plaene, '2026/27').map((k) => k.id)).toEqual(['k-10c'])
+    expect(klassenOhnePlan(klassen, plaene, '2027/28').map((k) => k.id)).toEqual(['k-8a', 'k-10c'])
+    const leer = leererPlan(klasse('k-13', '13 Bio gA'), '2026/27', 'neu-3', '2026-12-16T00:00:00.000Z')
+    expect(leer).toMatchObject({ klasseId: 'k-13', fach: 'Biologie', jahrgang: '13', niveau: 'gA', reihen: [], protokoll: {} })
+    expect(pruefeJahresplan(leer)).toEqual(leer)
   })
 })

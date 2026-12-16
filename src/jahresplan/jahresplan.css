@@ -427,3 +427,15 @@
   color: var(--text-2);
   margin-top: 0.5rem;
 }
+.jp-neu-weitere {
+  margin-top: 0.75rem;
+}
+.jp-neu-weitere summary {
+  display: list-item;
+  padding-block: 0.7rem;
+  cursor: pointer;
+  color: var(--text-2);
+}
+.jp-neu-weitere ul {
+  margin-top: 0.25rem;
+}

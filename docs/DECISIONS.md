@@ -8,6 +8,7 @@ Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/D
 - **Kopie, keine Verknüpfung:** Jede Klasse hat ihren eigenen Plan und Fortschritt; Änderungen an der Vorlage wirken nicht nach. Haken, Notizen und Klausurtermine sind klassenbezogen und bleiben weg, Tage aus einem anderen Schuljahr auch.
 - **Zuordnung über Fach und Jahrgang,** der Jahrgang notfalls aus der Bezeichnung – Klassen aus dem Notenbuch haben das Feld oft leer.
 - Kalender neuer Schuljahre weiter nur per Datei (Wahl der Lehrkraft).
+- **Jede Klasse ohne Plan wird gezeigt** (Nachtrag nach Rückmeldung): Sonst bleibt eine Klasse ohne passende Vorlage unsichtbar und ist nur per Datei zu planen. Klassen ohne Vorlage stehen in einem eingeklappten Bereich, damit z. B. viele Sportklassen ohne Plan die Seite nicht füllen.
 
 ## 2026-12-16 – Stunden abhaken statt „Wir sind bei …“ (SPEC-zeitstrahl, Z6)
 - **Die Lehrkraft hakt Stunden ab; die erste offene ist aktuell (Lehrkraft, nach Z4: „ist Mist“).** Der Fortschritt hängt nicht mehr am Kalender (vergangene Termine galten automatisch als gehalten), sondern an Haken je Stunde der Reihe. Das ersetzt „Wir sind bei …“ (Z4) und „Nicht fertig“ (Z2): Was nicht abgehakt ist, kommt beim nächsten Termin wieder.

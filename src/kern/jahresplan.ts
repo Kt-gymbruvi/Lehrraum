@@ -790,3 +790,19 @@ export function uebernehmeVorlage(vorlage: Jahresplan, klasseId: string, schulja
   }
   return neu
 }
+
+/** Nicht archivierte Klassen ohne Plan im Schuljahr `schuljahr` */
+export function klassenOhnePlan<K extends { id: string; archiviert: boolean }>(klassen: readonly K[], plaene: readonly Jahresplan[], schuljahr: string): K[] {
+  return klassen.filter((k) => !k.archiviert && !plaene.some((p) => p.klasseId === k.id && p.schuljahr === schuljahr))
+}
+
+/** Leerer Plan für eine Klasse (Reihen legt die Lehrkraft selbst an); Fach und Jahrgang aus der Klasse */
+export function leererPlan(klasse: KlasseFuerVorlage, schuljahr: string, id: string, jetzt = new Date().toISOString()): Jahresplan {
+  const niveau = niveauAus(klasse.bezeichnung)
+  return {
+    schema: JAHRESPLAN_SCHEMA, version: 2, id, schuljahr, klasseId: klasse.id,
+    fach: klasse.fach.trim().slice(0, 40), jahrgang: jahrgangVon(klasse).slice(0, 10),
+    ...(niveau ? { niveau } : {}),
+    reihen: [], sondertermine: [], protokoll: {}, geaendertAm: jetzt,
+  }
+}

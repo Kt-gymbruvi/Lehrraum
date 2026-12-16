@@ -86,6 +86,11 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - **Übernehmen** (`uebernehmeVorlage`): neuer Plan mit eigener Kennung; Reihen mit Stunden, Farben, KC, Stichworten
   und Stunden der Bibliothek. Nicht übernommen: Haken, Protokoll (Ausfälle, Notizen), Sondertermine (Klausuren sind je
   Klasse), Einfrieren, Beginn. Aus einem anderen Schuljahr auch keine Tage (frühester Beginn der Reihen, Ende).
+- **Nachtrag 16.12.2026 (Rückmeldung: „neue 10 Bio taucht in der Jahresplanung gar nicht auf“):** Es erscheint jede
+  nicht archivierte Klasse ohne Plan (`klassenOhnePlan`), nicht nur die mit passender Vorlage. Ohne Vorlage stehen sie
+  unter „Ohne passenden Plan zum Übernehmen (n)“ (aufgeklappt, wenn es nur solche gibt) mit „Leeren Plan anlegen“
+  (`leererPlan`: Fach, Jahrgang und Niveau aus der Klasse, keine Reihen); mit Vorlage gibt es in der Auswahl zusätzlich
+  „keinem – leerer Plan“. Reihen kommen dann über „Reihe hinzufügen“ oder „Datei einspielen“.
 - Kein neues Format: der neue Plan ist ein gewöhnlicher Jahresplan Version 2 und wird wie jeder abgeglichen.
 
 ## „Nicht fertig“ (Z2, abgelöst durch Z6)
