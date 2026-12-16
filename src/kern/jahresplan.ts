@@ -115,7 +115,7 @@ export function pruefeKalender(roh: unknown): Kalender | null {
   }
 }
 
-function pruefeReihe(roh: unknown): Reihe | null {
+export function pruefeReihe(roh: unknown): Reihe | null {
   if (!istObjekt(roh) || !istId(roh.id)) return null
   const titel = text(roh.titel, GRENZEN_PLAN.titel)
   const stunden = typeof roh.stunden === 'number' && Number.isInteger(roh.stunden) ? roh.stunden : NaN
@@ -721,7 +721,7 @@ export function laufendesSchuljahr(kalender: readonly Kalender[], heute: string)
   const s = [...kalender].sort((a, b) => (a.von < b.von ? -1 : 1))
   return (s.find((k) => k.von <= heute && heute <= k.bis) ?? s.find((k) => k.von > heute) ?? s[s.length - 1])?.schuljahr ?? null
 }
-type KlasseFuerVorlage = { id: string; bezeichnung: string; fach: string; jahrgang: string; archiviert: boolean }
+export type KlasseFuerVorlage = { id: string; bezeichnung: string; fach: string; jahrgang: string; archiviert: boolean }
 
 /** Jahrgang einer Klasse: Feld „Jahrgang“, sonst aus der Bezeichnung („8b“ → „8“, „Q1“ → „12“, „Q2“ → „13“) */
 export function jahrgangVon(k: Pick<KlasseFuerVorlage, 'bezeichnung' | 'jahrgang'>): string {
@@ -734,16 +734,16 @@ export function jahrgangVon(k: Pick<KlasseFuerVorlage, 'bezeichnung' | 'jahrgang
 }
 const normFach = (f: string) => f.trim().toLocaleLowerCase('de')
 /** „Bio“ passt zu „Biologie“ (mindestens drei Buchstaben gleich am Anfang) */
-const gleichesFach = (a: string, b: string) => {
+export const gleichesFach = (a: string, b: string) => {
   const x = normFach(a), y = normFach(b)
   return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x))))
 }
-const gleicherJahrgang = (a: string, b: string) => {
+export const gleicherJahrgang = (a: string, b: string) => {
   const teile = (s: string) => s.split(/[/,\-–\s]+/).filter(Boolean)
   const x = teile(a), y = teile(b)
   return x.length > 0 && y.length > 0 && x.some((t) => y.includes(t))
 }
-const niveauAus = (bezeichnung: string): 'gA' | 'eA' | null => {
+export const niveauAus = (bezeichnung: string): 'gA' | 'eA' | null => {
   const m = /\b(gA|eA)\b/i.exec(bezeichnung)
   return m ? (m[1].toLowerCase() === 'ga' ? 'gA' : 'eA') : null
 }

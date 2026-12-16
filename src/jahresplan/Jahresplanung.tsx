@@ -9,12 +9,13 @@ import {
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
 import { neueId } from '../kern/modell.ts'
+import { alsPlan, passendeSchulvorlagen, vorlagenName } from '../kern/schulvorlage.ts'
 import { isoWoche } from '../kern/stundenplan.ts'
 import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
+  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, legePlaeneAusVorlagenAn, ladeKalender, ladeSchulvorlagen, rechne, speichereJahresplan, spieleEin, spieleReiheEin, spieleVorlagenEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
@@ -86,7 +87,8 @@ export default function Jahresplanung() {
 
   async function ladenJetzt() {
     try {
-      const [klassen, plaene, aus, kalender] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch(), ladeAlleKalender()])
+      await legePlaeneAusVorlagenAn(heute)
+      const [klassen, plaene, aus, kalender, schulvorlagen] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch(), ladeAlleKalender(), ladeSchulvorlagen()])
       const liste: Eintrag[] = []
       for (const p of plaene) {
         if (!lebt.current) return // Seite verlassen: nichts mehr rechnen und einfrieren
@@ -98,7 +100,13 @@ export default function Jahresplanung() {
       const schuljahr = laufendesSchuljahr(kalender, heute)
       const name = (id: string) => { const k = klassen.find((x) => x.id === id); return k ? klassenName(k) : 'frühere Klasse' }
       setAngebote(schuljahr ? klassenOhnePlan(klassen, plaene, schuljahr)
-        .map((k) => ({ klasse: k, schuljahr, vorlagen: vorlagenFuer(k, plaene, schuljahr).map((p) => ({ plan: p, name: `${name(p.klasseId)} (${p.schuljahr})` })) }))
+        .map((k) => ({
+          klasse: k, schuljahr,
+          vorlagen: [
+            ...passendeSchulvorlagen(k, schulvorlagen).map((v) => ({ plan: alsPlan(v), name: vorlagenName(v) })),
+            ...vorlagenFuer(k, plaene, schuljahr).map((p) => ({ plan: p, name: `${name(p.klasseId)} (${p.schuljahr})` })),
+          ],
+        }))
         .sort((a, b) => klassenName(a.klasse).localeCompare(klassenName(b.klasse), 'de', { numeric: true })) : [])
       setNb(aus)
       setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
@@ -131,7 +139,11 @@ export default function Jahresplanung() {
     return inReihe(async () => {
       try {
         if ((await ladeJahresplaene()).some((p) => p.klasseId === a.klasse.id && p.schuljahr === a.schuljahr)) return
-        await speichereJahresplan(vorlage ? uebernehmeVorlage(vorlage, a.klasse.id, a.schuljahr, neueId()) : leererPlan(a.klasse, a.schuljahr, neueId()))
+        let neu = vorlage ? uebernehmeVorlage(vorlage, a.klasse.id, a.schuljahr, neueId()) : leererPlan(a.klasse, a.schuljahr, neueId())
+        // Schulvorlage mitten im Schuljahr: ab heute geplant (wie beim automatischen Anlegen)
+        const kal = vorlage && !vorlage.klasseId ? await ladeKalender(a.schuljahr) : null
+        if (kal && heute > kal.von && heute <= kal.bis) neu = { ...neu, beginn: heute }
+        await speichereJahresplan(neu)
       } catch {
         setFehler('Das Speichern hat nicht geklappt.')
       }
@@ -172,6 +184,7 @@ export default function Jahresplanung() {
     await inReihe(async () => {
       try {
         if (e.art === 'reihe') await spieleReiheEin(e)
+        else if (e.art === 'vorlagen') await spieleVorlagenEin(e)
         else await spieleEin(e)
         setEinspielen(null)
         await ladenJetzt()
@@ -319,6 +332,11 @@ export default function Jahresplanung() {
                 ) : (
                   <p className="fehler">{`Für „${einspielen.klasse}“ gibt es in ${einspielen.datei.schuljahr} keinen Jahresplan (oder die Klasse ist nicht eindeutig). Erst den Jahresplan einspielen.`}</p>
                 )}
+              </>
+            ) : einspielen.art === 'vorlagen' ? (
+              <>
+                <h2>Schulvorlagen einspielen</h2>
+                <p>{`${anzahl(einspielen.vorlagen.length, 'Vorlage', 'Vorlagen')}: ${einspielen.vorlagen.map((v) => `${v.fach} ${v.jahrgang}${v.niveau ? ` ${v.niveau}` : ''}`).join(', ')}${einspielen.ersetzt ? ` – ${einspielen.ersetzt} ersetzen bisherige` : ''}. Klassen ohne Jahresplan, zu denen genau eine Vorlage passt, bekommen ihren Plan sofort; bestehende Pläne bleiben, wie sie sind.`}</p>
               </>
             ) : (
               <>

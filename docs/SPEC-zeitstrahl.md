@@ -93,6 +93,29 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   „keinem – leerer Plan“. Reihen kommen dann über „Reihe hinzufügen“ oder „Datei einspielen“.
 - Kein neues Format: der neue Plan ist ein gewöhnlicher Jahresplan Version 2 und wird wie jeder abgeglichen.
 
+## Schulvorlagen aus den Curricula (Z8, Wunsch der Lehrkraft vom 16.12.2026)
+- Anlass: „Mach doch für alle Klassen einen Jahresplan fertig, und sobald ich eine Klasse hinzufüge, gibt es einen
+  fertigen Jahresplan.“ Entscheidungen der Lehrkraft: Biologie 5–10 und Q-Phase; automatisch anlegen, wenn genau eine
+  Vorlage passt; mitten im Schuljahr der ganze Plan ab heute (Erledigtes wird abgehakt).
+- **Schulvorlage** (`kern/schulvorlage.ts`, Schema `lehrraum/schulvorlage` Version 1): Kennung (z. B. `bio-12-ea`),
+  Fach, Jahrgang, Niveau, Quelle, Reihen wie im Jahresplan (ohne Haken, Bibliothek, Tage). Gehört zu keiner Klasse.
+- **Datei** `lehrraum/schulvorlagen-datei` Version 1, über „Datei einspielen“; gleiche Kennung ersetzt. Claude erzeugt
+  sie aus den schuleigenen Curricula (Skript und Datei nur im Arbeitsordner, nie im Repo – das Repo ist öffentlich).
+- **Gerät und Abgleich:** Lager `einstellungen` unter `schulvorlage:<Kennung>`; verschlüsselt als Zeile
+  `k-jpvorlage-<Kennung>` in `lr_tafeln` (passt zur Prüfung `k-[0-9a-z-]{4,64}`, keine Migration); die zuletzt
+  geänderte Fassung gilt. Das Aufräumen der Dateien übergeht diese Zeilen.
+- **Zuordnung** (`passendeSchulvorlagen`): wie bei Parallelklassen – Fach, Jahrgang (auch aus der Bezeichnung), Niveau
+  nur, wenn die Klasse gA/eA nennt. „Q1 Bio“ passt also zu 12 gA und 12 eA.
+- **Automatisch** (`automatischePlaene`, aufgerufen beim Öffnen der Jahresplanung und des Zeitstrahls): jede nicht
+  archivierte Klasse ohne Plan im laufenden Schuljahr, zu der genau eine Schulvorlage passt, bekommt ihren Plan.
+  Kennung aus Klasse und Schuljahr (`autoPlanId`) – auf jedem Gerät dieselbe, der Abgleich erzeugt keinen zweiten.
+  Läuft das Schuljahr schon, ist `beginn` heute. Nachfolger-Lerngruppen aus dem Notenbuch werden übergangen (sie
+  bekommen den Plan des Vorgängers). Bei mehreren passenden Vorlagen stehen sie zuerst in der Auswahl „Plan übernehmen von“.
+- **Annahmen in den Vorlagen** (Termine = Doppelstunden): Jg. 5 und 9 ganzjährig 1 Doppelstunde/Woche (≈ 30),
+  Jg. 6, 7, 8, 10 epochal ein Halbjahr (≈ 15), Q-Phase gA ≈ 2, eA ≈ 3 Termine/Woche; 12 = QP1 und QP2, 13 = QP3 und
+  QP4 (das Curriculum legt keine Semester fest). eA-Inhalte nach dem Fettdruck der Oberstufen-PDF. Ob es passt, zeigt
+  der Stand (Reserve bzw. „nicht ganz untergebracht“).
+
 ## „Nicht fertig“ (Z2, abgelöst durch Z6)
 - Nur am **heutigen** Termin einer Reihe (in der Karte des Zeitstrahls und in der Woche der Seite): Die Stunde wird
   beim nächsten Termin fortgesetzt. Die Reihe bekommt eine Stunde mehr; hinter der heutigen Stunde wird ein Eintrag
@@ -179,6 +202,10 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - **Z7 – Plan für eine neue Klasse (umgesetzt 16.12.2026):** `jahrgangVon`, `vorlagenFuer`, `uebernehmeVorlage`,
   `laufendesSchuljahr` in `kern/jahresplan.ts`; Abschnitt „Klassen ohne Jahresplan“ in `jahresplan/Jahresplanung.tsx`,
   Hinweis in `tafel/Zeitstrahl.tsx`. Tests `vorlage.test.ts`, `jahresplanung.test.tsx`, `zeitstrahl.test.tsx`.
+- **Z8 – Schulvorlagen (umgesetzt 16.12.2026):** `kern/schulvorlage.ts`; `ladeSchulvorlagen`, `speichereSchulvorlage`,
+  `legePlaeneAusVorlagenAn`, `spieleVorlagenEin` in `speicher/jahresplan.ts`; dritte Art im Abgleich; Einspielen und
+  Auswahl in `Jahresplanung.tsx`, Anlegen auch beim Öffnen des Zeitstrahls. Tests `schulvorlage.test.ts`,
+  `jahresplanabgleich.test.ts`, `jahresplanung.test.tsx`.
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

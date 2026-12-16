@@ -9,9 +9,10 @@ import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
-import { ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import { ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, legePlaeneAusVorlagenAn, ladeSchulvorlagen, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
+import { passendeSchulvorlagen } from '../kern/schulvorlage.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import './zeitstrahl.css'
 
@@ -34,6 +35,7 @@ function uhrzeit(nb: AusNotenbuch, datum: string, platz: number): string {
 
 /** Plan der Klasse laden und rechnen (mit Einfrieren wie auf der Seite „Jahresplanung“) */
 async function ladeFuer(klasse: Klasse, heute: string): Promise<Daten> {
+  await legePlaeneAusVorlagenAn(heute) // neue Klasse mit genau einer passenden Schulvorlage (Z8)
   const alle = await ladeJahresplaene()
   const plaene = alle.filter((p) => p.klasseId === klasse.id)
   const mitKalender = (await Promise.all(plaene.map(async (plan) => ({ plan, kalender: await ladeKalender(plan.schuljahr) })))).flatMap((x) =>
@@ -42,7 +44,8 @@ async function ladeFuer(klasse: Klasse, heute: string): Promise<Daten> {
   const wahl = planFuer(mitKalender, heute)
   if (!wahl) {
     const schuljahr = laufendesSchuljahr(await ladeAlleKalender(), heute)
-    return { art: 'kein-plan', vorlage: !!schuljahr && vorlagenFuer(klasse, alle, schuljahr).length > 0 }
+    const vorlage = !!schuljahr && (vorlagenFuer(klasse, alle, schuljahr).length > 0 || passendeSchulvorlagen(klasse, await ladeSchulvorlagen()).length > 0)
+    return { art: 'kein-plan', vorlage }
   }
   const nb = await ladeAusNotenbuch()
   if (!nb.stundenplaene.length || !klasse.herkunft) return { art: 'kein-stundenplan' }

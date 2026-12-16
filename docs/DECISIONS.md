@@ -3,6 +3,14 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Schulvorlagen aus den Curricula (SPEC-zeitstrahl, Z8)
+- **Eigene Art „Schulvorlage“ statt Pläne ohne Klasse:** Ein Plan gehört immer zu Klasse und Schuljahr; Vorlagen als Schein-Pläne hätten überall Sonderfälle gebraucht (Jahresband, Zeitstrahl, Nachfolger).
+- **Automatisch nur bei genau einer passenden Vorlage (Lehrkraft):** sonst müsste Lehrraum raten (z. B. gA/eA bei „Q1 Bio“).
+- **Gleiche Kennung auf jedem Gerät** für automatisch angelegte Pläne: legen iPad und PC den Plan unabhängig an, führt der Abgleich sie zusammen statt zwei Pläne zu erzeugen.
+- **Mitten im Jahr ab heute, ganzer Plan (Lehrkraft):** nichts wird gekürzt; der Stand zeigt, was nicht passt.
+- **Inhalt nie im Repo:** Das Repo ist öffentlich; die Vorlagen kommen als Datei aus dem Arbeitsordner und liegen nur verschlüsselt auf dem Server.
+- **Vorlage: die zuletzt geänderte gilt** im Abgleich – Vorlagen ändert man selten und als Ganzes (neue Datei).
+
 ## 2026-12-16 – Plan für eine neue Klasse übernehmen (SPEC-zeitstrahl, Z7)
 - **Vorschlag statt Automatik (Lehrkraft):** Bei mehreren passenden Plänen (Parallelklasse, Vorjahr, gA/eA) müsste Lehrraum raten; ein Tipp ist billig.
 - **Kopie, keine Verknüpfung:** Jede Klasse hat ihren eigenen Plan und Fortschritt; Änderungen an der Vorlage wirken nicht nach. Haken, Notizen und Klausurtermine sind klassenbezogen und bleiben weg, Tage aus einem anderen Schuljahr auch.

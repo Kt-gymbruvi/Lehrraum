@@ -7,11 +7,14 @@ import {
 } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, klassenName, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
 import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
+import { automatischePlaene, pruefeSchulvorlage, pruefeSchulvorlagenDatei, type Schulvorlage } from '../kern/schulvorlage.ts'
+import { laufendesSchuljahr } from '../kern/jahresplan.ts'
 import { ladeKlassen, vorgang } from './datenbank.ts'
 
 const PLAN = 'jahresplan:'
 const KALENDER = 'kalender:'
 const AUS_NOTENBUCH = 'notenbuch-stundenplan'
+const VORLAGE = 'schulvorlage:'
 const bereich = (p: string) => IDBKeyRange.bound(p, p + '￿')
 
 export type AusNotenbuch = { stundenplaene: Stundenplan[]; vorgaenger: Record<string, string> }
@@ -33,6 +36,33 @@ export async function ladeAlleKalender(): Promise<Kalender[]> {
 }
 export async function speichereKalender(k: Kalender): Promise<void> {
   await vorgang('einstellungen', 'readwrite', (l) => l.put(k, KALENDER + k.schuljahr))
+}
+
+// ---------- Schulvorlagen (Z8) ----------
+export async function ladeSchulvorlagen(): Promise<Schulvorlage[]> {
+  const alle = await vorgang<unknown[]>('einstellungen', 'readonly', (l) => l.getAll(bereich(VORLAGE)))
+  return alle.flatMap((x) => pruefeSchulvorlage(x) ?? [])
+}
+export async function speichereSchulvorlage(v: Schulvorlage): Promise<void> {
+  await vorgang('einstellungen', 'readwrite', (l) => l.put(v, VORLAGE + v.id))
+}
+
+/**
+ * Legt für Klassen ohne Plan im laufenden Schuljahr den Plan aus der einen passenden Schulvorlage an. Übergangen werden
+ * Lerngruppen mit Vorgänger im Notenbuch (die bekommen beim Halbjahreswechsel den Plan des Vorgängers). Liefert die Zahl.
+ */
+export async function legePlaeneAusVorlagenAn(heute: string): Promise<number> {
+  const vorlagen = await ladeSchulvorlagen()
+  if (!vorlagen.length) return 0
+  const schuljahr = laufendesSchuljahr(await ladeAlleKalender(), heute)
+  const kalender = schuljahr ? await ladeKalender(schuljahr) : null
+  if (!kalender) return 0
+  const [klassen, plaene, nb] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch()])
+  const nachfolger = new Set(Object.keys(nb.vorgaenger))
+  const ohneVorgaenger = klassen.filter((k) => !(k.herkunft && nachfolger.has(k.herkunft.notenbuch)))
+  const neu = automatischePlaene(ohneVorgaenger, plaene, vorlagen, kalender, heute)
+  for (const p of neu) await speichereJahresplan(p)
+  return neu.length
 }
 
 // ---------- Stundenplan aus dem Notenbuch ----------
@@ -107,12 +137,18 @@ export type Reiheneinspielung = {
   /** Titel der Reihe, die ersetzt wird; null = kommt neu ans Ende */
   ersetzt: string | null
 }
-export type Einspielung = ({ art: 'jahresplan' } & Einspielergebnis) | ({ art: 'reihe' } & Reiheneinspielung)
+export type Vorlageneinspielung = { vorlagen: Schulvorlage[]; ersetzt: number }
+export type Einspielung = ({ art: 'jahresplan' } & Einspielergebnis) | ({ art: 'reihe' } & Reiheneinspielung) | ({ art: 'vorlagen' } & Vorlageneinspielung)
 
 /** Liest eine Datei für „Datei einspielen“: ganzer Jahresplan oder eine einzelne Reihe. Speichert nichts. */
 export async function leseEinspielDatei(inhalt: string): Promise<Einspielung> {
   let roh: unknown
   try { roh = JSON.parse(inhalt) } catch { throw new Error('Die Datei ist kein gültiges JSON.') }
+  const sv = pruefeSchulvorlagenDatei(roh)
+  if (sv) {
+    const da = new Set((await ladeSchulvorlagen()).map((v) => v.id))
+    return { art: 'vorlagen', vorlagen: sv.vorlagen, ersetzt: sv.vorlagen.filter((v) => da.has(v.id)).length }
+  }
   const d = pruefeReiheDatei(roh)
   if (!d) return { art: 'jahresplan', ...(await leseJahresplanDatei(inhalt)) }
   const klassen = await ladeKlassen()
@@ -155,4 +191,9 @@ export async function rechne(plan: Jahresplan, heute: string, klasse?: Klasse): 
     zuteilung = verteile(p, liste, heute)
   }
   return { plan: p, kalender, termine: liste, zuteilung }
+}
+
+/** Speichert die Schulvorlagen einer Datei (gleiche Kennung ersetzt); geändert jetzt, damit der Abgleich sie weitergibt */
+export async function spieleVorlagenEin(e: Vorlageneinspielung, jetzt = new Date().toISOString()): Promise<void> {
+  for (const v of e.vorlagen) await speichereSchulvorlage({ ...v, geaendertAm: jetzt })
 }

@@ -8,7 +8,8 @@ import {
 } from '../kern/jahresplan.ts'
 import { entsperre } from '../speicher/abgleich.ts'
 import { schliesseFuerTests } from '../speicher/datenbank.ts'
-import { ladeJahresplaene, ladeKalender, speichereJahresplan, speichereKalender } from '../speicher/jahresplan.ts'
+import { ladeJahresplaene, ladeKalender, ladeSchulvorlagen, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
+import type { Schulvorlage } from '../kern/schulvorlage.ts'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { raeumeServerAuf } from '../speicher/tafelabgleich.ts'
 
@@ -182,6 +183,33 @@ describe('Jahresplan-Abgleich – zwischen Geräten', () => {
     await auf(geraetB)
     expect(await gleicheJahresplanAb()).toMatchObject({ art: 'ueberall', geaendert: true })
     expect((await planEins()).protokoll).toEqual(zusammen.protokoll)
+  }, 30_000)
+
+  it('gleicht Schulvorlagen ab: verschlüsselt, die zuletzt geänderte gilt; das Aufräumen übergeht sie (Z8)', async () => {
+    const v: Schulvorlage = {
+      schema: 'lehrraum/schulvorlage', version: 1, id: 'bio-10', fach: 'Biologie', jahrgang: '10', quelle: 'Curriculum',
+      reihen: [reihe('r-zelle', 5)], geaendertAm: '2026-12-16T08:00:00.000Z',
+    }
+    await speichereSchulvorlage(v)
+    await gleicheJahresplanAb()
+    expect([...server.tafeln.keys()]).toEqual(['k-jpvorlage-bio-10'])
+    expect([...server.tafeln.values()][0].daten).not.toContain('Biologie')
+    const geraetA = globalThis.indexedDB
+    await geraetWechseln()
+    await gleicheJahresplanAb()
+    expect(await ladeSchulvorlagen()).toEqual([v])
+    // B ändert später als A: B gilt auf beiden
+    const geraetB = globalThis.indexedDB
+    await speichereSchulvorlage({ ...v, reihen: [reihe('r-zelle', 7)], geaendertAm: '2026-12-16T10:00:00.000Z' })
+    await auf(geraetA)
+    await speichereSchulvorlage({ ...v, reihen: [reihe('r-zelle', 6)], geaendertAm: '2026-12-16T09:00:00.000Z' })
+    await auf(geraetB)
+    await gleicheJahresplanAb()
+    await auf(geraetA)
+    await gleicheJahresplanAb()
+    expect((await ladeSchulvorlagen())[0].reihen[0].stunden).toBe(7)
+    server.dateien.set('cc33dd44', { daten: new Blob([new Uint8Array([1])]), erstellt: '2020-01-01T00:00:00.000Z' })
+    expect(await raeumeServerAuf(Date.parse('2026-12-16T00:00:00Z'))).toBe(1)
   }, 30_000)
 
   it('ohne Anmeldung bleibt alles auf dem Gerät', async () => {

@@ -287,3 +287,36 @@ describe('Jahresplanung – neue Klasse (Z7)', () => {
     await waitFor(async () => expect((await ladeJahresplaene()).find((x) => x.klasseId === zehn.id)!.reihen.length).toBe(1))
   })
 })
+
+describe('Jahresplanung – Schulvorlagen (Z8)', () => {
+  const sv = (id: string, jahrgang: string, niveau?: 'gA' | 'eA') => ({
+    schema: 'lehrraum/schulvorlage', version: 1, id, fach: 'Biologie', jahrgang, ...(niveau ? { niveau } : {}), quelle: 'Curriculum',
+    reihen: [reihe('r-zelle', 5), reihe('r-gen', 4)], geaendertAm: '2026-12-01T00:00:00.000Z',
+  })
+  it('spielt Schulvorlagen ein: eindeutige Klasse bekommt sofort ihren Plan, mehrdeutige eine Auswahl', async () => {
+    await vorbereiten()
+    const zehn = neueKlasse({ bezeichnung: '10c', fach: 'Biologie', jahrgang: '' })
+    const q1 = neueKlasse({ bezeichnung: 'Q1 Bio', fach: 'Biologie', jahrgang: '' })
+    await speichereKlasse(zehn)
+    await speichereKlasse(q1)
+    zeige()
+    await screen.findByRole('heading', { name: 'Klassen ohne Jahresplan' })
+    const datei = { schema: 'lehrraum/schulvorlagen-datei', version: 1, vorlagen: [sv('bio-10', '10'), sv('bio-12-ga', '12', 'gA'), sv('bio-12-ea', '12', 'eA')] }
+    fireEvent.change(screen.getByTestId('jahresplan-datei'), { target: { files: [new File([JSON.stringify(datei)], 'schulvorlagen.json', { type: 'application/json' })] } })
+    const karte = await screen.findByRole('region', { name: 'Datei einspielen' })
+    expect(within(karte).getByText(/3 Vorlagen: Biologie 10, Biologie 12 gA, Biologie 12 eA/)).toBeInTheDocument()
+    fireEvent.click(within(karte).getByRole('button', { name: 'Übernehmen' }))
+    // 10c: genau eine Vorlage → Plan ab heute
+    await waitFor(async () => expect((await ladeJahresplaene()).some((p) => p.klasseId === zehn.id)).toBe(true))
+    expect((await ladeJahresplaene()).find((p) => p.klasseId === zehn.id)).toMatchObject({ beginn: '2027-01-18', jahrgang: '10' })
+    // Q1 Bio: gA oder eA? → Auswahl mit beiden Schulvorlagen
+    const wahl = await screen.findByRole('combobox', { name: 'Plan für Q1 Bio Biologie' })
+    expect([...wahl.querySelectorAll('option')].map((o) => o.textContent)).toEqual([
+      'Schulvorlage Biologie 12 (gA)', 'Schulvorlage Biologie 12 (eA)', 'keinem – leerer Plan',
+    ])
+    fireEvent.change(wahl, { target: { value: '1' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Plan für Q1 Bio Biologie übernehmen' }))
+    await waitFor(async () => expect((await ladeJahresplaene()).find((p) => p.klasseId === q1.id)).toMatchObject({ niveau: 'eA', beginn: '2027-01-18' }))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Klassen ohne Jahresplan' })).toBeNull())
+  })
+})
