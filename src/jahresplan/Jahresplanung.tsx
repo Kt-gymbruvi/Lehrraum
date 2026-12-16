@@ -1,5 +1,5 @@
 // Seite „Jahresplanung“ (#/jahresplan, SPEC-jahresplanung Etappe J2): Jahresband je Klasse, Woche mit allen Terminen,
-// Termin ausgefallen und Notiz, Reihen bearbeiten, Datei einspielen. Die Logik liegt in kern/jahresplan.ts, das Speichern
+// Termin ausgefallen und Notiz, Reihen bearbeiten, Datei einspielen; Abgleich zwischen Geräten (Z3). Die Logik liegt in kern/jahresplan.ts, das Speichern
 // in speicher/jahresplan.ts. Der Stundenplan kommt aus dem Notenbuch-Auszug (über den Abgleich der Klassen).
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
@@ -17,6 +17,7 @@ import {
   ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
+import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
 import '../klassen/klassen.css'
@@ -47,6 +48,8 @@ export default function Jahresplanung() {
   const datei = useRef<HTMLInputElement>(null)
   const lebt = useRef(true)
   const abgleich = useAbgleich()
+  const [planAbgleich, setPlanAbgleich] = useState<(JahresplanAbgleich & { um: Date }) | null>(null)
+  const spaeter = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Speichern und Neuberechnen laufen nacheinander: sonst kann ein älteres Rechnen (mit Einfrieren) eine neuere Änderung überschreiben
   const kette = useRef<Promise<unknown>>(Promise.resolve())
@@ -56,6 +59,24 @@ export default function Jahresplanung() {
     return naechster
   }
   const laden = () => inReihe(ladenJetzt)
+
+  /** Jahrespläne und Kalender mit den anderen Geräten abgleichen (in der Reihe, damit keine Änderung dazwischenfunkt) */
+  const planAbgleichen = () =>
+    inReihe(async () => {
+      if (!lebt.current) return
+      const r = await gleicheJahresplanAb()
+      if (!lebt.current) return
+      setPlanAbgleich({ ...r, um: new Date() })
+      if (r.art === 'ueberall' && r.geaendert) await ladenJetzt()
+    })
+  /** Nach einer Änderung: kurz warten, damit schnelle Tipps zusammen hochgehen */
+  function baldAbgleichen() {
+    if (spaeter.current) clearTimeout(spaeter.current)
+    spaeter.current = setTimeout(() => {
+      spaeter.current = null
+      void planAbgleichen()
+    }, 1500)
+  }
 
   async function ladenJetzt() {
     try {
@@ -77,15 +98,20 @@ export default function Jahresplanung() {
   useEffect(() => {
     lebt.current = true
     void laden()
+    void planAbgleichen()
     void gleicheAb()
     return () => {
       lebt.current = false
+      if (spaeter.current) clearTimeout(spaeter.current)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   // Nach dem Abgleich (Stundenplan aus dem Notenbuch kann neu sein) neu rechnen
   useEffect(() => {
-    if (abgleich.stand === 'bereit') void laden()
+    if (abgleich.stand === 'bereit') {
+      void laden()
+      void planAbgleichen() // erst jetzt kann der Tafel-Schlüssel da sein
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abgleich])
 
@@ -100,6 +126,7 @@ export default function Jahresplanung() {
         setFehler('Das Speichern hat nicht geklappt.')
       }
       await ladenJetzt()
+      baldAbgleichen()
     })
   }
 
@@ -123,6 +150,7 @@ export default function Jahresplanung() {
         else await spieleEin(e)
         setEinspielen(null)
         await ladenJetzt()
+        baldAbgleichen()
       } catch (err) {
         setFehler(err instanceof Error && e.art === 'reihe' ? err.message : 'Das Einspielen hat nicht geklappt.')
       }
@@ -232,8 +260,12 @@ export default function Jahresplanung() {
         </a>
         <div className="jp-kopfmitte">
           <h1>Jahresplanung</h1>
-          <span className={'speicherstand' + (abgleich.stand === 'fehler' ? ' fehler' : '')} role="status">
-            {standText(abgleich)}
+          <span className={'speicherstand' + (abgleich.stand === 'fehler' || planAbgleich?.art === 'fehler' ? ' fehler' : '')} role="status">
+            {planAbgleich?.art === 'ueberall'
+              ? `Auf allen Geräten · ${planAbgleich.um.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })}`
+              : planAbgleich?.art === 'fehler'
+                ? planAbgleich.meldung
+                : standText(abgleich)}
           </span>
         </div>
         <div className="jp-kopfrechts">
@@ -329,7 +361,7 @@ export default function Jahresplanung() {
             </section>
             <p className="hinweis fuss">
               Ein Termin ist ein Platz im Stundenplan des Notenbuchs (meist eine Doppelstunde). Fällt einer aus, rücken alle Reihen nach. Vergangene Termine bleiben, wie sie waren
-              {naechsterWechsel ? `; ab ${kurz(naechsterWechsel.ab!)} gilt ein neuer Stundenplan aus dem Notenbuch` : ''}. Die Jahresplanung liegt bisher nur auf diesem Gerät.
+              {naechsterWechsel ? `; ab ${kurz(naechsterWechsel.ab!)} gilt ein neuer Stundenplan aus dem Notenbuch` : ''}. Mit Anmeldung und Notenbuch-Passwort gleicht sich die Jahresplanung verschlüsselt zwischen deinen Geräten ab (ohne die Stundenpläne – die kommen auf jedem Gerät aus dem Notenbuch).
             </p>
           </>
         )}

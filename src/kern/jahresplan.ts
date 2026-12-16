@@ -583,3 +583,61 @@ export function wochen(kalender: Kalender): Woche[] {
 }
 
 export { istDatum }
+
+// ---------- Abgleich zwischen Geräten (SPEC-zeitstrahl, Z3) ----------
+// Je Plan eine Zeile `k-jahresplan-<Kennung>`, je Schuljahr `k-kalender-<JJJJ-JJ>` in `lr_tafeln` (verschlüsselt).
+export const PLAN_PRAEFIX = 'k-jahresplan-'
+export const KALENDER_PRAEFIX = 'k-kalender-'
+/** Kennung auf dem Server; null, wenn die Kennung des Plans nicht zur Prüfung von `lr_tafeln` passt (bleibt hier) */
+export const planKennung = (id: string): string | null => (/^[0-9a-z-]{1,51}$/.test(id) ? PLAN_PRAEFIX + id : null)
+export const kalenderKennung = (schuljahr: string): string => KALENDER_PRAEFIX + schuljahr.replace('/', '-')
+export const planIdAus = (kennung: string): string | null => {
+  const id = kennung.startsWith(PLAN_PRAEFIX) ? kennung.slice(PLAN_PRAEFIX.length) : ''
+  return planKennung(id) ? id : null
+}
+export const schuljahrAus = (kennung: string): string | null => {
+  const m = /^k-kalender-(\d{4})-(\d{2})$/.exec(kennung)
+  return m ? `${m[1]}/${m[2]}` : null
+}
+
+/** JSON mit sortierten Schlüsseln: gleicher Inhalt ⇔ gleicher Text, egal in welcher Reihenfolge die Felder stehen */
+export const stabil = (x: unknown): string =>
+  JSON.stringify(x, (_k, v: unknown) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v)) ?? ''
+const gleichJ = (a: unknown, b: unknown) => stabil(a) === stabil(b)
+/** Drei-Wege-Wahl: hat nur eine Seite seit dem letzten Abgleich (`basis`) geändert, gilt deren Wert; sonst `sonst` */
+function waehle<T>(basis: T | undefined, hier: T, dort: T, sonst: T, mitBasis: boolean): T {
+  if (gleichJ(hier, dort)) return hier
+  if (mitBasis && gleichJ(hier, basis)) return dort
+  if (mitBasis && gleichJ(dort, basis)) return hier
+  return sonst
+}
+
+/**
+ * Führt zwei Stände desselben Plans zusammen: Felder und Reihen nach dem Drei-Wege-Vergleich mit dem zuletzt
+ * abgeglichenen Stand (`basis`), das Protokoll je Termin; ist beides geändert, gilt die zuletzt geänderte Fassung.
+ * Eingefroren ist bis zum späteren Tag. So überschreibt das tägliche Einfrieren auf einem Gerät nicht die Änderungen
+ * eines anderen.
+ */
+export function fuehrePlaeneZusammen(basis: Jahresplan | null, hier: Jahresplan, dort: Jahresplan): Jahresplan {
+  const neuer = hier.geaendertAm >= dort.geaendertAm ? hier : dort
+  const mb = !!basis
+  const feld = <K extends keyof Jahresplan>(k: K): Jahresplan[K] => waehle(basis?.[k], hier[k], dort[k], neuer[k], mb)
+  const protokoll: Record<string, Protokolleintrag> = {}
+  for (const k of new Set([...Object.keys(hier.protokoll), ...Object.keys(dort.protokoll)])) {
+    const e = waehle(basis?.protokoll[k], hier.protokoll[k], dort.protokoll[k], neuer.protokoll[k] ?? hier.protokoll[k] ?? dort.protokoll[k], mb)
+    if (e) protokoll[k] = e
+  }
+  const eingefrorenBis = [hier.eingefrorenBis, dort.eingefrorenBis].filter((x): x is string => !!x).sort().pop()
+  const roh = {
+    ...hier,
+    klasseId: feld('klasseId'), fach: feld('fach'), jahrgang: feld('jahrgang'), niveau: feld('niveau'), beginn: feld('beginn'), ende: feld('ende'),
+    reihen: feld('reihen'), sondertermine: feld('sondertermine'), protokoll,
+    eingefrorenBis, geaendertAm: neuer.geaendertAm,
+  }
+  return pruefeJahresplan(JSON.parse(JSON.stringify(roh))) ?? neuer
+}
+
+/** Kalender haben keinen Zeitpunkt: nur hier geändert → hier, nur dort → dort, beides → hier (gerade eingespielt) */
+export function fuehreKalenderZusammen(basis: Kalender | null, hier: Kalender, dort: Kalender): Kalender {
+  return waehle(basis ?? undefined, hier, dort, hier, !!basis)
+}

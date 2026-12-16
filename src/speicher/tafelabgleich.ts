@@ -9,6 +9,7 @@ import { STANDARD_EINSTELLUNGEN } from '../kern/einstellungen.ts'
 import { benutzteDateien, MAX_SEITEN, neueId, pruefeTafel, TAFEL_SCHEMA, TAFEL_VERSION, type Seite, type Tafelbild } from '../kern/modell.ts'
 import { b64, unb64 } from '../kern/tresor.ts'
 import { abgleichInfo, gleicheAb, tafelSchluessel, warteAufTafelSchluessel } from './abgleich.ts'
+import { KALENDER_PRAEFIX, PLAN_PRAEFIX } from '../kern/jahresplan.ts'
 import { BIB_VERSION, idAusKennung, pruefeBibStunde, zumSpeichern, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeAlleTafeln, ladeBibliothekLokal, vorgang } from './datenbank.ts'
 import { ladeDateiEintrag, setzeNachladen, type Datei } from './dateien.ts'
@@ -386,6 +387,8 @@ export async function raeumeServerAuf(jetzt = Date.now()): Promise<number> {
     const key = await keyP
     const benutzt = benutzteDateien([...(await ladeAlleTafeln()), ...(await ladeBibliothekLokal())].flatMap((t) => t.seiten))
     for (const z of await ladeAlleTafelZeilen()) {
+      // Jahrespläne und Kalender (`k-jahresplan-…`, `k-kalender-…`) haben keine Dateien
+      if (z.tafel.startsWith(PLAN_PRAEFIX) || z.tafel.startsWith(KALENDER_PRAEFIX)) continue
       try {
         // Zeilen der Bibliothek (`k-stunde-…`) haben eine eigene Hülle
         const seiten = idAusKennung(z.tafel) ? (await packeBibAus(key, z)).seiten : (await packeAus(key, z)).seiten

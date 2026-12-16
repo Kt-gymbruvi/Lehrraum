@@ -1,6 +1,6 @@
 // Jahresplanung auf dem Gerät (SPEC-jahresplanung, Etappe J1): im Lager „einstellungen“ unter `jahresplan:<Kennung>`,
 // `kalender:<Schuljahr>` und `notenbuch-stundenplan` (Stundenpläne und Vorgänger aus dem Auszug „namen“, nur hier
-// auf dem Gerät; kommt bei jedem Abgleich neu). Abgleich zwischen Geräten folgt in Etappe J3.
+// auf dem Gerät; kommt bei jedem Abgleich neu). Pläne und Kalender gleicht `jahresplanabgleich.ts` zwischen Geräten ab.
 import {
   findeKlassen, friereEin, fuegeReiheEin, kennungenMitVorgaengern, ordneZu, pruefeJahresplan, pruefeJahresplanDatei, pruefeKalender,
   pruefeReiheDatei, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
@@ -26,6 +26,10 @@ export async function speichereJahresplan(p: Jahresplan): Promise<void> {
 }
 export async function ladeKalender(schuljahr: string): Promise<Kalender | null> {
   return pruefeKalender(await vorgang<unknown>('einstellungen', 'readonly', (l) => l.get(KALENDER + schuljahr)))
+}
+export async function ladeAlleKalender(): Promise<Kalender[]> {
+  const alle = await vorgang<unknown[]>('einstellungen', 'readonly', (l) => l.getAll(bereich(KALENDER)))
+  return alle.flatMap((x) => pruefeKalender(x) ?? [])
 }
 export async function speichereKalender(k: Kalender): Promise<void> {
   await vorgang('einstellungen', 'readwrite', (l) => l.put(k, KALENDER + k.schuljahr))
@@ -82,8 +86,8 @@ export async function spieleEin(e: Einspielergebnis): Promise<void> {
   const vorhanden = await ladeJahresplaene()
   for (const p of e.plaene) {
     const alt = vorhanden.find((v) => v.klasseId === p.klasseId && v.schuljahr === p.schuljahr)
-    if (alt && alt.id !== p.id) await vorgang('einstellungen', 'readwrite', (l) => l.delete(PLAN + alt.id))
-    await speichereJahresplan(alt ? { ...p, protokoll: alt.protokoll, ...(alt.eingefrorenBis ? { eingefrorenBis: alt.eingefrorenBis } : {}) } : p)
+    // die Kennung des alten Plans bleibt, damit er auf den anderen Geräten ersetzt wird (und kein zweiter entsteht)
+    await speichereJahresplan(alt ? { ...p, id: alt.id, protokoll: alt.protokoll, ...(alt.eingefrorenBis ? { eingefrorenBis: alt.eingefrorenBis } : {}) } : p)
   }
 }
 

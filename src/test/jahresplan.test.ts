@@ -266,7 +266,7 @@ describe('Jahresplan – auf dem Gerät', () => {
     expect(nochmal.ersetzt).toBe(1)
     await spieleEin(nochmal)
     const alle = await ladeJahresplaene()
-    expect(alle.map((x) => x.id)).toEqual(['plan9'])
+    expect(alle.map((x) => x.id)).toEqual(['plan1']) // die alte Kennung bleibt (Abgleich zwischen Geräten)
     expect(Object.keys(alle[0].protokoll)).toHaveLength(3)
   })
 

@@ -56,13 +56,24 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   `lr_tafeln`, verschlüsselt mit dem Tafel-Schlüssel aus dem Klassen-Tresor. Passt zur bestehenden Prüfung der
   Spalte (`^k-[0-9a-z-]{4,64}$`) – **keine neue Migration**. Kennungen von Plänen werden dafür auf `[0-9a-z-]` geprüft
   (bisherige erfüllen das).
-- **Zuletzt geändert gilt** (`geaendertAm`), gelöschte Pläne als Grabstein. Stundenpläne und Vorgänger liest jedes
-  Gerät selbst aus dem Notenbuch-Auszug – sie werden nicht abgeglichen.
-- Risiko: Ändert man denselben Plan auf zwei Geräten, bevor sie sich abgleichen, gewinnt die spätere Änderung ganz.
-  Für einen Ausfall am iPad im Unterricht und Reihenarbeit am PC zu Hause unkritisch; als Grenze dokumentiert.
+- **Zusammenführen statt „zuletzt geändert gilt ganz“ (umgesetzt in Z3):** Jedes Gerät merkt sich den zuletzt
+  abgeglichenen Stand. Haben beide Geräte geändert, wird Feld für Feld (Reihen als Ganzes, Sondertermine, Klasse …)
+  und im Protokoll Termin für Termin entschieden: Hat nur eine Seite etwas geändert, gilt diese; haben beide dasselbe
+  geändert, gilt die zuletzt geänderte Fassung (`geaendertAm`). Eingefroren ist bis zum späteren Tag. So überschreibt
+  das tägliche Einfrieren auf einem Gerät keinen Ausfall, den ein anderes eingetragen hat. Kalender: als Ganzes; haben
+  beide geändert, gilt der Kalender dieses Geräts.
+- Stundenpläne und Vorgänger liest jedes Gerät selbst aus dem Notenbuch-Auszug – sie werden nicht abgeglichen.
+- **Keine Grabsteine:** Pläne werden in der App nicht gelöscht. Spielt man eine Datei für dieselbe Klasse und dasselbe
+  Schuljahr neu ein, behält der neue Plan die Kennung des alten (vorher: Kennung aus der Datei, alter Plan gelöscht) –
+  so ersetzt er ihn auf allen Geräten.
+- Pläne mit einer Kennung außerhalb von `[0-9a-z-]` (z. B. mit Großbuchstaben aus einer Datei) bleiben auf dem Gerät.
+- Restrisiko: Ändern zwei Geräte vor dem Abgleich dieselbe Reihe bzw. denselben Termin, gilt die spätere Änderung.
+- Das Aufräumen der Dateien auf dem Server (`raeumeServerAuf`) übergeht diese Zeilen (sie haben keine Dateien); ohne
+  das hätte ein älterer App-Stand das Aufräumen nur ausgelassen, nie etwas gelöscht.
 - Abgleich beim Öffnen von Tafel und Jahresplanung und nach Änderungen (gebündelt), nur mit Anmeldung und
   Notenbuch-Passwort auf dem Gerät. Ohne beides bleibt alles wie bisher auf dem Gerät.
-- Die Kopfzeile der Seite „Jahresplanung“ zeigt den Stand wie „Meine Klassen“ statt „Nur auf diesem Gerät“.
+- Die Kopfzeile der Seite „Jahresplanung“ zeigt den Stand („Auf allen Geräten · 10:42“ bzw. die Meldung) statt „Nur auf
+  diesem Gerät“. Der Abgleich nach Änderungen wartet 1,5 s, damit schnelle Tipps zusammen hochgehen.
 
 ## Etappen
 - **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
@@ -70,8 +81,9 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   „Fällt aus“. Tests in `src/test/`.
 - **Z2 – „Nicht fertig“ (umgesetzt 16.12.2026):** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
   Seite (Woche). Tests.
-- **Z3 – Abgleich:** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`, Tests mit dem
-  ersetzten `server.ts`.
+- **Z3 – Abgleich (umgesetzt 16.12.2026):** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`,
+  Zusammenführen in `kern/jahresplan.ts` (`fuehrePlaeneZusammen`, `fuehreKalenderZusammen`), Tests mit dem ersetzten
+  `server.ts` (`jahresplanabgleich.test.ts`).
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

@@ -9,6 +9,7 @@ import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
 import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import './zeitstrahl.css'
@@ -70,26 +71,39 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
     kette.current = n.catch(() => undefined)
     return n
   }
-  const laden = () =>
+  const laden = () => inReihe(ladenJetzt)
+  async function ladenJetzt() {
+    const h = heuteISO()
+    try {
+      const d = await ladeFuer(klasse, h)
+      const bib = await ladeBibliothekLokal().catch(() => [])
+      if (!lebt.current) return
+      setHeute(h)
+      setDaten(d)
+      setBibliothek(bib.filter((b) => !b.geloescht))
+    } catch {
+      if (lebt.current) setDaten({ art: 'fehler' })
+    }
+  }
+
+  /** Mit den anderen Geräten abgleichen; kam etwas Neues, neu laden */
+  const abgleichen = () =>
     inReihe(async () => {
-      const h = heuteISO()
-      try {
-        const d = await ladeFuer(klasse, h)
-        const bib = await ladeBibliothekLokal().catch(() => [])
-        if (!lebt.current) return
-        setHeute(h)
-        setDaten(d)
-        setBibliothek(bib.filter((b) => !b.geloescht))
-      } catch {
-        if (lebt.current) setDaten({ art: 'fehler' })
-      }
+      if (!lebt.current) return
+      const r = await gleicheJahresplanAb()
+      if (r.art === 'ueberall' && r.geaendert && lebt.current) await ladenJetzt()
     })
 
   useEffect(() => {
     lebt.current = true
     ausgerichtet.current = false
     void laden()
-    const sichtbar = () => document.visibilityState === 'visible' && void laden()
+    void abgleichen()
+    const sichtbar = () => {
+      if (document.visibilityState !== 'visible') return
+      void laden()
+      void abgleichen()
+    }
     document.addEventListener('visibilitychange', sichtbar)
     return () => {
       lebt.current = false
@@ -142,7 +156,9 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       } catch {
         if (lebt.current) setFehler('Das Speichern hat nicht geklappt.')
       }
-    }).then(laden)
+    })
+      .then(laden)
+      .then(abgleichen)
   }
   function schalteAusfall(z: Zuteilung) {
     const aus = z.termin.status !== 'ausgefallen'

@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Abgleich der Jahresplanung (SPEC-zeitstrahl, Z3)
+- **Zeilen in `lr_tafeln` (`k-jahresplan-…`, `k-kalender-…`) statt neuer Tabelle:** passt zur bestehenden Prüfung, keine Migration; verschlüsselt mit dem Tafel-Schlüssel wie die Bibliothek.
+- **Drei-Wege-Zusammenführen statt „neuere Fassung gilt ganz“:** `rechne` friert täglich Vergangenes ein und setzt dabei `geaendertAm`. Mit „neuere gilt ganz“ hätte das Öffnen der Tafel am iPad einen am PC eingetragenen Ausfall überschrieben. Grundlage ist der zuletzt abgeglichene Stand je Gerät.
+- **Kennung bleibt beim erneuten Einspielen:** spart Grabsteine; der neue Plan ersetzt den alten überall.
+- **Stundenpläne nicht abgleichen:** kommen auf jedem Gerät aus dem Notenbuch-Auszug; keine zweite Quelle.
+
 ## 2026-12-16 – Zeitstrahl an der Tafel (SPEC-zeitstrahl, Z1)
 - **Jahresplanung an der Tafel statt nur auf eigener Seite (Lehrkraft):** Streifen per Knopf „Jahresplan“ in der Tafel einer Klasse; die Seite „Jahresplanung“ bleibt die Werkstatt (Reihen, Stunden, Einspielen). Grund: Die Planung soll im Unterricht sichtbar sein.
 - **Notizen nur nach einem Tipp (Lehrkraft):** Die Tafel ist das Beamerbild; Reihen und Stichworte dürfen Schüler sehen, Notizen nicht ungefragt.
