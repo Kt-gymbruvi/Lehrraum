@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  aendereReihe, entferneReihe, markiere, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  aendereReihe, entferneReihe, markiere, standOptionen, nimmVerlaengerungZurueck, setzeStunde, verlaengere, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -14,11 +14,12 @@ import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
+  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, setzeStandGespeichert, speichereJahresplan, spieleEin, spieleReiheEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
 import { Symbol } from '../ui/Symbol.tsx'
+import Standwahl from './Standwahl.tsx'
 import { standText, useAbgleich } from '../klassen/Abgleich.tsx'
 import '../klassen/klassen.css'
 import './jahresplan.css'
@@ -45,6 +46,7 @@ export default function Jahresplanung() {
   const [bibliothek, setBibliothek] = useState<BibStunde[]>([])
   const [notizOffen, setNotizOffen] = useState<string | null>(null)
   const [notizText, setNotizText] = useState('')
+  const [standOffen, setStandOffen] = useState<string | null>(null)
   const datei = useRef<HTMLInputElement>(null)
   const lebt = useRef(true)
   const abgleich = useAbgleich()
@@ -174,6 +176,8 @@ export default function Jahresplanung() {
     const r = reiheVon(e.plan, z.reiheId)
     const schluessel = `${e.plan.id}|${t.datum}|${t.platz}`
     const zeit = nb && planZeit(nb, t.datum, t.platz)
+    const standI = e.rechnung ? e.rechnung.zuteilung.indexOf(z) : -1
+    const standGeht = !!e.rechnung && standI >= 0 && standOptionen(e.rechnung.plan, e.rechnung.zuteilung, standI).length > 0
     return (
       <li key={schluessel} className={'jp-termin' + (t.status !== 'gehalten' ? ' aus' : '') + (t.datum === heute ? ' heute' : '')}>
         <div className="jp-wann">
@@ -246,7 +250,33 @@ export default function Jahresplanung() {
             >
               Notiz
             </button>
+            {standGeht && standOffen !== schluessel && (
+              <button type="button" className="f-knopf" onClick={() => setStandOffen(schluessel)} title="Reihe und Stunde einstellen, an der du wirklich stehst">
+                Wir sind bei …
+              </button>
+            )}
           </div>
+        )}
+        {standGeht && standOffen === schluessel && e.rechnung && (
+          <Standwahl
+            plan={e.rechnung.plan}
+            zuteilung={e.rechnung.zuteilung}
+            index={standI}
+            abbrechen={() => setStandOffen(null)}
+            beiWahl={(reiheId, nr) =>
+              void inReihe(async () => {
+                setFehler('')
+                try {
+                  if (!(await setzeStandGespeichert(e.plan.id, t.datum, t.platz, reiheId, nr, heute, e.klasse))) setFehler('Das ging hier nicht mehr – bitte noch einmal wählen.')
+                  else setStandOffen(null)
+                } catch {
+                  setFehler('Das Speichern hat nicht geklappt.')
+                }
+                await ladenJetzt()
+                baldAbgleichen()
+              })
+            }
+          />
         )}
       </li>
     )

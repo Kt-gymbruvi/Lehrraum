@@ -3,7 +3,7 @@
 // auf dem Gerät; kommt bei jedem Abgleich neu). Pläne und Kalender gleicht `jahresplanabgleich.ts` zwischen Geräten ab.
 import {
   findeKlassen, friereEin, fuegeReiheEin, kennungenMitVorgaengern, ordneZu, pruefeJahresplan, pruefeJahresplanDatei, pruefeKalender,
-  pruefeReiheDatei, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
+  pruefeReiheDatei, setzeStand, termine, uebertrageAufNachfolger, verteile, type Jahresplan, type Kalender, type ReiheDatei, type Termin, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, klassenName, pruefeNamensliste, type Klasse } from '../kern/klassen.ts'
 import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
@@ -149,4 +149,21 @@ export async function rechne(plan: Jahresplan, heute: string, klasse?: Klasse): 
     zuteilung = verteile(p, liste)
   }
   return { plan: p, kalender, termine: liste, zuteilung }
+}
+
+// ---------- „Wir sind bei …“ (Z4) ----------
+/**
+ * Setzt den Stand am Termin `datum`/`platz` auf Stunde `nr` der Reihe `reiheId` – am frisch gelesenen und
+ * gerechneten Plan, nicht am angezeigten. false, wenn es dort nicht (mehr) geht.
+ */
+export async function setzeStandGespeichert(planId: string, datum: string, platz: number, reiheId: string, nr: number, heute: string, klasse?: Klasse): Promise<boolean> {
+  const plan = (await ladeJahresplaene()).find((p) => p.id === planId)
+  if (!plan) return false
+  const r = await rechne(plan, heute, klasse)
+  if (!r) return false
+  const i = r.zuteilung.findIndex((z) => z.termin.datum === datum && z.termin.platz === platz)
+  const neu = setzeStand(r.plan, r.zuteilung, i, reiheId, nr)
+  if (neu === r.plan) return false
+  await speichereJahresplan(neu)
+  return true
 }

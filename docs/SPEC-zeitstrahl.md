@@ -75,6 +75,24 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - Die Kopfzeile der Seite „Jahresplanung“ zeigt den Stand („Auf allen Geräten · 10:42“ bzw. die Meldung) statt „Nur auf
   diesem Gerät“. Der Abgleich nach Änderungen wartet 1,5 s, damit schnelle Tipps zusammen hochgehen.
 
+## „Wir sind bei …“ (Z4, Wunsch der Lehrkraft vom 16.12.2026)
+- Frage: Wie hake ich ab, was ich schon unterrichtet habe? Bisher indirekt: Jeder vergangene Termin gilt als
+  gehalten, wie geplant; korrigieren ging nur über die Stundenzahl der Reihe. Gewählt: eine direkte Korrektur am
+  heutigen Termin (Alternativen „Vergangenes nachtragen“ und „beides“ verworfen – mehr Tippen, mehr Regeln).
+- Knopf „Wir sind bei …“ in der Karte des Zeitstrahls und in der Woche, nur am ersten offenen Termin (vor ihm ist alles
+  eingefroren). Wahl: Reihe und Stunde (mit Stichwort). „Übernehmen“ setzt den Stand, alles Weitere rückt nach.
+- Wählbar: die laufende Reihe (jede Stunde), frühere Reihen (hinterher) und die nächste Reihe (voraus), solange von
+  der laufenden mindestens eine Stunde bleibt und sie kein späteres „frühestens ab“ hat.
+- Wirkung (`setzeStand` in `kern/jahresplan.ts`):
+  - **hinterher:** Die gehaltenen Stunden der Reihen danach zählen zur gewählten Reihe (im Protokoll umgehängt). Die
+    Reihe bekommt so viele Stunden mehr, wie gehalten wurden, ohne voranzukommen; die eingeschobenen Stunden tragen
+    „(Fortsetzung)“ des Stichworts davor.
+  - **voraus in derselben Reihe:** die übersprungenen Stunden (Stichwort, Bibliotheksstunde) fallen weg.
+  - **voraus in die nächste Reihe:** die letzten gehaltenen Stunden zählen schon zu ihr; die laufende endet mit dem,
+    was gehalten ist (spätere Stichworte fallen weg).
+- Kein neues Format: geändert werden nur Reihen und `reiheId` im Protokoll. Nicht zurückzunehmen außer durch eine
+  neue Wahl.
+
 ## Etappen
 - **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
   `termine`/`verteile`), Komponente `tafel/Zeitstrahl.tsx`, Knopf in der Kopfzeile, Karte mit „Auf die Tafel“ und
@@ -84,6 +102,8 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
 - **Z3 – Abgleich (umgesetzt 16.12.2026):** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`,
   Zusammenführen in `kern/jahresplan.ts` (`fuehrePlaeneZusammen`, `fuehreKalenderZusammen`), Tests mit dem ersetzten
   `server.ts` (`jahresplanabgleich.test.ts`).
+- **Z4 – „Wir sind bei …“ (umgesetzt 16.12.2026):** `standIndex`, `standOptionen`, `setzeStand` in `kern/jahresplan.ts`,
+  `setzeStandGespeichert` in `speicher/jahresplan.ts`, Baustein `jahresplan/Standwahl.tsx`. Tests `stand.test.ts`.
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

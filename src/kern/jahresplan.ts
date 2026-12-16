@@ -496,6 +496,117 @@ export function nimmVerlaengerungZurueck(plan: Jahresplan, datum: string, platz:
   return { ...neu, protokoll, geaendertAm: jetzt }
 }
 
+// ---------- „Wir sind bei …“ (SPEC-zeitstrahl, Z4) ----------
+/**
+ * Termin, an dem sich der Stand setzen lässt: der erste gehaltene, noch nicht eingefrorene Termin, vor dem nur
+ * Eingefrorenes liegt (sonst ließen sich die Stunden davor nicht zuordnen). -1, wenn es keinen gibt.
+ */
+export function standIndex(zuteilung: readonly Zuteilung[]): number {
+  for (let i = 0; i < zuteilung.length; i++) {
+    const t = zuteilung[i].termin
+    if (t.eingefroren) continue
+    if (t.status !== 'gehalten') continue
+    return zuteilung.slice(0, i).some((z) => z.termin.status === 'gehalten' && !z.termin.eingefroren) ? -1 : i
+  }
+  return -1
+}
+
+export type Standoption = { reiheId: string; titel: string; bis: number }
+
+type Standlage = { t: Zuteilung; ix: number; vorher: Zuteilung[]; zahl: (id: string) => number }
+function standLage(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number): Standlage | null {
+  if (index < 0 || index !== standIndex(zuteilung)) return null
+  const t = zuteilung[index]
+  const ix = t.reiheId ? plan.reihen.findIndex((r) => r.id === t.reiheId) : plan.reihen.length
+  if (ix < 0) return null
+  const vorher = zuteilung.slice(0, index).filter((z) => z.termin.status === 'gehalten' && z.reiheId)
+  return { t, ix, vorher, zahl: (id) => vorher.filter((z) => z.reiheId === id).length }
+}
+
+/**
+ * Welche Reihe und Stunde man am Termin `index` wählen kann: die laufende Reihe und alle davor (man ist
+ * hinterher), die laufende auch weiter vorn, und die nächste Reihe (man ist voraus), solange von der laufenden
+ * mindestens eine Stunde bleibt. `bis` = höchste wählbare Stunde.
+ */
+export function standOptionen(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number): Standoption[] {
+  const l = standLage(plan, zuteilung, index)
+  if (!l) return []
+  const erg: Standoption[] = []
+  let summe = 0 // Stunden der Reihen ab hier bis zur laufenden, die schon gehalten sind
+  if (l.ix < plan.reihen.length) summe = l.zahl(plan.reihen[l.ix].id)
+  for (let j = Math.min(l.ix, plan.reihen.length - 1); j >= 0; j--) {
+    const r = plan.reihen[j]
+    if (j < l.ix) summe += l.zahl(r.id)
+    const bis = j === l.ix ? r.stunden : Math.min(r.stunden, summe + 1)
+    erg.unshift({ reiheId: r.id, titel: r.titel, bis })
+  }
+  const naechste = plan.reihen[l.ix + 1]
+  const gehalten = l.t.reiheId ? l.t.nr - 1 : 0
+  if (l.t.reiheId && naechste && gehalten >= 1 && !(naechste.ab && l.t.termin.datum < naechste.ab)) {
+    erg.push({ reiheId: naechste.id, titel: naechste.titel, bis: Math.min(naechste.stunden, gehalten) })
+  }
+  return erg
+}
+
+/**
+ * „Wir sind bei Stunde `nr` der Reihe `reiheId`“ am Termin `index`. Hinterher: die gehaltenen Stunden der Reihen
+ * danach zählen zu dieser Reihe, sie bekommt so viele Stunden mehr (Platzhalter für die schon gehaltenen).
+ * Voraus in derselben Reihe: übersprungene Stunden fallen weg. Voraus in die nächste Reihe: die letzten gehaltenen
+ * Stunden zählen zu ihr, die laufende endet mit dem, was gehalten ist. Danach rückt alles nach. Unmöglich → derselbe Plan.
+ */
+export function setzeStand(plan: Jahresplan, zuteilung: readonly Zuteilung[], index: number, reiheId: string, nr: number, jetzt = new Date().toISOString()): Jahresplan {
+  const l = standLage(plan, zuteilung, index)
+  const opt = standOptionen(plan, zuteilung, index).find((o) => o.reiheId === reiheId)
+  if (!l || !opt || !Number.isInteger(nr) || nr < 1 || nr > opt.bis) return plan
+  if (l.t.reiheId === reiheId && l.t.nr === nr) return plan
+  const ir = plan.reihen.findIndex((r) => r.id === reiheId)
+  const r = plan.reihen[ir]
+  const protokoll = { ...plan.protokoll }
+  const umhaengen = (zs: readonly Zuteilung[], ziel: string) => {
+    for (const z of zs) {
+      const k = protokollSchluessel(z.termin.datum, z.termin.platz)
+      if (protokoll[k]) protokoll[k] = { ...protokoll[k], reiheId: ziel }
+    }
+  }
+  let neu: Jahresplan
+  if (ir === l.ix + 1) {
+    // voraus in die nächste Reihe: die letzten nr−1 Stunden der laufenden gehören schon zu ihr
+    const x = plan.reihen[l.ix]
+    const ihre = l.vorher.filter((z) => z.reiheId === x.id)
+    umhaengen(ihre.slice(ihre.length - (nr - 1)), r.id)
+    const bleibt = ihre.length - (nr - 1)
+    const teil: ReihenTeil = { stunden: bleibt, stichworte: x.stichworte.slice(0, bleibt) }
+    if (x.bibliothek) teil.bibliothek = x.bibliothek.slice(0, bleibt)
+    neu = aendereReihe(plan, x.id, teil, jetzt)
+  } else {
+    // hinterher (oder voraus in derselben Reihe): alles Gehaltene von hier bis zur laufenden Reihe zählt zu r
+    const spaeter = new Set(plan.reihen.slice(ir + 1, l.ix + 1).map((x) => x.id))
+    umhaengen(l.vorher.filter((z) => spaeter.has(z.reiheId!)), r.id)
+    const gehalten = l.vorher.filter((z) => z.reiheId === r.id || spaeter.has(z.reiheId!)).length
+    const d = gehalten - (nr - 1)
+    const voll = (liste: readonly string[]) => Array.from({ length: Math.max(liste.length, nr - 1) }, (_, i) => liste[i] ?? '')
+    if (r.stunden + d > GRENZEN_PLAN.stunden) return plan
+    let teil: ReihenTeil
+    if (d >= 0) {
+      const platz = Array.from({ length: d }, () => fortsetzung(r.stichworte[nr - 2] ?? ''))
+      const s = voll(r.stichworte)
+      s.splice(nr - 1, 0, ...platz)
+      teil = { stunden: r.stunden + d, stichworte: s }
+      if (r.bibliothek?.length) {
+        const b = voll(r.bibliothek)
+        b.splice(nr - 1, 0, ...platz.map(() => ''))
+        teil.bibliothek = b
+      }
+    } else {
+      const weg = (liste: readonly string[]) => liste.filter((_, i) => i < gehalten || i >= nr - 1)
+      teil = { stunden: r.stunden + d, stichworte: weg(r.stichworte) }
+      if (r.bibliothek) teil.bibliothek = weg(r.bibliothek)
+    }
+    neu = aendereReihe(plan, r.id, teil, jetzt)
+  }
+  return { ...neu, protokoll, geaendertAm: jetzt }
+}
+
 // ---------- Reihe einspielen (Datei mit einer Reihe, J5) ----------
 export type ReiheDatei = { schema: typeof REIHE_DATEI_SCHEMA; version: 1; schuljahr: string; klasse: string; fach: string; reihe: Reihe; farbeAngegeben: boolean }
 

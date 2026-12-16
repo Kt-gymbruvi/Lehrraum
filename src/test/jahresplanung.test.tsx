@@ -163,6 +163,18 @@ describe('Jahresplanung – Seite', () => {
     expect(screen.queryByRole('button', { name: 'Nicht fertig' })).toBeNull()
   })
 
+  it('„Wir sind bei …“ in der Woche: voraus in die nächste Reihe', async () => {
+    await vorbereiten()
+    zeige()
+    const termin = (await screen.findByText(/Reihe r-a · Stunde 3\/3/)).closest('li')!
+    fireEvent.click(within(termin).getByRole('button', { name: 'Wir sind bei …' }))
+    const wahl = within(screen.getByRole('form', { name: 'Wir sind bei' }))
+    fireEvent.change(wahl.getByLabelText('Reihe'), { target: { value: 'r-b' } })
+    fireEvent.click(wahl.getByRole('button', { name: 'Übernehmen' }))
+    expect(await screen.findByText(/Reihe r-b · Stunde 1\//)).toBeInTheDocument()
+    expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(2) // r-a ist mit zwei Stunden fertig
+  })
+
   it('speichert eine neue Farbe der Reihe (Wert wird vor dem Speichern festgehalten)', async () => {
     await vorbereiten()
     zeige()

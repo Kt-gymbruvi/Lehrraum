@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – „Wir sind bei …“ statt Abhaken (SPEC-zeitstrahl, Z4)
+- **Stand korrigieren statt einzelne Stunden abhaken (Lehrkraft):** Vergangene Termine gelten weiter automatisch als gehalten; wer vor oder hinter dem Plan ist, sagt am heutigen Termin einmal, wo er steht. Verworfen: Vergangenes einzeln nachtragen (mehr Tippen, Regeln für eingefrorene Tage).
+- **Nur am ersten offenen Termin:** Davor ist alles eingefroren, also eindeutig zuzuordnen.
+- **Hinterher = gehaltene Stunden umhängen und die Reihe verlängern, voraus = Übersprungenes streichen:** Die Planung bleibt eine Folge von Reihen mit Stundenkonto; keine neuen Felder, kein neues Format.
+- **Voraus nur bis in die nächste Reihe:** Eine Reihe ohne Stunde wäre ungültig; zwei Reihen überspringen ist selten und geht über die Stundenzahl.
+
 ## 2026-12-16 – Abgleich der Jahresplanung (SPEC-zeitstrahl, Z3)
 - **Zeilen in `lr_tafeln` (`k-jahresplan-…`, `k-kalender-…`) statt neuer Tabelle:** passt zur bestehenden Prüfung, keine Migration; verschlüsselt mit dem Tafel-Schlüssel wie die Bibliothek.
 - **Drei-Wege-Zusammenführen statt „neuere Fassung gilt ganz“:** `rechne` friert täglich Vergangenes ein und setzt dabei `geaendertAm`. Mit „neuere gilt ganz“ hätte das Öffnen der Tafel am iPad einen am PC eingetragenen Ausfall überschrieben. Grundlage ist der zuletzt abgeglichene Stand je Gerät.

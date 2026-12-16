@@ -3,12 +3,13 @@
 // Kästchen in der Farbe der Reihe, Ferien als Lücke) und „Du bist hier“. Notizen nur nach einem Tipp (Beamer).
 // Verändert die Tafel nie selbst: „Auf die Tafel“ reicht die Bibliotheksstunde an die Tafel weiter.
 import { useEffect, useRef, useState } from 'react'
-import { markiere, nimmVerlaengerungZurueck, verlaengere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
+import { markiere, nimmVerlaengerungZurueck, standOptionen, verlaengere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
 import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
-import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, setzeStandGespeichert, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import Standwahl from '../jahresplan/Standwahl.tsx'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
@@ -58,6 +59,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const [bibliothek, setBibliothek] = useState<BibStunde[]>([])
   const [gewaehlt, setGewaehlt] = useState<{ i: number; x: number } | null>(null)
   const [fehler, setFehler] = useState('')
+  const [standOffen, setStandOffen] = useState(false)
   const wurzel = useRef<HTMLDivElement>(null)
   const band = useRef<HTMLDivElement>(null)
   const karte = useRef<HTMLDivElement>(null)
@@ -138,6 +140,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   useSchliessenDraussen(!!gewaehlt, () => [karte.current, band.current], () => setGewaehlt(null))
 
   function waehle(i: number, el: HTMLElement) {
+    setStandOffen(false)
     if (gewaehlt?.i === i) return setGewaehlt(null)
     const w = wurzel.current?.getBoundingClientRect()
     const r = el.getBoundingClientRect()
@@ -153,6 +156,23 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       try {
         const aktuell = (await ladeJahresplaene()).find((p) => p.id === id)
         if (aktuell) await speichereJahresplan(f(aktuell))
+      } catch {
+        if (lebt.current) setFehler('Das Speichern hat nicht geklappt.')
+      }
+    })
+      .then(laden)
+      .then(abgleichen)
+  }
+  /** „Wir sind bei …“: am frisch gelesenen Plan setzen, danach neu rechnen und abgleichen */
+  function setzeStandHier(z: Zuteilung, reiheId: string, nr: number) {
+    if (daten.art !== 'da') return
+    const id = daten.plan.id
+    setFehler('')
+    void inReihe(async () => {
+      try {
+        const ok = await setzeStandGespeichert(id, z.termin.datum, z.termin.platz, reiheId, nr, heuteISO(), klasse)
+        if (!ok && lebt.current) setFehler('Das ging hier nicht mehr – bitte noch einmal wählen.')
+        else if (lebt.current) setStandOffen(false)
       } catch {
         if (lebt.current) setFehler('Das Speichern hat nicht geklappt.')
       }
@@ -253,6 +273,8 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   const gz = g?.art === 'termin' ? g.z : null
   const bib = gz?.bibliothek ? bibliothek.find((b) => b.id === gz.bibliothek) : undefined
   const zeit = gz && daten.art === 'da' ? uhrzeit(daten.nb, gz.termin.datum, gz.termin.platz) : ''
+  const standI = gz && daten.art === 'da' ? daten.zuteilung.indexOf(gz) : -1
+  const standGeht = standI >= 0 && daten.art === 'da' && standOptionen(daten.plan, daten.zuteilung, standI).length > 0
   const aenderbar = !!gz && !gz.termin.eingefroren && gz.termin.datum >= heute && !gz.termin.sonder && gz.termin.status !== 'klausur'
 
   return (
@@ -290,10 +312,18 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
                 {gz.termin.verlaengert ? 'Doch fertig' : 'Nicht fertig'}
               </button>
             )}
+            {standGeht && !standOffen && (
+              <button type="button" className="f-knopf" onClick={() => setStandOffen(true)} title="Reihe und Stunde einstellen, an der du wirklich stehst">
+                Wir sind bei …
+              </button>
+            )}
             <a className="f-knopf" href="#/jahresplan">
               Jahresplanung
             </a>
           </div>
+          {standGeht && standOffen && daten.art === 'da' && (
+            <Standwahl key={`${gz.termin.datum}|${gz.termin.platz}`} plan={daten.plan} zuteilung={daten.zuteilung} index={standI} beiWahl={(r, n) => setzeStandHier(gz, r, n)} abbrechen={() => setStandOffen(false)} />
+          )}
         </div>
       )}
     </div>

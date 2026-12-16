@@ -178,6 +178,25 @@ describe('Zeitstrahl – Streifen', () => {
     expect((await ladeJahresplaene())[0].reihen[0].stunden).toBe(3)
   })
 
+  it('„Wir sind bei …“ an der heutigen Stunde: eine Stunde hinterher', async () => {
+    await vorbereiten(plan([reihe('r-a', 3, { stichworte: ['Atmung', 'Lunge', 'Herz'] }), reihe('r-b', 3)]))
+    render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
+    const streifen = await screen.findByRole('region', { name: 'Jahresplan' })
+    await within(streifen).findByText('Heute')
+    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 25\.01\./ }))
+    expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Wir sind bei …' })).toBeNull() // nur am heutigen Termin
+    fireEvent.click(within(streifen).getByRole('button', { name: /^Mo 18\.01\./ }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Wir sind bei …' }))
+    const wahl = within(screen.getByRole('form', { name: 'Wir sind bei' }))
+    expect(wahl.getByRole('button', { name: 'Übernehmen' })).toBeDisabled() // steht schon so
+    expect(wahl.getAllByRole('option').map((o) => o.textContent)).toEqual(['Reihe r-a', 'Reihe r-b', '1 von 3 – Atmung', '2 von 3 – Lunge', '3 von 3 – Herz'])
+    fireEvent.change(wahl.getByLabelText('Stunde'), { target: { value: '2' } })
+    fireEvent.click(wahl.getByRole('button', { name: 'Übernehmen' }))
+    expect((await within(streifen).findAllByText('Reihe r-a · Stunde 3/4 · Lunge')).length).toBeGreaterThan(0)
+    expect(screen.queryByRole('form', { name: 'Wir sind bei' })).toBeNull()
+    expect((await ladeJahresplaene())[0].reihen[0]).toMatchObject({ stunden: 4, stichworte: ['Atmung', 'Atmung (Fortsetzung)', 'Lunge', 'Herz'] })
+  })
+
   it('„Auf die Tafel“ reicht die verknüpfte Stunde der Bibliothek weiter', async () => {
     const bib = neueBibStunde({ titel: 'Lungenmodell bauen', fach: 'Biologie', jahrgang: '9', format: '16:9', seiten: [{ id: 's1', elemente: [] }] })
     await speichereBibStundeLokal(bib)
