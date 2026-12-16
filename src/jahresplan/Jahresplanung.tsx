@@ -15,7 +15,7 @@ import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, legePlaeneAusVorlagenAn, ladeKalender, passePlanAn, ladeSchulvorlagen, rechne, speichereJahresplan, spieleEin, spieleReiheEin, spieleVorlagenEin,
+  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, legePlaeneAusVorlagenAn, ladeKalender, passePlanAn, ladeSchulvorlagen, merkeThemen, rechne, speichereJahresplan, spieleEin, spieleReiheEin, spieleVorlagenEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
@@ -110,6 +110,7 @@ export default function Jahresplanung() {
         .map((k) => ({ klasse: k, schuljahr, vorlagen: vorlagenFuerKlasse(k, schuljahr) }))
         .sort((a, b) => klassenName(a.klasse).localeCompare(klassenName(b.klasse), 'de', { numeric: true })) : [])
       setNb(aus)
+      void merkeThemen(heute).catch(() => undefined) // Thema der Stunde für die Startseite
       setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
     } catch {
       setFehler('Der Speicher dieses Geräts lässt sich nicht lesen.')

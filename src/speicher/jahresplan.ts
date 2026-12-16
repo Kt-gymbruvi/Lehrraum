@@ -10,6 +10,7 @@ import { pruefeStundenplaene, type Stundenplan } from '../kern/stundenplan.ts'
 import { automatischePlaene, pruefeSchulvorlage, pruefeSchulvorlagenDatei, type Schulvorlage } from '../kern/schulvorlage.ts'
 import { laufendesSchuljahr, passeAnTermine } from '../kern/jahresplan.ts'
 import { ladeKlassen, vorgang } from './datenbank.ts'
+import { pruefeThemen, themenAus, THEMEN_SCHLUESSEL, type Themen } from '../kern/startseite.ts'
 
 const PLAN = 'jahresplan:'
 const KALENDER = 'kalender:'
@@ -213,3 +214,26 @@ export async function spieleVorlagenEin(e: Vorlageneinspielung, jetzt = new Date
   for (const v of e.vorlagen) await speichereSchulvorlage({ ...v, geaendertAm: jetzt })
 }
 
+// ---------- Thema der Stunde für die Startseite (SPEC-thema-startseite, T1) ----------
+/**
+ * Vorschau der nächsten Tage für die Startseite schreiben: alle Pläne von Klassen aus dem Notenbuch, gerechnet wie auf
+ * der Seite, aber ohne etwas am Plan zu speichern (das Einfrieren betrifft nur Vergangenes). Nur auf dem Gerät.
+ */
+export async function merkeThemen(heute: string, stand = new Date().toISOString()): Promise<Themen> {
+  const [plaene, klassen, nb] = await Promise.all([ladeJahresplaene(), ladeKlassen(), ladeAusNotenbuch()])
+  const eintraege: { plan: Jahresplan; notenbuch: string; zuteilung: Zuteilung[] }[] = []
+  for (const plan of plaene) {
+    const k = klassen.find((x) => x.id === plan.klasseId)
+    if (!k?.herkunft || k.archiviert) continue
+    const kalender = await ladeKalender(plan.schuljahr)
+    if (!kalender) continue
+    const liste = termine(plan, kalender, nb.stundenplaene, kennungenMitVorgaengern(k.herkunft.notenbuch, nb.vorgaenger))
+    eintraege.push({ plan, notenbuch: k.herkunft.notenbuch, zuteilung: verteile(plan, liste, heute) })
+  }
+  const themen = themenAus(eintraege, heute, stand)
+  await vorgang('einstellungen', 'readwrite', (l) => l.put(themen, THEMEN_SCHLUESSEL))
+  return themen
+}
+export async function ladeThemen(): Promise<Themen | null> {
+  return pruefeThemen(await vorgang<unknown>('einstellungen', 'readonly', (l) => l.get(THEMEN_SCHLUESSEL)))
+}

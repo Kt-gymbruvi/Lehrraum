@@ -19,7 +19,8 @@ import {
 } from '../kern/klassen.ts'
 import { b64, entschluessele, neuesSalz, unb64, verschluessele } from '../kern/tresor.ts'
 import { ladeKlassen, loescheKlasse, speichereKlasse, vorgang } from './datenbank.ts'
-import { merkeAusNotenbuch } from './jahresplan.ts'
+import { merkeAusNotenbuch, merkeThemen } from './jahresplan.ts'
+import { heuteISO } from '../kern/zeitstrahl.ts'
 import { basisAus, ladeBund, loescheBund, schluesselAus, speichereBund, type Bund } from './schluesselbund.ts'
 import { istAngemeldet, ladeTresor, loescheTafelZeile, serverVorhanden, sitzungGespeichert, speichereTresor, TresorKonflikt, type TresorArt, type TresorZeile } from './server.ts'
 
@@ -238,6 +239,7 @@ async function einmal(): Promise<void> {
         for (const k of gleicheMitNotenbuchAb(await ladeKlassen(), notenbuch, weg)) await speichereKlasse(k)
         // Stundenpläne und Vorgänger für die Jahresplanung (SPEC-auszug-namen-v2); Fehler hier stören den Abgleich nicht
         await merkeAusNotenbuch(auszugNotenbuch).catch((e) => console.warn('Stundenplan aus dem Notenbuch nicht gemerkt', e))
+        await merkeThemen(heuteISO()).catch(() => undefined) // Thema der Stunde für die Startseite
       }
 
       const neu = klassenTresor(await ladeKlassen(), erg.geloescht, tafelRoh)

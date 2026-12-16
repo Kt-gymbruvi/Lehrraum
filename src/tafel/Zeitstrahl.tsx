@@ -9,7 +9,7 @@ import { klassenName, type Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
-import { ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, legePlaeneAusVorlagenAn, ladeSchulvorlagen, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import { ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, legePlaeneAusVorlagenAn, ladeSchulvorlagen, merkeThemen, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { passendeSchulvorlagen } from '../kern/schulvorlage.ts'
@@ -95,6 +95,7 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
       if (!lebt.current) return
       setHeute(h)
       setDaten(d)
+      void merkeThemen(h).catch(() => undefined) // Thema der Stunde für die Startseite
       setBibliothek(bib.filter((b) => !b.geloescht))
     } catch {
       if (lebt.current) setDaten({ art: 'fehler' })

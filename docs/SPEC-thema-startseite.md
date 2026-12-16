@@ -1,4 +1,4 @@
-# SPEC: Thema der Stunde auf der Startseite (Entwurf, 16.12.2026)
+# SPEC: Thema der Stunde auf der Startseite (freigegeben 16.12.2026: eine Zeile unter den Karten)
 
 Wunsch der Lehrkraft (16.12.2026): In „Meine Klassen“ auf der Startseite sehen, was in der laufenden Stunde dran ist
 (Reihe, Stunde, Stichwort) – ohne die Tafel zu öffnen.

@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
 import { Navigate, Route, Routes, useSearchParams } from 'react-router-dom'
+import { heuteISO } from './kern/zeitstrahl.ts'
+import { merkeThemen } from './speicher/jahresplan.ts'
 import Jahresplanung from './jahresplan/Jahresplanung.tsx'
 import Klassen from './klassen/Klassen.tsx'
 import Mitmachen from './schueler/Mitmachen.tsx'
@@ -21,6 +24,10 @@ function TafelSeite({ pruefen = false }: { pruefen?: boolean }) {
 
 // „Bibliothek“ und weitere Bereiche kommen als eigene Routen dazu, sobald sie gebaut sind.
 export default function App() {
+  // Thema der Stunde für die Startseite auf diesem Gerät auffrischen (SPEC-thema-startseite); nicht für Gäste und Schüler
+  useEffect(() => {
+    if (!istGast()) void merkeThemen(heuteISO()).catch(() => undefined)
+  }, [])
   return (
     <Routes>
       <Route path="/tafel" element={<TafelSeite />} />
