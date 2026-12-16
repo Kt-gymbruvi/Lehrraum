@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, klassenOhnePlan, laufendesSchuljahr, leererPlan, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
+  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, klassenOhnePlan, fuelleLeerenPlan, laufendesSchuljahr, leererPlan, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -36,7 +36,8 @@ const tag = (d: string) => TAGE[new Date(d + 'T12:00:00').getDay()]
 /** Platz im Notenbuch = Doppelstunde: 0 → „1./2.“ */
 const platzName = (p: number) => `${2 * p + 1}./${2 * p + 2}.`
 
-type Eintrag = { plan: Jahresplan; klasse?: Klasse; rechnung: Wochenstand | null }
+/** `vorlagen`: nur bei einem Plan ohne Reihen – Schulvorlagen und Pläne anderer Klassen, aus denen er sich füllen lässt */
+type Eintrag = { plan: Jahresplan; klasse?: Klasse; rechnung: Wochenstand | null; vorlagen: { plan: Jahresplan; name: string }[] }
 /** Klasse ohne Plan im laufenden Schuljahr, für die es passende Pläne zum Übernehmen gibt (Z7) */
 type Angebot = { klasse: Klasse; schuljahr: string; vorlagen: { plan: Jahresplan; name: string }[] }
 
@@ -89,24 +90,24 @@ export default function Jahresplanung() {
     try {
       await legePlaeneAusVorlagenAn(heute)
       const [klassen, plaene, aus, kalender, schulvorlagen] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch(), ladeAlleKalender(), ladeSchulvorlagen()])
+      const name = (id: string) => { const k = klassen.find((x) => x.id === id); return k ? klassenName(k) : 'frühere Klasse' }
+      /** Vorlagen für eine Klasse im Schuljahr (ohne ihren eigenen Plan): zuerst Schulvorlagen, dann Pläne anderer Klassen */
+      const vorlagenFuerKlasse = (k: Klasse, sj: string) => [
+        ...passendeSchulvorlagen(k, schulvorlagen).map((v) => ({ plan: alsPlan(v), name: vorlagenName(v) })),
+        ...vorlagenFuer(k, plaene.filter((x) => !(x.klasseId === k.id && x.schuljahr === sj)), sj).map((x) => ({ plan: x, name: `${name(x.klasseId)} (${x.schuljahr})` })),
+      ]
       const liste: Eintrag[] = []
       for (const p of plaene) {
         if (!lebt.current) return // Seite verlassen: nichts mehr rechnen und einfrieren
         const klasse = klassen.find((k) => k.id === p.klasseId)
-        liste.push({ plan: p, klasse, rechnung: klasse ? await rechne(p, heute, klasse) : null })
+        const vorlagen = klasse && p.reihen.length === 0 ? vorlagenFuerKlasse(klasse, p.schuljahr) : []
+        liste.push({ plan: p, klasse, rechnung: klasse ? await rechne(p, heute, klasse) : null, vorlagen })
       }
       liste.sort((a, b) => (a.klasse ? klassenName(a.klasse) : '').localeCompare(b.klasse ? klassenName(b.klasse) : '', 'de', { numeric: true }))
       setEintraege(liste)
       const schuljahr = laufendesSchuljahr(kalender, heute)
-      const name = (id: string) => { const k = klassen.find((x) => x.id === id); return k ? klassenName(k) : 'frühere Klasse' }
       setAngebote(schuljahr ? klassenOhnePlan(klassen, plaene, schuljahr)
-        .map((k) => ({
-          klasse: k, schuljahr,
-          vorlagen: [
-            ...passendeSchulvorlagen(k, schulvorlagen).map((v) => ({ plan: alsPlan(v), name: vorlagenName(v) })),
-            ...vorlagenFuer(k, plaene, schuljahr).map((p) => ({ plan: p, name: `${name(p.klasseId)} (${p.schuljahr})` })),
-          ],
-        }))
+        .map((k) => ({ klasse: k, schuljahr, vorlagen: vorlagenFuerKlasse(k, schuljahr) }))
         .sort((a, b) => klassenName(a.klasse).localeCompare(klassenName(b.klasse), 'de', { numeric: true })) : [])
       setNb(aus)
       setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
@@ -421,7 +422,13 @@ export default function Jahresplanung() {
             <section aria-labelledby="jp-reihen-titel">
               <h2 id="jp-reihen-titel">Reihen</h2>
               {eintraege.map((e) => (
-                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} bibliothek={bibliothek} />
+                <Reihen key={e.plan.id} e={e} heute={heute} aendere={(f) => void aendere(e.plan.id, f)} bibliothek={bibliothek} fuellen={(v) => {
+                  // Schulvorlage mitten im Schuljahr: ab heute geplant (wie beim Anlegen)
+                  void ladeKalender(e.plan.schuljahr).then((kal) => {
+                    const beginn = !v.klasseId && kal && heute > kal.von && heute <= kal.bis ? heute : null
+                    return aendere(e.plan.id, (q) => fuelleLeerenPlan(q, v, beginn))
+                  }, () => setFehler('Der Speicher dieses Geräts lässt sich nicht lesen.'))
+                }} />
               ))}
             </section>
             <p className="hinweis fuss">
@@ -496,7 +503,10 @@ function Band({ e, heute }: { e: Eintrag; heute: string }) {
 const stundenVon = (q: Jahresplan, r: Reihe) => q.reihen.find((x) => x.id === r.id)?.stunden ?? r.stunden
 const reiheVonPlan = (p: Jahresplan, id: string | null | undefined): Reihe | undefined => (id ? p.reihen.find((r) => r.id === id) : undefined)
 
-function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[] }) {
+function Reihen({ e, heute, aendere, bibliothek, fuellen }: {
+  e: Eintrag; heute: string; aendere: (f: (p: Jahresplan) => Jahresplan) => void; bibliothek: readonly BibStunde[]; fuellen: (vorlage: Jahresplan) => void
+}) {
+  const [wahl, setWahl] = useState(0)
   const [loeschen, setLoeschen] = useState<string | null>(null)
   const [stundenOffen, setStundenOffen] = useState<string | null>(null)
   // Stunden aus Dateien (Z5): eine Datei für eine Stunde oder mehrere für die Reihe
@@ -559,7 +569,7 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
   const imFach = bibliothek.filter((b) => b.fach.trim().toLowerCase() === p.fach.trim().toLowerCase())
   const zurWahl = imFach.length ? imFach : bibliothek
   return (
-    <details className="klassen-karte jp-reihen">
+    <details className="klassen-karte jp-reihen" open={p.reihen.length === 0 && e.vorlagen.length > 0 ? true : undefined}>
       <summary>
         <b>{name}</b> · {p.fach}
         {p.jahrgang ? `, Jahrgang ${p.jahrgang}` : ''}
@@ -758,6 +768,23 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
           </li>
         ))}
       </ol>
+      {p.reihen.length === 0 && e.vorlagen.length > 0 && (
+        <div className="jp-fuellen">
+          <p>Noch keine Reihen. Übernimm sie aus einer Vorlage – oder lege sie unten selbst an.</p>
+          <div className="jp-fuellen-zeile">
+            {e.vorlagen.length > 1 ? (
+              <select aria-label={`Vorlage für ${name}`} value={wahl} onChange={(ev) => setWahl(Number(ev.target.value))}>
+                {e.vorlagen.map((v, i) => <option key={v.plan.id} value={i}>{v.name}</option>)}
+              </select>
+            ) : (
+              <span>{e.vorlagen[0].name}</span>
+            )}
+            <button type="button" className="f-knopf" onClick={() => fuellen((e.vorlagen[wahl] ?? e.vorlagen[0]).plan)}>
+              Reihen übernehmen
+            </button>
+          </div>
+        </div>
+      )}
       {/* ohne `accept`: am iPad wären .lehrraum-Dateien sonst ausgegraut (unbekannte Endung); erkannt wird am Inhalt */}
       <input ref={einzeln} type="file" hidden data-testid="stunde-datei" onChange={(ev) => void einzelnGewaehlt(ev)} />
       <input ref={mehrere} type="file" multiple hidden data-testid="stunden-dateien" onChange={(ev) => void mehrereGewaehlt(ev)} />

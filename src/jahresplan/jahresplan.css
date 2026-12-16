@@ -439,3 +439,30 @@
 .jp-neu-weitere ul {
   margin-top: 0.25rem;
 }
+
+/* Plan ohne Reihen aus einer Vorlage füllen */
+.jp-fuellen {
+  margin: 0.5rem 0 0.75rem;
+  padding: 0.75rem;
+  border-radius: 0.8rem;
+  background: var(--umgebung);
+}
+.jp-fuellen p {
+  margin: 0 0 0.5rem;
+}
+.jp-fuellen-zeile {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+.jp-fuellen select {
+  min-height: 2.75rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--linie);
+  background: var(--leiste);
+  color: inherit;
+  font: inherit;
+  max-width: 100%;
+}

@@ -111,6 +111,7 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   Kennung aus Klasse und Schuljahr (`autoPlanId`) – auf jedem Gerät dieselbe, der Abgleich erzeugt keinen zweiten.
   Läuft das Schuljahr schon, ist `beginn` heute. Nachfolger-Lerngruppen aus dem Notenbuch werden übergangen (sie
   bekommen den Plan des Vorgängers). Bei mehreren passenden Vorlagen stehen sie zuerst in der Auswahl „Plan übernehmen von“.
+- **Leerer Plan füllen:** Ein Plan ohne Reihen (z. B. vorher über „Leeren Plan anlegen“) zeigt unter „Reihen“ die passenden Schulvorlagen und Pläne anderer Klassen; „Reihen übernehmen“ füllt ihn (`fuelleLeerenPlan`), Ausfälle, Notizen und Klausurtermine bleiben. Pläne mit Reihen werden nie überschrieben.
 - **Annahmen in den Vorlagen** (Termine = Doppelstunden): Jg. 5 und 9 ganzjährig 1 Doppelstunde/Woche (≈ 30),
   Jg. 6, 7, 8, 10 epochal ein Halbjahr (≈ 15), Q-Phase gA ≈ 2, eA ≈ 3 Termine/Woche; 12 = QP1 und QP2, 13 = QP3 und
   QP4 (das Curriculum legt keine Semester fest). eA-Inhalte nach dem Fettdruck der Oberstufen-PDF. Ob es passt, zeigt

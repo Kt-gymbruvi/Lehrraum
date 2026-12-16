@@ -796,6 +796,26 @@ export function klassenOhnePlan<K extends { id: string; archiviert: boolean }>(k
   return klassen.filter((k) => !k.archiviert && !plaene.some((p) => p.klasseId === k.id && p.schuljahr === schuljahr))
 }
 
+/**
+ * Einen Plan ohne Reihen aus einer Vorlage füllen (Schulvorlage oder Plan einer anderen Klasse): Reihen, Fach, Jahrgang
+ * und Niveau wie bei `uebernehmeVorlage`; Kennung, Klasse, Ausfälle, Notizen und Klausurtermine des Plans bleiben.
+ * `beginn`: bei einer Schulvorlage mitten im Schuljahr heute (wie beim automatischen Anlegen). Hat der Plan schon
+ * Reihen, bleibt er unverändert – nichts wird überschrieben.
+ */
+export function fuelleLeerenPlan(plan: Jahresplan, vorlage: Jahresplan, beginn: string | null, jetzt = new Date().toISOString()): Jahresplan {
+  if (plan.reihen.length > 0 || vorlage.reihen.length === 0) return plan
+  const q = uebernehmeVorlage(vorlage, plan.klasseId, plan.schuljahr, plan.id, jetzt)
+  const { niveau: _n, ...ohneNiveau } = plan
+  return {
+    ...ohneNiveau,
+    fach: q.fach, jahrgang: q.jahrgang,
+    ...(q.niveau ? { niveau: q.niveau } : {}),
+    ...(!plan.ende && q.ende ? { ende: q.ende } : {}),
+    ...(!plan.beginn && beginn ? { beginn } : {}),
+    reihen: q.reihen, geaendertAm: jetzt,
+  }
+}
+
 /** Leerer Plan für eine Klasse (Reihen legt die Lehrkraft selbst an); Fach und Jahrgang aus der Klasse */
 export function leererPlan(klasse: KlasseFuerVorlage, schuljahr: string, id: string, jetzt = new Date().toISOString()): Jahresplan {
   const niveau = niveauAus(klasse.bezeichnung)

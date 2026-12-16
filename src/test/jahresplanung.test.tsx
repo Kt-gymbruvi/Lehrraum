@@ -2,7 +2,7 @@
 import { configure, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
-import type { Jahresplan, Kalender, Reihe } from '../kern/jahresplan.ts'
+import { leererPlan, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 import { kennungAusNotenbuch, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import type { Stundenplan } from '../kern/stundenplan.ts'
 import { neueBibStunde } from '../kern/bibliothek.ts'
@@ -10,7 +10,7 @@ import { neueSeite } from '../kern/modell.ts'
 import { packe } from '../kern/stunde.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
 import { speichereBibStundeLokal, speichereKlasse } from '../speicher/datenbank.ts'
-import { ladeJahresplaene, merkeAusNotenbuch, speichereJahresplan, speichereKalender } from '../speicher/jahresplan.ts'
+import { ladeJahresplaene, merkeAusNotenbuch, speichereJahresplan, speichereKalender, speichereSchulvorlage } from '../speicher/jahresplan.ts'
 
 // Unter Last (ganze Suite) braucht IndexedDB länger als die üblichen 1000 ms
 configure({ asyncUtilTimeout: 4000 })
@@ -318,5 +318,23 @@ describe('Jahresplanung – Schulvorlagen (Z8)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Plan für Q1 Bio Biologie übernehmen' }))
     await waitFor(async () => expect((await ladeJahresplaene()).find((p) => p.klasseId === q1.id)).toMatchObject({ niveau: 'eA', beginn: '2027-01-18' }))
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Klassen ohne Jahresplan' })).toBeNull())
+  })
+
+  it('füllt einen schon angelegten leeren Plan aus der Schulvorlage, Notizen und Ausfälle bleiben', async () => {
+    await vorbereiten()
+    const zehn = neueKlasse({ bezeichnung: '10g2', fach: 'Biologie', jahrgang: '' })
+    await speichereKlasse(zehn)
+    await speichereSchulvorlage(sv('bio-10', '10') as never)
+    // vor den Schulvorlagen leer angelegt (Nachtrag Z7) – die Automatik überschreibt ihn nicht
+    await speichereJahresplan({ ...leererPlan(zehn, '2026/27', 'leer10'), protokoll: { '2027-01-25#0': { status: 'ausgefallen', notiz: 'Wandertag' } } })
+    zeige()
+    const karte = (await screen.findByText(/Noch keine Reihen/)).closest('details')!
+    expect(karte).toHaveAttribute('open')
+    expect(within(karte).getByText('Schulvorlage Biologie 10')).toBeInTheDocument()
+    fireEvent.click(within(karte).getByRole('button', { name: 'Reihen übernehmen' }))
+    await waitFor(async () => expect((await ladeJahresplaene()).find((p) => p.id === 'leer10')!.reihen.length).toBe(2))
+    const p = (await ladeJahresplaene()).find((x) => x.id === 'leer10')!
+    expect(p).toMatchObject({ klasseId: zehn.id, jahrgang: '10', beginn: '2027-01-18', protokoll: { '2027-01-25#0': { status: 'ausgefallen', notiz: 'Wandertag' } } })
+    await waitFor(() => expect(screen.queryByText(/Noch keine Reihen/)).toBeNull())
   })
 })

@@ -1,6 +1,6 @@
 // SPEC-zeitstrahl, Etappe Z7: neue Klasse ohne Plan – Plan einer passenden Klasse übernehmen.
 import { describe, expect, it } from 'vitest'
-import { jahrgangVon, klassenOhnePlan, laufendesSchuljahr, leererPlan, pruefeJahresplan, uebernehmeVorlage, vorlagenFuer, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
+import { fuelleLeerenPlan, jahrgangVon, klassenOhnePlan, laufendesSchuljahr, leererPlan, pruefeJahresplan, uebernehmeVorlage, vorlagenFuer, type Jahresplan, type Kalender, type Reihe } from '../kern/jahresplan.ts'
 
 const reihe = (id: string, mehr: Partial<Reihe> = {}): Reihe => ({
   id, titel: 'Reihe ' + id, stunden: 3, farbe: '#0f5c47', kc: ['1.1'], stichworte: ['a', 'b', 'c'], quelle: 'arbeitsplan', ...mehr,
@@ -82,5 +82,17 @@ describe('Plan für eine neue Klasse (Z7)', () => {
     const leer = leererPlan(klasse('k-13', '13 Bio gA'), '2026/27', 'neu-3', '2026-12-16T00:00:00.000Z')
     expect(leer).toMatchObject({ klasseId: 'k-13', fach: 'Biologie', jahrgang: '13', niveau: 'gA', reihen: [], protokoll: {} })
     expect(pruefeJahresplan(leer)).toEqual(leer)
+  })
+
+  it('füllt nur einen leeren Plan; Kennung, Klasse, Ausfälle und Notizen bleiben', () => {
+    const leer = { ...leererPlan(klasse('k-10', '10g2'), '2026/27', 'p10'), protokoll: { '2027-01-25#0': { status: 'ausgefallen' as const, notiz: 'Wandertag' } } }
+    const vorlage = plan('sv-bio-10', '', { schuljahr: '', jahrgang: '10', reihen: [reihe('ra', { erledigt: ['2026-09-01'] }), reihe('rb')] })
+    const voll = fuelleLeerenPlan(leer, vorlage, '2026-12-16', '2026-12-16T10:00:00.000Z')
+    expect(voll).toMatchObject({ id: 'p10', klasseId: 'k-10', schuljahr: '2026/27', jahrgang: '10', beginn: '2026-12-16', protokoll: leer.protokoll })
+    expect(voll.reihen.map((r) => r.id)).toEqual(['ra', 'rb'])
+    expect(voll.reihen[0].erledigt).toBeUndefined()
+    expect(pruefeJahresplan(voll)).not.toBeNull()
+    // schon Reihen da → nichts wird überschrieben
+    expect(fuelleLeerenPlan(voll, plan('x', 'k-x', { reihen: [reihe('rz')] }), null)).toBe(voll)
   })
 })
