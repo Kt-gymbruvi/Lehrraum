@@ -4,12 +4,12 @@
 // Verändert die Tafel nie selbst: „Auf die Tafel“ reicht die Bibliotheksstunde an die Tafel weiter.
 // In der Karte einer Doppelstunde werden die Stunden der Reihe abgehakt (Z6); die erste offene ist die aktuelle.
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { abgehakt, abhakDatum, aktuelleReihe, ersteOffene, hakeAb, markiere, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
+import { abgehakt, abhakDatum, aktuelleReihe, ersteOffene, hakeAb, laufendesSchuljahr, markiere, vorlagenFuer, type Jahresplan, type Kalender, type Zuteilung } from '../kern/jahresplan.ts'
 import type { Klasse } from '../kern/klassen.ts'
 import type { BibStunde } from '../kern/bibliothek.ts'
 import { abschnitte, beschriftung, heuteISO, hierIndex, planFuer, strahl, type Strahlteil } from '../kern/zeitstrahl.ts'
 import { ladeBibliothekLokal } from '../speicher/datenbank.ts'
-import { ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
+import { ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, ladeKalender, rechne, speichereJahresplan, type AusNotenbuch } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb } from '../speicher/jahresplanabgleich.ts'
 import { useSchliessenDraussen } from './handballen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
@@ -17,7 +17,7 @@ import './zeitstrahl.css'
 
 type Daten =
   | { art: 'laedt' }
-  | { art: 'kein-plan' }
+  | { art: 'kein-plan'; vorlage: boolean }
   | { art: 'kein-stundenplan' }
   | { art: 'fehler' }
   | { art: 'da'; plan: Jahresplan; kalender: Kalender; zuteilung: Zuteilung[]; nb: AusNotenbuch }
@@ -34,12 +34,16 @@ function uhrzeit(nb: AusNotenbuch, datum: string, platz: number): string {
 
 /** Plan der Klasse laden und rechnen (mit Einfrieren wie auf der Seite „Jahresplanung“) */
 async function ladeFuer(klasse: Klasse, heute: string): Promise<Daten> {
-  const plaene = (await ladeJahresplaene()).filter((p) => p.klasseId === klasse.id)
+  const alle = await ladeJahresplaene()
+  const plaene = alle.filter((p) => p.klasseId === klasse.id)
   const mitKalender = (await Promise.all(plaene.map(async (plan) => ({ plan, kalender: await ladeKalender(plan.schuljahr) })))).flatMap((x) =>
     x.kalender ? [{ plan: x.plan, kalender: x.kalender }] : [],
   )
   const wahl = planFuer(mitKalender, heute)
-  if (!wahl) return { art: 'kein-plan' }
+  if (!wahl) {
+    const schuljahr = laufendesSchuljahr(await ladeAlleKalender(), heute)
+    return { art: 'kein-plan', vorlage: !!schuljahr && vorlagenFuer(klasse, alle, schuljahr).length > 0 }
+  }
   const nb = await ladeAusNotenbuch()
   if (!nb.stundenplaene.length || !klasse.herkunft) return { art: 'kein-stundenplan' }
   const r = await rechne(wahl.plan, heute, klasse)
@@ -190,7 +194,8 @@ export function Zeitstrahl({ klasse, beiStunde }: Props) {
   else if (daten.art === 'kein-plan')
     inhalt = (
       <p className="zs-hinweis">
-        Für diese Klasse gibt es noch keinen Jahresplan. <a href="#/jahresplan">Jahresplanung öffnen</a>
+        Für diese Klasse gibt es noch keinen Jahresplan.{daten.vorlage ? ' Den Plan einer passenden Klasse kannst du in der Jahresplanung übernehmen.' : ''}{' '}
+        <a href="#/jahresplan">Jahresplanung öffnen</a>
       </p>
     )
   else if (daten.art === 'kein-stundenplan')

@@ -248,3 +248,23 @@ describe('Jahresplanung – Seite', () => {
     expect(await screen.findByRole('link', { name: 'Jahresplanung' })).toHaveAttribute('href', '#/jahresplan')
   })
 })
+
+describe('Jahresplanung – neue Klasse (Z7)', () => {
+  it('bietet einer Klasse ohne Plan den Plan der Parallelklasse an und übernimmt ihn ohne Haken', async () => {
+    await vorbereiten()
+    const neu: Klasse = neueKlasse({ bezeichnung: '9b', fach: 'Biologie', jahrgang: '' })
+    await speichereKlasse(neu)
+    await speichereKlasse(neueKlasse({ bezeichnung: '9c', fach: 'Sport', jahrgang: '9' }))
+    zeige()
+    const abschnitt = (await screen.findByRole('heading', { name: 'Klassen ohne Jahresplan' })).closest('section')!
+    expect(within(abschnitt).getByText(/Plan von 9a Biologie \(2026\/27\) übernehmen/)).toBeInTheDocument()
+    expect(within(abschnitt).queryByText(/9c/)).toBeNull() // Sport: kein passender Plan
+    fireEvent.click(within(abschnitt).getByRole('button', { name: 'Plan für 9b Biologie übernehmen' }))
+    await waitFor(async () => expect((await ladeJahresplaene()).some((p) => p.klasseId === neu.id)).toBe(true))
+    const p = (await ladeJahresplaene()).find((x) => x.klasseId === neu.id)!
+    expect(p.reihen.map((r) => r.id)).toEqual(['r-a', 'r-b'])
+    expect(p.reihen.some((r) => r.erledigt?.some(Boolean))).toBe(false)
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Klassen ohne Jahresplan' })).toBeNull())
+    expect(await screen.findByText('Nur Klassen aus dem Notenbuch haben einen Stundenplan.')).toBeInTheDocument() // der neue Plan steht im Jahresband
+  })
+})

@@ -72,6 +72,22 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   iPad und ein Stichwort am PC gehen nicht verloren. Restrisiko: Ein noch nicht neu geladener alter App-Stand kennt
   Version 2 nicht und überspringt solche Pläne; nach dem Neuladen ist alles gleich.
 
+## Plan für eine neue Klasse (Z7, Wunsch der Lehrkraft vom 16.12.2026)
+- Anlass: „Wenn ich eine Klasse 8 neu eröffne – ist die Jahresplanung von Klasse 8 dann auch dort?“ Bisher nein: Ein
+  Plan gehört zu einer Klasse und einem Schuljahr und kam nur über die Datei oder beim Halbjahreswechsel (Nachfolger
+  im Notenbuch). Entscheidung der Lehrkraft: Vorschlag zum Übernehmen, nicht automatisch; Kalender weiter per Datei.
+- **Laufendes Schuljahr:** das, dessen Kalender heute umfasst; sonst das nächste (Sommerferien), sonst das letzte.
+- **Vorschlag** (`vorlagenFuer`): für jede nicht archivierte Klasse ohne Plan in diesem Schuljahr die Pläne anderer
+  Klassen mit gleichem Fach („Bio“ = „Biologie“) und gleichem Jahrgang (Feld „Jahrgang“, sonst aus der Bezeichnung:
+  „8b“ → 8, „Q1“ → 12, „Q2“ → 13; „12/13“ passt zu beiden), bei gA/eA in der Bezeichnung nur gleiches oder kein
+  Niveau. Zuerst Parallelklassen dieses Schuljahrs, dann frühere Jahre; Pläne ohne Reihen nicht.
+- **Wo:** oben auf der Seite Jahresplanung „Klassen ohne Jahresplan“: Klasse, Auswahl des Plans (bei mehreren),
+  „Übernehmen“. Im Zeitstrahl einer Klasse ohne Plan ein Hinweis darauf.
+- **Übernehmen** (`uebernehmeVorlage`): neuer Plan mit eigener Kennung; Reihen mit Stunden, Farben, KC, Stichworten
+  und Stunden der Bibliothek. Nicht übernommen: Haken, Protokoll (Ausfälle, Notizen), Sondertermine (Klausuren sind je
+  Klasse), Einfrieren, Beginn. Aus einem anderen Schuljahr auch keine Tage (frühester Beginn der Reihen, Ende).
+- Kein neues Format: der neue Plan ist ein gewöhnlicher Jahresplan Version 2 und wird wie jeder abgeglichen.
+
 ## „Nicht fertig“ (Z2, abgelöst durch Z6)
 - Nur am **heutigen** Termin einer Reihe (in der Karte des Zeitstrahls und in der Woche der Seite): Die Stunde wird
   beim nächsten Termin fortgesetzt. Die Reihe bekommt eine Stunde mehr; hinter der heutigen Stunde wird ein Eintrag
@@ -155,6 +171,9 @@ Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.
   `abhakDatum`, `ersteOffene`, `abgehakt`, `aktuelleReihe`, Umwandlung Version 1 → 2 in `kern/jahresplan.ts`; Liste
   in der Karte (`tafel/Zeitstrahl.tsx`), Haken auf der Seite. `Standwahl.tsx`, `setzeStand`, `verlaengere` entfernt.
   Tests `stand.test.ts`, `zeitstrahl.test.tsx`, `jahresplanung.test.tsx`, `jahresplan.test.ts`.
+- **Z7 – Plan für eine neue Klasse (umgesetzt 16.12.2026):** `jahrgangVon`, `vorlagenFuer`, `uebernehmeVorlage`,
+  `laufendesSchuljahr` in `kern/jahresplan.ts`; Abschnitt „Klassen ohne Jahresplan“ in `jahresplan/Jahresplanung.tsx`,
+  Hinweis in `tafel/Zeitstrahl.tsx`. Tests `vorlage.test.ts`, `jahresplanung.test.tsx`, `zeitstrahl.test.tsx`.
 - Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
   zu beurteilen.
 

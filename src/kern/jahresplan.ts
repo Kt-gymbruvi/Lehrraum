@@ -714,3 +714,79 @@ export function fuehrePlaeneZusammen(basis: Jahresplan | null, hier: Jahresplan,
 export function fuehreKalenderZusammen(basis: Kalender | null, hier: Kalender, dort: Kalender): Kalender {
   return waehle(basis ?? undefined, hier, dort, hier, !!basis)
 }
+
+// ---------- Plan für eine neue Klasse übernehmen (Z7) ----------
+/** Schuljahr für neue Pläne: das, dessen Kalender heute umfasst; sonst das nächste, sonst das letzte */
+export function laufendesSchuljahr(kalender: readonly Kalender[], heute: string): string | null {
+  const s = [...kalender].sort((a, b) => (a.von < b.von ? -1 : 1))
+  return (s.find((k) => k.von <= heute && heute <= k.bis) ?? s.find((k) => k.von > heute) ?? s[s.length - 1])?.schuljahr ?? null
+}
+type KlasseFuerVorlage = { id: string; bezeichnung: string; fach: string; jahrgang: string; archiviert: boolean }
+
+/** Jahrgang einer Klasse: Feld „Jahrgang“, sonst aus der Bezeichnung („8b“ → „8“, „Q1“ → „12“, „Q2“ → „13“) */
+export function jahrgangVon(k: Pick<KlasseFuerVorlage, 'bezeichnung' | 'jahrgang'>): string {
+  const j = k.jahrgang.trim()
+  if (j) return j
+  const b = k.bezeichnung.trim()
+  const q = /^q\s*([12])\b/i.exec(b)
+  if (q) return String(10 + Number(q[1]) + 1)
+  return /^(\d{1,2})(?!\d)/.exec(b)?.[1] ?? ''
+}
+const normFach = (f: string) => f.trim().toLocaleLowerCase('de')
+/** „Bio“ passt zu „Biologie“ (mindestens drei Buchstaben gleich am Anfang) */
+const gleichesFach = (a: string, b: string) => {
+  const x = normFach(a), y = normFach(b)
+  return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 3 && (x.startsWith(y) || y.startsWith(x))))
+}
+const gleicherJahrgang = (a: string, b: string) => {
+  const teile = (s: string) => s.split(/[/,\-–\s]+/).filter(Boolean)
+  const x = teile(a), y = teile(b)
+  return x.length > 0 && y.length > 0 && x.some((t) => y.includes(t))
+}
+const niveauAus = (bezeichnung: string): 'gA' | 'eA' | null => {
+  const m = /\b(gA|eA)\b/i.exec(bezeichnung)
+  return m ? (m[1].toLowerCase() === 'ga' ? 'gA' : 'eA') : null
+}
+
+/**
+ * Pläne, die eine Klasse ohne Plan im Schuljahr `schuljahr` übernehmen könnte: gleiches Fach, gleicher Jahrgang
+ * (und gleiches Niveau, wenn beide eins nennen), von einer anderen Klasse. Zuerst Parallelklassen dieses Schuljahrs,
+ * dann frühere Jahre; innerhalb eines Jahres zuerst gleiches Niveau, dann zuletzt geändert. Leer, wenn die Klasse schon einen Plan hat.
+ */
+export function vorlagenFuer(klasse: KlasseFuerVorlage, plaene: readonly Jahresplan[], schuljahr: string): Jahresplan[] {
+  if (klasse.archiviert || plaene.some((p) => p.klasseId === klasse.id && p.schuljahr === schuljahr)) return []
+  const jahrgang = jahrgangVon(klasse)
+  const niveau = niveauAus(klasse.bezeichnung)
+  if (!jahrgang || !klasse.fach.trim()) return []
+  return plaene
+    .filter((p) => p.klasseId !== klasse.id && p.schuljahr <= schuljahr && p.reihen.length > 0)
+    .filter((p) => gleichesFach(p.fach, klasse.fach) && gleicherJahrgang(p.jahrgang, jahrgang))
+    .filter((p) => !niveau || !p.niveau || p.niveau === niveau)
+    .sort((a, b) => {
+      if (a.schuljahr !== b.schuljahr) return a.schuljahr < b.schuljahr ? 1 : -1
+      const na = niveau && a.niveau === niveau ? 0 : 1, nb = niveau && b.niveau === niveau ? 0 : 1
+      if (na !== nb) return na - nb
+      return a.geaendertAm === b.geaendertAm ? 0 : a.geaendertAm < b.geaendertAm ? 1 : -1
+    })
+}
+
+/**
+ * Neuer Plan für `klasseId` im Schuljahr `schuljahr` aus einer Vorlage: Reihen mit Stunden, Stichworten, Stunden der
+ * Bibliothek und KC; ohne Haken, Notizen, Ausfälle, Klausurtermine und Einfrieren. Aus einem anderen Schuljahr
+ * entfallen alle Tage (frühester Beginn der Reihen, Beginn und Ende des Plans), weil sie dort nicht gelten.
+ */
+export function uebernehmeVorlage(vorlage: Jahresplan, klasseId: string, schuljahr: string, id: string, jetzt = new Date().toISOString()): Jahresplan {
+  const gleichesJahr = vorlage.schuljahr === schuljahr
+  const reihen = vorlage.reihen.map((r) => {
+    const { erledigt: _e, ab, ...rest } = r
+    return { ...rest, stichworte: [...r.stichworte], kc: [...r.kc], ...(r.bibliothek ? { bibliothek: [...r.bibliothek] } : {}), ...(gleichesJahr && ab ? { ab } : {}) }
+  })
+  const neu: Jahresplan = {
+    schema: JAHRESPLAN_SCHEMA, version: 2, id, schuljahr, klasseId,
+    fach: vorlage.fach, jahrgang: vorlage.jahrgang,
+    ...(vorlage.niveau ? { niveau: vorlage.niveau } : {}),
+    ...(gleichesJahr && vorlage.ende ? { ende: vorlage.ende } : {}),
+    reihen, sondertermine: [], protokoll: {}, geaendertAm: jetzt,
+  }
+  return neu
+}

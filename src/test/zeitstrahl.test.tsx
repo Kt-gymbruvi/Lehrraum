@@ -197,6 +197,13 @@ describe('Zeitstrahl – Streifen', () => {
     render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
     expect(await screen.findByText(/Kein Stundenplan aus dem Notenbuch/)).toBeInTheDocument()
   })
+  it('ohne Plan, aber mit passendem Plan einer Parallelklasse: Hinweis aufs Übernehmen (Z7)', async () => {
+    await vorbereiten(null)
+    await speichereKalender(kalender)
+    await speichereJahresplan(plan([reihe('r-a', 3)], { id: 'plan9b', klasseId: 'andere9b' }))
+    render(<Zeitstrahl klasse={klasse} beiStunde={() => undefined} />)
+    expect(await screen.findByText(/Den Plan einer passenden Klasse kannst du in der Jahresplanung übernehmen/)).toBeInTheDocument()
+  })
 })
 
 describe('Zeitstrahl – Knopf in der Tafel', () => {

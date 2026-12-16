@@ -3,6 +3,12 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Plan für eine neue Klasse übernehmen (SPEC-zeitstrahl, Z7)
+- **Vorschlag statt Automatik (Lehrkraft):** Bei mehreren passenden Plänen (Parallelklasse, Vorjahr, gA/eA) müsste Lehrraum raten; ein Tipp ist billig.
+- **Kopie, keine Verknüpfung:** Jede Klasse hat ihren eigenen Plan und Fortschritt; Änderungen an der Vorlage wirken nicht nach. Haken, Notizen und Klausurtermine sind klassenbezogen und bleiben weg, Tage aus einem anderen Schuljahr auch.
+- **Zuordnung über Fach und Jahrgang,** der Jahrgang notfalls aus der Bezeichnung – Klassen aus dem Notenbuch haben das Feld oft leer.
+- Kalender neuer Schuljahre weiter nur per Datei (Wahl der Lehrkraft).
+
 ## 2026-12-16 – Stunden abhaken statt „Wir sind bei …“ (SPEC-zeitstrahl, Z6)
 - **Die Lehrkraft hakt Stunden ab; die erste offene ist aktuell (Lehrkraft, nach Z4: „ist Mist“).** Der Fortschritt hängt nicht mehr am Kalender (vergangene Termine galten automatisch als gehalten), sondern an Haken je Stunde der Reihe. Das ersetzt „Wir sind bei …“ (Z4) und „Nicht fertig“ (Z2): Was nicht abgehakt ist, kommt beim nächsten Termin wieder.
 - **Haken mit Tag:** Damit zeigt der Zeitstrahl im Rückblick, was an welchem Tag lief, und der heute abgehakte Termin bleibt stehen, statt dass die Karte nach dem Haken eine Stunde weiterspringt. Nachträgliches Abhaken vieler Stunden an einem Tag zeigt die letzte und verschiebt nichts.

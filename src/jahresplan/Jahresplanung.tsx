@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { PALETTE } from '../kern/farben.ts'
 import {
-  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, stand, verschiebeReihe, wochen,
+  abgehakt, abhakDatum, aendereReihe, entferneReihe, ersteOffene, hakeAb, markiere, nachDateiname, verknuepfeStunden, setzeStunde, montagVon, neueReihe, notiere, plusTage, laufendesSchuljahr, stand, uebernehmeVorlage, verschiebeReihe, vorlagenFuer, wochen,
   type Jahresplan, type Reihe, type Zuteilung,
 } from '../kern/jahresplan.ts'
 import { klassenName, type Klasse } from '../kern/klassen.ts'
@@ -14,7 +14,7 @@ import { gleicheAb } from '../speicher/abgleich.ts'
 import { geordnet, type BibStunde } from '../kern/bibliothek.ts'
 import { ladeBibliothekLokal, ladeKlassen } from '../speicher/datenbank.ts'
 import {
-  ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
+  ladeAlleKalender, ladeAusNotenbuch, ladeJahresplaene, leseEinspielDatei, rechne, speichereJahresplan, spieleEin, spieleReiheEin,
   type AusNotenbuch, type Einspielergebnis, type Einspielung, type Wochenstand,
 } from '../speicher/jahresplan.ts'
 import { gleicheJahresplanAb, type JahresplanAbgleich } from '../speicher/jahresplanabgleich.ts'
@@ -36,9 +36,13 @@ const tag = (d: string) => TAGE[new Date(d + 'T12:00:00').getDay()]
 const platzName = (p: number) => `${2 * p + 1}./${2 * p + 2}.`
 
 type Eintrag = { plan: Jahresplan; klasse?: Klasse; rechnung: Wochenstand | null }
+/** Klasse ohne Plan im laufenden Schuljahr, für die es passende Pläne zum Übernehmen gibt (Z7) */
+type Angebot = { klasse: Klasse; schuljahr: string; vorlagen: { plan: Jahresplan; name: string }[] }
+
 
 export default function Jahresplanung() {
   const [eintraege, setEintraege] = useState<Eintrag[] | null>(null)
+  const [angebote, setAngebote] = useState<Angebot[]>([])
   const [nb, setNb] = useState<AusNotenbuch | null>(null)
   const [fehler, setFehler] = useState('')
   const [heute] = useState(heuteISO)
@@ -82,7 +86,7 @@ export default function Jahresplanung() {
 
   async function ladenJetzt() {
     try {
-      const [klassen, plaene, aus] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch()])
+      const [klassen, plaene, aus, kalender] = await Promise.all([ladeKlassen(), ladeJahresplaene(), ladeAusNotenbuch(), ladeAlleKalender()])
       const liste: Eintrag[] = []
       for (const p of plaene) {
         if (!lebt.current) return // Seite verlassen: nichts mehr rechnen und einfrieren
@@ -91,6 +95,12 @@ export default function Jahresplanung() {
       }
       liste.sort((a, b) => (a.klasse ? klassenName(a.klasse) : '').localeCompare(b.klasse ? klassenName(b.klasse) : '', 'de', { numeric: true }))
       setEintraege(liste)
+      const schuljahr = laufendesSchuljahr(kalender, heute)
+      const name = (id: string) => { const k = klassen.find((x) => x.id === id); return k ? klassenName(k) : 'frühere Klasse' }
+      setAngebote(schuljahr ? klassen
+        .map((k) => ({ klasse: k, schuljahr, vorlagen: vorlagenFuer(k, plaene, schuljahr).map((p) => ({ plan: p, name: `${name(p.klasseId)} (${p.schuljahr})` })) }))
+        .filter((a) => a.vorlagen.length > 0)
+        .sort((a, b) => klassenName(a.klasse).localeCompare(klassenName(b.klasse), 'de', { numeric: true })) : [])
       setNb(aus)
       setBibliothek(geordnet((await ladeBibliothekLokal().catch(() => [])).filter((b) => !b.geloescht)))
     } catch {
@@ -116,6 +126,20 @@ export default function Jahresplanung() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [abgleich])
+
+  /** Neuer Plan für eine Klasse aus einer Vorlage (Z7): Reihen ja, Haken und Notizen nein */
+  function uebernimm(a: Angebot, vorlage: Jahresplan) {
+    return inReihe(async () => {
+      try {
+        if ((await ladeJahresplaene()).some((p) => p.klasseId === a.klasse.id && p.schuljahr === a.schuljahr)) return
+        await speichereJahresplan(uebernehmeVorlage(vorlage, a.klasse.id, a.schuljahr, neueId()))
+      } catch {
+        setFehler('Das Speichern hat nicht geklappt.')
+      }
+      await ladenJetzt()
+      baldAbgleichen()
+    })
+  }
 
   /** Ändert den gespeicherten Stand des Plans (nicht den angezeigten – der kann bei schnellen Tipps veraltet sein) */
   function aendere(id: string, aenderung: (p: Jahresplan) => Jahresplan) {
@@ -315,6 +339,15 @@ export default function Jahresplanung() {
           </section>
         )}
         {eintraege === null && !fehler && <p className="hinweis">Jahresplanung wird geladen …</p>}
+        {angebote.length > 0 && (
+          <section className="jp-neu" aria-labelledby="jp-neu-titel">
+            <h2 id="jp-neu-titel">Klassen ohne Jahresplan</h2>
+            <ul>
+              {angebote.map((a) => <Angebotszeile key={a.klasse.id} angebot={a} beiUebernehmen={(p) => void uebernimm(a, p)} />)}
+            </ul>
+            <p className="jp-neu-hinweis">Übernommen werden die Reihen mit Stunden, Stichworten und Stunden der Bibliothek – keine Haken, Notizen oder Klausurtermine.</p>
+          </section>
+        )}
         {eintraege && eintraege.length === 0 && (
           <p className="hinweis">
             Noch kein Jahresplan. Claude erzeugt ihn als Datei <code>jahresplan-2026-27.json</code> aus Arbeitsplan, Kerncurriculum, Ferien und Stundenplan – hier über „Datei
@@ -703,5 +736,28 @@ function Reihen({ e, heute, aendere, bibliothek }: { e: Eintrag; heute: string; 
       </button>
       {s && s.passtNicht.length > 0 && <p className="fehler">Nicht ganz untergebracht: {s.passtNicht.map((id) => p.reihen.find((r) => r.id === id)?.titel).join(', ')}.</p>}
     </details>
+  )
+}
+
+/** Eine Klasse ohne Plan: passende Pläne zur Wahl, „Übernehmen“ legt den neuen Plan an */
+function Angebotszeile({ angebot, beiUebernehmen }: { angebot: Angebot; beiUebernehmen: (p: Jahresplan) => void }) {
+  const [wahl, setWahl] = useState(0)
+  const name = klassenName(angebot.klasse)
+  const vorlage = angebot.vorlagen[Math.min(wahl, angebot.vorlagen.length - 1)]
+  return (
+    <li>
+      <span className="jp-neu-text">
+        <b>{name}</b>
+        {angebot.vorlagen.length === 1 ? ` – Plan von ${vorlage.name} übernehmen?` : ' – Plan übernehmen von'}
+      </span>
+      {angebot.vorlagen.length > 1 && (
+        <select aria-label={`Plan für ${name}`} value={wahl} onChange={(e) => setWahl(Number(e.target.value))}>
+          {angebot.vorlagen.map((v, i) => <option key={v.plan.id} value={i}>{v.name}</option>)}
+        </select>
+      )}
+      <button type="button" className="f-knopf haupt" aria-label={`Plan für ${name} übernehmen`} onClick={() => beiUebernehmen(vorlage.plan)}>
+        Übernehmen
+      </button>
+    </li>
   )
 }
