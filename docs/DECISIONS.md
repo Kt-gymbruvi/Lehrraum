@@ -7,7 +7,7 @@ Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/D
 - **Verhältnis statt fester Zahlen (Lehrkraft):** Lehrraum kennt die Termine jeder Klasse aus dem Stundenplan; die geschätzten Stunden der Vorlagen werden darauf gestreckt bzw. gestaucht. Feste Zahlen je Jahrgang wären bei jedem Stundenplanwechsel falsch.
 - **10 % Puffer** für Ausfälle, Klausuren, Projekttage; **nur das offene Ende** jeder Reihe wird angepasst – Abgehaktes ist Geschichte.
 - **Stichworte gehen nie verloren:** beim Stauchen zusammengelegt, beim Strecken verteilt (die Lehrkraft sieht, wo neue Stunden ohne Stichwort liegen).
-- **Automatisch nur bei Schulvorlagen,** bei Plänen anderer Klassen nicht (die sind schon echte Planung); sonst nur nach Rückfrage.
+- **Nur auf Knopfdruck mit Rückfrage (Lehrkraft):** zunächst war automatisches Anpassen beim Anlegen aus einer Schulvorlage gebaut. Anlass war Claudes falsche Angabe zu 10g2 (45 statt etwa 19 Termine, aus Testdaten). Mit den echten Zahlen passen die Vorlagen meist; deshalb kein automatisches Strecken.
 
 ## 2026-12-16 – Schulvorlagen aus den Curricula (SPEC-zeitstrahl, Z8)
 - **Eigene Art „Schulvorlage“ statt Pläne ohne Klasse:** Ein Plan gehört immer zu Klasse und Schuljahr; Vorlagen als Schein-Pläne hätten überall Sonderfälle gebraucht (Jahresband, Zeitstrahl, Nachfolger).

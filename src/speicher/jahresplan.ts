@@ -61,10 +61,7 @@ export async function legePlaeneAusVorlagenAn(heute: string): Promise<number> {
   const nachfolger = new Set(Object.keys(nb.vorgaenger))
   const ohneVorgaenger = klassen.filter((k) => !(k.herkunft && nachfolger.has(k.herkunft.notenbuch)))
   const neu = automatischePlaene(ohneVorgaenger, plaene, vorlagen, kalender, heute)
-  for (const p of neu) {
-    await speichereJahresplan(p)
-    await passePlanAn(p.id, heute) // Stunden der Vorlage auf die Termine der Klasse strecken bzw. stauchen
-  }
+  for (const p of neu) await speichereJahresplan(p)
   return neu.length
 }
 
@@ -215,3 +212,4 @@ export async function rechne(plan: Jahresplan, heute: string, klasse?: Klasse): 
 export async function spieleVorlagenEin(e: Vorlageneinspielung, jetzt = new Date().toISOString()): Promise<void> {
   for (const v of e.vorlagen) await speichereSchulvorlage({ ...v, geaendertAm: jetzt })
 }
+

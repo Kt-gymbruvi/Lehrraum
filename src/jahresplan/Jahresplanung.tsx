@@ -145,7 +145,6 @@ export default function Jahresplanung() {
         const kal = vorlage && !vorlage.klasseId ? await ladeKalender(a.schuljahr) : null
         if (kal && heute > kal.von && heute <= kal.bis) neu = { ...neu, beginn: heute }
         await speichereJahresplan(neu)
-        if (kal) await passePlanAn(neu.id, heute) // Stunden der Schulvorlage auf die Termine der Klasse anpassen
       } catch {
         setFehler('Das Speichern hat nicht geklappt.')
       }
@@ -154,17 +153,15 @@ export default function Jahresplanung() {
     })
   }
 
-  /** Plan ohne Reihen aus einer Vorlage füllen; Schulvorlage: mitten im Schuljahr ab heute und an die Termine angepasst */
+  /** Plan ohne Reihen aus einer Vorlage füllen; Schulvorlage mitten im Schuljahr: ab heute */
   function fuellen(id: string, v: Jahresplan) {
     return inReihe(async () => {
       setFehler('')
       try {
         const aktuell = (await ladeJahresplaene()).find((x) => x.id === id)
         if (aktuell) {
-          const schulvorlage = !v.klasseId
-          const kal = schulvorlage ? await ladeKalender(aktuell.schuljahr) : null
+          const kal = !v.klasseId ? await ladeKalender(aktuell.schuljahr) : null
           await speichereJahresplan(fuelleLeerenPlan(aktuell, v, kal && heute > kal.von && heute <= kal.bis ? heute : null))
-          if (schulvorlage) await passePlanAn(id, heute)
         }
       } catch {
         setFehler('Das Speichern hat nicht geklappt.')

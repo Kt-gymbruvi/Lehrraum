@@ -303,7 +303,7 @@ describe('Jahresplanung – an Termine anpassen', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'An Termine anpassen …' })).toBeNull())
   })
 
-  it('ein automatisch angelegter Plan aus einer Schulvorlage passt sich gleich an die Termine an', async () => {
+  it('ein automatisch angelegter Plan aus einer Schulvorlage behält die Stunden der Vorlage (Anpassen nur auf Knopfdruck)', async () => {
     await vorbereiten(false)
     await speichereKalender(kalender)
     await speichereSchulvorlage({
@@ -313,7 +313,7 @@ describe('Jahresplanung – an Termine anpassen', () => {
     expect(await legePlaeneAusVorlagenAn('2027-01-18')).toBe(1)
     const p = (await ladeJahresplaene()).find((x) => x.klasseId === klasse.id)!
     expect(p).toMatchObject({ beginn: '2027-01-18' })
-    expect(p.reihen.map((r) => r.stunden)).toEqual([7, 6])
+    expect(p.reihen.map((r) => r.stunden)).toEqual([5, 4])
   })
 })
 
