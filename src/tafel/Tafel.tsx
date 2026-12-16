@@ -51,6 +51,7 @@ import { entpacke, fuerTafel, istStunde, MAX_STUNDE_BYTES, packe, STUNDE_ENDUNG,
 import { FORMAT_NAME } from '../kern/blatt.ts'
 import { Zoomwahl } from './Zoomwahl.tsx'
 import { Unterrichtwahl } from './Unterrichtwahl.tsx'
+import { Zeitstrahl } from './Zeitstrahl.tsx'
 import { imNeuenTab, neuerTab, praesentationStarten, quizStarten } from './starten.ts'
 import { fehlerText, istAngemeldet } from '../speicher/server.ts'
 import { neuerStartknopf, umverknuepft, zielName, type Startzusatz } from '../kern/startknopf.ts'
@@ -909,6 +910,25 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       return neu
     })
   const [freigabeOffen, setFreigabeOffen] = useState(false) // „Mitmachen“ (Schülerseiten per QR-Code)
+  // Zeitstrahl der Jahresplanung (SPEC-zeitstrahl): je Klasse gemerkt, nur auf diesem Gerät (Ansicht, nicht abgeglichen)
+  const zeitstrahlSchluessel = klasseId ? `lehrraum-zeitstrahl:${klasseId}` : ''
+  const [zeitstrahlOffen, setZeitstrahlOffen] = useState(() => {
+    try {
+      return !!zeitstrahlSchluessel && localStorage.getItem(zeitstrahlSchluessel) === '1'
+    } catch {
+      return false
+    }
+  })
+  function schalteZeitstrahl() {
+    const neu = !zeitstrahlOffen
+    setZeitstrahlOffen(neu)
+    try {
+      if (neu) localStorage.setItem(zeitstrahlSchluessel, '1')
+      else localStorage.removeItem(zeitstrahlSchluessel)
+    } catch {
+      /* ohne localStorage nur für diese Sitzung */
+    }
+  }
   // ---------- Bühne (Präsentieren): dunkle Umgebung, großes Blatt, nur Stift, Radierer und Laser ----------
   // Nur Ansicht: nichts wird gespeichert. Wo möglich im Vollbild; wer das Vollbild verlässt (Esc), verlässt die Bühne.
   const [buehne, setBuehne] = useState(false)
@@ -1783,6 +1803,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           )}
           {!schueler && <Unterrichtwahl klassenName={klasse ? klassenName(klasse) : undefined} klasseId={startKlasse} beiAufTafel={legeStartknopf} knopf={knopfAllein} />}
           {!schueler && klasseId && klasse && (
+            <button type="button" className="kopf-knopf" aria-label="Jahresplan" aria-pressed={zeitstrahlOffen} title={zeitstrahlOffen ? 'Zeitstrahl der Jahresplanung ausblenden' : 'Zeitstrahl der Jahresplanung einblenden: wo die Klasse gerade steht'} onClick={schalteZeitstrahl}>
+              <Symbol name="zeitstrahl" />
+            </button>
+          )}
+          {!schueler && klasseId && klasse && (
             <button type="button" className="kopf-haupt" aria-label="Mitmachen freigeben" title="Die Klasse schreibt auf eigenen Seiten mit: QR-Code zeigen, Seiten ansehen und übernehmen" onClick={() => setFreigabeOffen(true)}>
               <Symbol name="mitmachen" />
               <span>Mitmachen</span>
@@ -1796,6 +1821,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         </div>
       </header>
       )}
+      {!schueler && !buehne && klasseId && klasse && zeitstrahlOffen && <Zeitstrahl klasse={klasse} beiStunde={ausBibliothekEinfuegen} />}
       <div className={'tafel-mitte' + (format === 'unendlich' ? ' unendlich' : '') + (leistenZu.links ? ' links-zu' : '') + (leistenZu.rechts ? ' rechts-zu' : '')}>
         <Werkzeugleiste {...leistenWerte} buehne={buehne} beiBuehneEnde={verlasseBuehne} beiZurueck={zurueck} kannZurueck={verlauf.zurueck.length > 0 || seitenSchritte.current.zurueck.length > 0} />
         <div className="tafel-spalte">

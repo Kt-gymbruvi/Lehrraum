@@ -3,6 +3,14 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-16 – Zeitstrahl an der Tafel (SPEC-zeitstrahl, Z1)
+- **Jahresplanung an der Tafel statt nur auf eigener Seite (Lehrkraft):** Streifen per Knopf „Jahresplan“ in der Tafel einer Klasse; die Seite „Jahresplanung“ bleibt die Werkstatt (Reihen, Stunden, Einspielen). Grund: Die Planung soll im Unterricht sichtbar sein.
+- **Notizen nur nach einem Tipp (Lehrkraft):** Die Tafel ist das Beamerbild; Reihen und Stichworte dürfen Schüler sehen, Notizen nicht ungefragt.
+- **Streifen im Fluss statt darübergelegt:** Das Blatt wird etwa 72 px kleiner; darübergelegt hätte er Werkzeugkapsel und Blattrand verdeckt. Bei „Präsentieren“ nie.
+- **Kästchen 44 px statt 56 px:** Ein Schuljahr mit zwei Terminen je Woche hat rund 70 Kästchen; bei 56 px wäre kaum ein Monat auf einmal zu sehen. 44 px gilt schon für die Griffe der Auswahl.
+- **Rollen des Browsers statt eigenem Schwung:** am iPad hat das Rollen Schwung und Gummiband vom System; eigener Code wäre hier nur doppelt.
+- **Offen/zu je Klasse im `localStorage`** (`lehrraum-zeitstrahl:<Klasse>`), nur eine Ansichtseinstellung, wird nie gesendet.
+
 ## 2026-12-15 – Jahresplanung Etappe J5: Reihenplanung übernehmen
 - **Beides (Lehrkraft):** Stichworte je Stunde auf der Seite bearbeiten **und** eine Reihe als Datei einspielen. Grund: Kleine Korrekturen gehen direkt, eine ausgearbeitete Reihenplanung (z. B. von Claude aus einem Entwurf) ersetzt nur diese Reihe statt den ganzen Klassenplan.
 - **Je Stunde nur Stichwort plus Verweis auf eine Stunde der Bibliothek (Lehrkraft)**, kein eigener Stundenentwurf im Jahresplan: Material liegt schon in der Bibliothek; doppelte Ablage vermeiden.

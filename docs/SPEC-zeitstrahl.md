@@ -1,0 +1,78 @@
+# SPEC: Zeitstrahl der Jahresplanung an der Tafel (freigegeben 16.12.2026)
+
+Wunsch der Lehrkraft: In jeder Klassentafel lässt sich per Knopf eine Zeile mit der Jahresplanung einblenden – ein
+Zeitstrahl von links nach rechts, auf dem zu sehen ist, in welcher Doppelstunde man gerade steht. Dazu der Abgleich der
+Jahresplanung zwischen den Geräten (bisher J3). Grundlage: `SPEC-jahresplanung.md` (Modell, Termine, Einfrieren).
+
+## Entscheidungen der Lehrkraft (16.12.2026)
+1. **Am Beamer** dauerhaft sichtbar: Reihen, Ferien, „Du bist hier“, Stichwort der Stunde. **Notizen nur nach einem
+   Tipp** auf die Doppelstunde (Schüler lesen mit).
+2. **Aktionen am Zeitstrahl:** verknüpfte Bibliotheksstunde auf die Tafel; „Fällt aus“ / „Nicht fertig“. Alles
+   andere (Stundenkonten, Reihenfolge, Stichworte, Einspielen) bleibt auf der Seite „Jahresplanung“.
+3. **Position:** oben, unter der Kopfzeile; Knopf zum Ein-/Ausblenden in der Kopfzeile.
+4. **Zeitstrahl und Abgleich zusammen**, in Etappen nacheinander, veröffentlicht erst nach Zustimmung.
+
+## Aussehen und Verhalten
+- Nur in der **Tafel einer Klasse** (die freie Tafel hat keinen Plan), nicht im Schülermodus, ausgeblendet bei
+  „Präsentieren“. Knopf „Jahresplan“ (eigenes Symbol) in der Kopfzeile, nur wenn die Tafel zu einer Klasse gehört.
+  Ob der Streifen offen ist, merkt sich die Tafel je Klasse (Ansichtszustand, wird nicht abgeglichen).
+- **Streifen** als Glasleiste wie die übrigen Leisten, etwa 72 px hoch, volle Breite unter der Kopfzeile. Umgesetzt
+  (Z1): Der Streifen steht im Fluss, das Blatt wird entsprechend kleiner – darüber gelegt hätte er Kapsel und
+  Blattrand verdeckt.
+- **Inhalt von links nach rechts:** jede Doppelstunde ein Kästchen in der Farbe ihrer Reihe; Ferien als schmale graue
+  Lücke mit Namen; ausgefallene Termine schraffiert; Reserve gestrichelt; Monatsnamen klein darüber. Reihentitel über
+  dem Abschnitt, solange Platz ist.
+- **„Du bist hier“:** die heutige bzw. nächste Doppelstunde mit Ring in Orange (Fokusfarbe) und Text
+  „Ernährung · Stunde 3/4 · Enzyme“. Beim Öffnen steht der Streifen so, dass „heute“ sichtbar ist (etwa ein Drittel von
+  links). Waagerecht wischen mit dem eigenen Rollen des Browsers (am iPad mit Schwung und Gummiband wie im System),
+  Mausrad senkrecht rollt waagerecht. Kästchen 44 × 44 px (Trefferfläche wie die Griffe der Auswahl; bei 56 px wäre
+  ein Schuljahr kaum zu überblicken), Nummer der Stunde in der Reihe, Monatsname im ersten Kästchen eines Monats.
+- **Tipp auf eine Doppelstunde** öffnet darunter eine kleine Karte: Datum, Uhrzeit, Reihe n/m, Stichwort, Notiz (nur
+  hier), verknüpfte Bibliotheksstunde. Knöpfe (mind. 56 px):
+  - **„Auf die Tafel“** – fügt die verknüpfte Stunde als neue Seiten ein (wie „Bibliothek“ → Einfügen, also
+    rückgängig zu machen); fehlt sie auf dem Gerät, Hinweis statt Knopf.
+  - **„Fällt aus“ / „Findet statt“** – nur heute und künftig (wie auf der Seite); alles rückt nach.
+  - **„Nicht fertig“** – nur für den heutigen Termin: siehe unten.
+  - „Jahresplanung öffnen“ (Seite `#/jahresplan`).
+- **Ohne Plan / ohne Stundenplan:** Streifen mit einem Satz („Für diese Klasse gibt es noch keinen Jahresplan.“ bzw.
+  „Kein Stundenplan aus dem Notenbuch – in ‚Meine Klassen‘ abgleichen.“) und Link zur Jahresplanung.
+- Bewegung reduzieren, weniger Transparenz, mehr Kontrast, hell/dunkel wie die übrige Tafel. Bedienbar mit Maus,
+  Finger und Stift; die aufliegende Hand schließt die Karte nicht (`handballen.ts`).
+- Der Streifen verändert die Tafel nie selbst – nur „Auf die Tafel“ fügt Seiten ein, als Befehl über `befehle.ts`.
+
+## „Nicht fertig“
+- Am heutigen Termin: Die Stunde wird beim nächsten Termin wiederholt. Umsetzung im Modell: die Reihe bekommt eine
+  Stunde mehr; an der Stelle nach der heutigen Stunde wird ein Eintrag eingeschoben (Stichwort „<Stichwort>
+  (Fortsetzung)“, gleiche Bibliotheksstunde). Alles Folgende rückt nach, die Reserve wird kleiner.
+- Im Protokoll des Termins steht `verlaengert: true`, damit der Knopf heute „Doch fertig“ heißt und es sich zurücknehmen
+  lässt (Stunde und eingeschobener Eintrag wieder weg). Ab morgen ist der Termin eingefroren.
+- Formatänderung: optionales Feld `verlaengert` im Protokolleintrag, weiter Version 1 (wie `beginn`/`ende`,
+  `bibliothek`): alte Pläne bedeuten dasselbe; ein älterer App-Stand verwirft nur das Feld.
+
+## Abgleich zwischen den Geräten
+- Wie die Bibliothek: je Jahresplan eine Zeile `k-jahresplan-<Kennung>` und je Schuljahr `k-kalender-<JJJJ-JJ>` in
+  `lr_tafeln`, verschlüsselt mit dem Tafel-Schlüssel aus dem Klassen-Tresor. Passt zur bestehenden Prüfung der
+  Spalte (`^k-[0-9a-z-]{4,64}$`) – **keine neue Migration**. Kennungen von Plänen werden dafür auf `[0-9a-z-]` geprüft
+  (bisherige erfüllen das).
+- **Zuletzt geändert gilt** (`geaendertAm`), gelöschte Pläne als Grabstein. Stundenpläne und Vorgänger liest jedes
+  Gerät selbst aus dem Notenbuch-Auszug – sie werden nicht abgeglichen.
+- Risiko: Ändert man denselben Plan auf zwei Geräten, bevor sie sich abgleichen, gewinnt die spätere Änderung ganz.
+  Für einen Ausfall am iPad im Unterricht und Reihenarbeit am PC zu Hause unkritisch; als Grenze dokumentiert.
+- Abgleich beim Öffnen von Tafel und Jahresplanung und nach Änderungen (gebündelt), nur mit Anmeldung und
+  Notenbuch-Passwort auf dem Gerät. Ohne beides bleibt alles wie bisher auf dem Gerät.
+- Die Kopfzeile der Seite „Jahresplanung“ zeigt den Stand wie „Meine Klassen“ statt „Nur auf diesem Gerät“.
+
+## Etappen
+- **Z1 – Zeitstrahl ansehen (umgesetzt 16.12.2026):** Logik in `kern/zeitstrahl.ts` (Kästchen, Ferienlücken, Monate, Position „heute“ aus
+  `termine`/`verteile`), Komponente `tafel/Zeitstrahl.tsx`, Knopf in der Kopfzeile, Karte mit „Auf die Tafel“ und
+  „Fällt aus“. Tests in `src/test/`.
+- **Z2 – „Nicht fertig“:** `verlaengere`/`nimmVerlaengerungZurueck` in `kern/jahresplan.ts`, Knopf in Karte und auf der
+  Seite (Woche). Tests.
+- **Z3 – Abgleich:** `speicher/jahresplanabgleich.ts` nach dem Muster von `speicher/bibliothek.ts`, Tests mit dem
+  ersetzten `server.ts`.
+- Nach jeder Etappe `npm test`, `npm run build`, Ansicht im Browser; Wischen und Tippen mit Finger/Stift nur am Gerät
+  zu beurteilen.
+
+## Nicht Teil dieser SPEC
+- Thema der Stunde auf der Startseite (später, eigener Leser im Startseiten-Repo).
+- Klausuren in der Woche eintragen, Kalender auf der Seite bearbeiten, Einfügen statt Datei (Vorschläge vom 16.12.).
