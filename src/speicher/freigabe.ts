@@ -1,7 +1,7 @@
 // Freigabe einer Klasse für Schülerseiten, Seite der Lehrkraft: starten, wiederfinden, Seiten der Schüler abrufen.
 // Alles Verschlüsselte wird hier auf dem Gerät ver- und entschlüsselt; der Server sieht nur Code, Zeit und Platzkennungen.
 import {
-  MAX_VORLAGE_BILDER, VORLAGE_PLATZ, abstimmenNachSammeln, endeMindestens, bildTyp, mitmachenAdresse, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, oeffneSitzung, pruefeFreigabeMerk, sitzungsSchluessel, verschluesseleBild, verschluesseleSitzung, zeitraum,
+  MAX_BILD_BYTES, MAX_VORLAGE_BILDER, VORLAGE_PLATZ, abstimmenNachSammeln, endeMindestens, bildTyp, mitmachenAdresse, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, oeffneSitzung, pruefeFreigabeMerk, sitzungsSchluessel, verschluesseleBild, verschluesseleSitzung, zeitraum,
   type FreigabeMerk, type Meldung, type Sitzungsdaten,
 } from '../kern/sitzung.ts'
 import type { Schueler } from '../kern/klassen.ts'
@@ -64,7 +64,13 @@ export async function starteFreigabe(klasseId: string, klasse: string, schueler:
   for (const id of dateiIds) {
     const blob = await ladeDatei(id)
     if (!blob) throw new Error('Ein Bild des Aufgabenblatts ist auf diesem Gerät nicht verfügbar.')
-    bilder.push({ id, ...(await verschluesseleBild(schluessel, VORLAGE_PLATZ, id, await bytesVon(blob))) })
+    // zu große Bilder (z. B. PDF-Seiten in hoher Auflösung) nur für die Schüler verkleinern – auf der Tafel bleiben sie, wie sie sind
+    let bytes = await bytesVon(blob)
+    if (bytes.byteLength > MAX_BILD_BYTES) {
+      const { verkleinereFuerFreigabe } = await import('../tafel/bilder.ts')
+      bytes = await bytesVon(await verkleinereFuerFreigabe(blob, MAX_BILD_BYTES))
+    }
+    bilder.push({ id, ...(await verschluesseleBild(schluessel, VORLAGE_PLATZ, id, bytes)) })
   }
   const z = zeitraum(new Date(), minuten)
   const box = await verschluesseleSitzung(schluessel, daten)

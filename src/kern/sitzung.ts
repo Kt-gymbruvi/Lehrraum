@@ -305,6 +305,8 @@ export async function oeffneAbgabe(schluessel: CryptoKey, box: Box, platz: strin
 // ---------- Fotos ----------
 /** Obergrenze für ein verschlüsseltes Foto (Zeichen Base64); der Server prüft dasselbe */
 export const MAX_BILD_ZEICHEN = 2_500_000
+/** So viele Bytes darf ein Bild vor dem Verschlüsseln höchstens haben (Base64 macht aus 3 Bytes 4 Zeichen, dazu 16 Bytes Prüfsumme; mit Reserve) */
+export const MAX_BILD_BYTES = Math.floor((MAX_BILD_ZEICHEN / 4) * 3) - 16 - 50_000
 
 /** Bilder des Aufgabenblatts bzw. der verteilten Seiten: höchstens so viele je Freigabe, der Server prüft dasselbe (Migration 019: 12, Migration 021: 30) */
 export const MAX_VORLAGE_BILDER = 30

@@ -30,6 +30,35 @@ export async function speichereCanvas(canvas: HTMLCanvasElement, typ: 'image/png
 }
 
 /**
+ * Macht ein Bild für das Aufgabenblatt beim Mitmachen klein genug (höchstens `maxBytes`): JPEG auf weißem Grund, erst mit
+ * sinkender Güte, dann mit kürzerer Kante. Das Bild auf der Tafel bleibt unverändert; die Größe auf der Seite steht am
+ * Element, die Schüler sehen es also nur etwas weniger scharf. Wirft, wenn es auch so nicht passt.
+ */
+export async function verkleinereFuerFreigabe(blob: Blob, maxBytes: number): Promise<Blob> {
+  let bild: ImageBitmap
+  try {
+    bild = await createImageBitmap(blob)
+  } catch {
+    throw new Error('Ein Bild des Aufgabenblatts lässt sich nicht lesen.')
+  }
+  for (const kante of [2400, 1800, 1400, 1000]) {
+    const f = Math.min(1, kante / Math.max(bild.width, bild.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.max(1, Math.round(bild.width * f))
+    canvas.height = Math.max(1, Math.round(bild.height * f))
+    const ctx = canvas.getContext('2d')!
+    ctx.fillStyle = '#ffffff'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+    ctx.drawImage(bild, 0, 0, canvas.width, canvas.height)
+    for (const guete of [0.85, 0.7, 0.55]) {
+      const klein = await alsBlob(canvas, 'image/jpeg', guete)
+      if (klein.size <= maxBytes) return klein
+    }
+  }
+  throw new Error('Ein Bild des Aufgabenblatts ist zu groß, auch verkleinert. Wähle weniger oder kleinere Seiten.')
+}
+
+/**
  * Nimmt eine Bilddatei (Auswahl, Zwischenablage, Hineinziehen) entgegen und legt sie im Gerätespeicher ab.
  * Wirft einen Fehler mit deutscher Meldung, wenn die Datei kein lesbares Bild ist.
  */

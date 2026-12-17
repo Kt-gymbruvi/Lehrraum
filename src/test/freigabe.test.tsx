@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
 import { namenAusText, neueKlasse, type Klasse } from '../kern/klassen.ts'
 import { neueSeite, type Bild, type Seite, type Strich, type Text } from '../kern/modell.ts'
-import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleGruppenAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, type Sitzungsdaten } from '../kern/sitzung.ts'
+import { pruefeFreigabeMerk, platzZeilen, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleGruppenAbgabe, verschluesseleBild, oeffneBild, oeffneSitzung, VORLAGE_PLATZ, MAX_BILD_BYTES, type Sitzungsdaten } from '../kern/sitzung.ts'
 import { gemerkteFreigabe } from '../speicher/freigabe.ts'
 import { schuelerZettel, zettelSeite } from '../kern/sammeln.ts'
 import { stimmSeite, type Option } from '../kern/abstimmen.ts'
@@ -23,6 +23,12 @@ vi.mock('../speicher/dateien.ts', async (original) => ({
   legeDateiAb: async (id: string, daten: Blob) => void dateien.set(id, daten),
   ladeDatei: async (id: string) => dateien.get(id) ?? null,
   ladeDateiEintrag: async (id: string) => (dateien.has(id) ? { id, typ: 'image/jpeg', daten: dateien.get(id)! } : null),
+}))
+// zu große Bilder verkleinert im echten Browser `tafel/bilder.ts`; hier ein Ersatz, der die Aufrufe zählt
+const verkleinert = vi.hoisted(() => ({ aufrufe: 0 }))
+vi.mock('../tafel/bilder.ts', async (original) => ({
+  ...(await original<typeof import('../tafel/bilder.ts')>()),
+  verkleinereFuerFreigabe: async () => (verkleinert.aufrufe++, new Blob([new Uint8Array([0xff, 0xd8, 1, 2])], { type: 'image/jpeg' })),
 }))
 const lege = vi.fn()
 const setzeEnde = vi.fn()
@@ -720,6 +726,22 @@ describe('Freigabefenster: Bilder und PDF-Seiten im Aufgabenblatt', () => {
     expect(z.daten).not.toContain('CQgH')
     const daten = (await oeffneSitzung(key, { iv: lege.mock.calls[0][2], daten: lege.mock.calls[0][3] }))!
     expect(daten.vorlage?.hintergrund?.dateiId).toBe('cafe9012cd')
+  })
+
+  it('verkleinert zu große Bilder vor dem Mitschicken (z. B. PDF-Seiten in hoher Auflösung)', async () => {
+    const k = klasse()
+    verkleinert.aufrufe = 0
+    dateien.set('beef5678ab', new Blob([new Uint8Array(MAX_BILD_BYTES + 1)], { type: 'image/jpeg' })) // zu groß
+    dateien.set('cafe9012cd', new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47, 5])], { type: 'image/png' })) // passt
+    zeige(k, { seite: blatt })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByLabelText('Die gezeigte Seite als Aufgabenblatt mitschicken'))
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    expect(verkleinert.aufrufe).toBe(1)
+    const key = await sitzungsSchluessel(gemerkteFreigabe(k.id)!.schluessel)
+    expect([...(await oeffneBild(key, store.vorlage.get('beef5678ab')!, VORLAGE_PLATZ, 'beef5678ab'))!]).toEqual([0xff, 0xd8, 1, 2])
+    expect([...(await oeffneBild(key, store.vorlage.get('cafe9012cd')!, VORLAGE_PLATZ, 'cafe9012cd'))!]).toEqual([0x89, 0x50, 0x4e, 0x47, 5])
   })
 
   it('legt keine Freigabe an, wenn ein Bild des Blattes fehlt', async () => {
