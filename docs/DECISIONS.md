@@ -3,6 +3,14 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-17 – Mitmachen vorbereiten: Knopf „Zettel sammeln“, Quizzo/Klassenfunk-Knöpfe starten Mitmachen mit (SPEC-mitmachen-knoepfe)
+- **Eigener Knopf „Zettel sammeln“ (Lehrkraft):** fünfte Art des Start-Knopfs (`ziel: 'zettel'`) mit Frage, Zettel je Schüler, Namen ja/nein; ein Tipp startet Mitmachen sofort damit. Als Start-Knopf statt eigener Elementart, damit Verschieben, Rückgängig, Stunde/Bibliothek und „nie auf Schülerseiten“ ohne Zusatzcode gelten. Verworfen: vorbereiteter leerer Abschnitt, aus dem die Frage übernommen wird (weniger klar beim Antippen).
+- **Datenmodell Version 21**, damit ein Gerät mit Version 20 den Knopf nicht still verwirft.
+- **Quizzo-/Klassenfunk-Knopf startet Mitmachen mit, beides sofort (Lehrkraft):** Lobby im neuen Tab und Mitmachen-QR-Code auf der Tafel gleichzeitig. Verworfen: erst Mitmachen, Quiz mit zweitem Tipp. Der Schnellstart im Feld „Unterricht“ bleibt unverändert.
+- **Läuft schon ein Mitmachen, nur Hinweis (Lehrkraft)** – nie Schülerseiten durch einen Tipp verlieren. Verworfen: Rückfrage „beenden und neu“.
+- **In „Präsentieren“ beendet ein Tipp, der Mitmachen startet, die Bühne (Lehrkraft)**; verworfen: Fenster über der Bühne.
+- **Aussehen: gelbe Kachel mit Klebezettel (Lehrkraft)**; verworfen: dunkelgrün wie das Lernangebot.
+
 ## 2026-12-16 – Reihen an die Termine anpassen
 - **Verhältnis statt fester Zahlen (Lehrkraft):** Lehrraum kennt die Termine jeder Klasse aus dem Stundenplan; die geschätzten Stunden der Vorlagen werden darauf gestreckt bzw. gestaucht. Feste Zahlen je Jahrgang wären bei jedem Stundenplanwechsel falsch.
 - **10 % Puffer** für Ausfälle, Klausuren, Projekttage; **nur das offene Ende** jeder Reihe wird angepasst – Abgehaktes ist Geschichte.

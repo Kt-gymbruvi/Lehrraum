@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Mitmachen vorbereiten (SPEC-mitmachen-knoepfe) – Spezifikation freigegeben am 17.12.2026, noch nicht gebaut
+- **Etappe M1:** Start-Knopf „Zettel sammeln“ (Frage, Zettel je Schüler, Namen) – Tipp startet Mitmachen mit diesen Werten; **Datenmodell Version 21**.
+- **Etappe M2:** Quizzo-/Klassenfunk-Knöpfe starten in der Klassentafel Mitmachen mit, wenn noch keins läuft (Lobby im Tab und QR-Code auf der Tafel). Keine Formatänderung, keine Migration.
+- Nächster Schritt: M1 bauen.
+
 ## Jahresplanung (SPEC-jahresplanung) und Auszug „namen“ Version 2 (SPEC-auszug-namen-v2) – freigegeben am 15.12.2026
 - Variante B gewählt (Bereich in Lehrraum, Reihen mit Stundenkonto, Wochenansicht aus dem Notenbuch-Stundenplan, Nachrücken bei Ausfall). Erst Biologie Sek II und Sek I. Schuleigene Curricula gesichtet: kein Stundenumfang – Claude schätzt die Stundenkonten, die Lehrkraft korrigiert.
 - **Etappe N1 (Leser für Version 2) umgesetzt** (Zweig `claude/peaceful-ritchie-plprk5`, ebenso in der Startseite): neu `kern/stundenplan.ts` (`pruefeStundenplaene` für Version 1 und 2, `planAm`, `lerngruppeAm`, `isoWoche`); `pruefeNamensliste` nimmt Version 1 und 2 an und übernimmt `stufe`, `schuljahr`, `halbjahr`, `vorgaenger` (Abgleich der Klassen unverändert). Lehrraum speichert die Stundenpläne noch nicht – das kommt mit J1.
