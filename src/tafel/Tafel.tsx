@@ -4,7 +4,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Fensterebene, Schnellleiste } from '../fenster/Fensterebene.tsx'
 import { AbdeckEbene, ScheinwerferEbene } from '../fenster/Zeigen.tsx'
 import { neuesInstrument, type Instrument, type InstrumentArt } from '../kern/instrumente.ts'
-import { GANZ_ABGEDECKT, SCHEINWERFER_START, type Abdeckung, type Scheinwerfer } from '../kern/zeigen.ts'
+import { nurVorhandene, schalteAbdeckung, setzeAbdeckung, SCHEINWERFER_START, type Abdeckungen, type Scheinwerfer } from '../kern/zeigen.ts'
 import { einzufuegen, neueAblage, type Ablage } from '../kern/ablage.ts'
 import { eingefuegterText, KOPIE_HINWEIS, textZumEinfuegen, wasEinfuegen } from '../kern/einfuegen.ts'
 import type { Menuepunkt } from './Kontextmenue.tsx'
@@ -134,8 +134,9 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const [kamera, setKameraRoh] = useState<Kamera>({ x: 0, y: 0, zoom: 1 })
   const [format, setFormat] = useState<Format>('unendlich')
   const [fenster, setFenster] = useState<FensterZustand[]>([])
-  // Abdecken, Scheinwerfer und Geometrie-Werkzeuge: nur Ansicht, nie gespeichert, ändern die Tafel nicht
-  const [abdeckung, setAbdeckung] = useState<Abdeckung | null>(null)
+  // Abdecken, Scheinwerfer und Geometrie-Werkzeuge: nur Ansicht, nie gespeichert, ändern die Tafel nicht.
+  // Abdeckungen gelten je Seite (Kennung der Seite), der Scheinwerfer für die ganze Tafel.
+  const [abdeckungen, setAbdeckungen] = useState<Abdeckungen>({})
   const [scheinwerfer, setScheinwerfer] = useState<Scheinwerfer | null>(null)
   const [instrumente, setInstrumente] = useState<Instrument[]>([])
   // Geometrie gewählt: die Kapsel zeigt die Instrumente; geschrieben wird weiter mit Stift oder Textmarker
@@ -170,6 +171,9 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const hintergrundFuerAlle = useRef(false)
 
   const seite = buch.seiten[buch.nr] ?? LEER
+  const abdeckung = abdeckungen[seite.id] ?? null
+  // Abdeckungen gelöschter Seiten vergessen
+  useEffect(() => setAbdeckungen((a) => nurVorhandene(a, buch.seiten)), [buch.seiten])
   const verlauf = buch.verlaeufe[seite.id] ?? leererVerlauf()
   // Ausgewählt kann nur sein, was es auf der gezeigten Seite (noch) gibt
   const auswahl = auswahlRoh.filter((id) => seite.elemente.some((e) => e.id === id))
@@ -1907,7 +1911,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}
             {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} plus={gewaehlte.length === 1 && zeigtPlus(gewaehlte[0])} />}
-            {abdeckung && <AbdeckEbene wert={abdeckung} beiAendern={setAbdeckung} beiSchliessen={() => setAbdeckung(null)} />}
+            {abdeckung && <AbdeckEbene key={seite.id} wert={abdeckung} beiAendern={(a) => setAbdeckungen((alle) => setzeAbdeckung(alle, seite.id, a))} beiSchliessen={() => setAbdeckungen((alle) => setzeAbdeckung(alle, seite.id, null))} />}
             {scheinwerfer && <ScheinwerferEbene wert={scheinwerfer} beiAendern={setScheinwerfer} beiSchliessen={() => setScheinwerfer(null)} />}
             {!schueler && <Fensterebene fenster={fenster} beiAendern={setFenster} schueler={klasseId ? (klasse?.schueler ?? []) : null} beiText={schreibeText} />}
             {pruefen && <Pruefansicht elemente={seite.elemente.length} />}
@@ -2012,7 +2016,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           zeigen={{
             abdecken: abdeckung !== null,
             scheinwerfer: scheinwerfer !== null,
-            beiAbdecken: () => setAbdeckung((a) => (a ? null : GANZ_ABGEDECKT)),
+            beiAbdecken: () => setAbdeckungen((alle) => schalteAbdeckung(alle, seite.id)),
             beiScheinwerfer: () => setScheinwerfer((s) => (s ? null : SCHEINWERFER_START)),
           }}
           vorne={

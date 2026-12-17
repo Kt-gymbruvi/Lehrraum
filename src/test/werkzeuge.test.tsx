@@ -5,7 +5,7 @@ import { pruefeFenster, schalte } from '../kern/fenster.ts'
 import { AMPEL_START, farbeFuer, naechsteAmpel, pegel, ZURUECK_MS } from '../kern/geraeusch.ts'
 import { anKante, CM, fangeKante, folgeZweiFingern, INSTRUMENT_SKALA_MAX, INSTRUMENT_SKALA_MIN, kanten, klemmeRadius, LINEAL_BREITE, neuesInstrument, radiusAmGriff, radiusText, rasteWinkel, skaliereAmGriff, teilstriche, umriss, winkelText, ZIRKEL_MAX, ZIRKEL_MIN, zuLokal, zuTafelPunkt, type Instrument } from '../kern/instrumente.ts'
 import type { Strich } from '../kern/modell.ts'
-import { ABDECKUNG_MIN, begrenzeScheinwerfer, GANZ_ABGEDECKT, scheinwerferPfad, schiebeKante } from '../kern/zeigen.ts'
+import { ABDECKUNG_MIN, begrenzeScheinwerfer, GANZ_ABGEDECKT, nurVorhandene, schalteAbdeckung, scheinwerferPfad, schiebeKante, setzeAbdeckung } from '../kern/zeigen.ts'
 import { ladeLetzteTafel } from '../speicher/datenbank.ts'
 import Tafel from '../tafel/Tafel.tsx'
 import { vergissStift } from '../tafel/Zeichenflaeche.tsx'
@@ -80,6 +80,18 @@ describe('Abdecken und Scheinwerfer – Logik', () => {
     nahe(a.u, a.o + ABDECKUNG_MIN)
     expect(schiebeKante(GANZ_ABGEDECKT, 'l', -1).l).toBe(0)
     expect(schiebeKante(GANZ_ABGEDECKT, 'l', NaN)).toBe(GANZ_ABGEDECKT)
+  })
+
+  it('Abdeckungen gelten je Seite', () => {
+    let alle = schalteAbdeckung({}, 's1')
+    expect(alle).toEqual({ s1: GANZ_ABGEDECKT })
+    expect(alle.s2).toBeUndefined()
+    alle = setzeAbdeckung(alle, 's2', { l: 0, o: 0.5, r: 1, u: 1 })
+    alle = schalteAbdeckung(alle, 's1')
+    expect(alle).toEqual({ s2: { l: 0, o: 0.5, r: 1, u: 1 } })
+    expect(setzeAbdeckung(alle, 'x', null)).toBe(alle)
+    expect(nurVorhandene(alle, [{ id: 's2' }])).toBe(alle)
+    expect(nurVorhandene(alle, [{ id: 's1' }])).toEqual({})
   })
 
   it('Scheinwerfer bleibt auf der Fläche, mit Loch im dunklen Teil', () => {
@@ -313,6 +325,22 @@ describe('Abdecken, Scheinwerfer und Geometrie in der Tafel', () => {
     expect(screen.queryByRole('region', { name: 'Abdeckung' })).not.toBeInTheDocument()
     expect(knopf).toHaveAttribute('aria-pressed', 'false')
     expect((await ladeLetzteTafel())?.seiten[0].elemente ?? []).toEqual([])
+  })
+
+  it('Abdecken gilt je Seite: andere Seiten bleiben offen, die abgedeckte behält ihren Stand', async () => {
+    const nutzer = userEvent.setup()
+    render(<Tafel />)
+    await bereit()
+    const knopf = leiste().getByRole('button', { name: 'Abdecken' })
+    await nutzer.click(knopf)
+    fireEvent.keyDown(screen.getByRole('slider', { name: 'Abdeckung oben aufziehen' }), { key: 'ArrowDown', shiftKey: true })
+    await nutzer.click(screen.getByRole('button', { name: 'Neue Seite anlegen' }))
+    expect(screen.getByText('Seite 2 von 2')).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: 'Abdeckung' })).not.toBeInTheDocument()
+    expect(knopf).toHaveAttribute('aria-pressed', 'false')
+    await nutzer.click(screen.getByRole('button', { name: 'Vorige Seite' }))
+    expect(screen.getByRole('region', { name: 'Abdeckung' }).style.top).toBe('10%')
+    expect(knopf).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('Scheinwerfer ein- und ausschalten', async () => {

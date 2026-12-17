@@ -48,3 +48,30 @@ export function scheinwerferPfad(s: Scheinwerfer, b: number, h: number): string 
   const cy = s.y * h
   return `M0 0H${b}V${h}H0Z M${cx - s.r} ${cy}a${s.r} ${s.r} 0 1 0 ${2 * s.r} 0a${s.r} ${s.r} 0 1 0 ${-2 * s.r} 0Z`
 }
+
+/**
+ * Abdeckungen je Seite: Schlüssel ist die Kennung der Seite, damit die Abdeckung beim Verschieben
+ * der Seite mitgeht. Jede Seite wird für sich abgedeckt; ohne Eintrag ist sie offen.
+ */
+export type Abdeckungen = Readonly<Record<string, Abdeckung>>
+
+/** Setzt (oder entfernt mit `null`) die Abdeckung einer Seite */
+export function setzeAbdeckung(alle: Abdeckungen, seite: string, a: Abdeckung | null): Abdeckungen {
+  if (a) return { ...alle, [seite]: a }
+  if (!(seite in alle)) return alle
+  const rest = { ...alle }
+  delete rest[seite]
+  return rest
+}
+
+/** Schaltet die Abdeckung einer Seite um: offen → ganz abgedeckt, abgedeckt → offen */
+export const schalteAbdeckung = (alle: Abdeckungen, seite: string): Abdeckungen =>
+  setzeAbdeckung(alle, seite, alle[seite] ? null : GANZ_ABGEDECKT)
+
+/** Vergisst Abdeckungen von Seiten, die es nicht mehr gibt */
+export function nurVorhandene(alle: Abdeckungen, seiten: readonly { id: string }[]): Abdeckungen {
+  const ids = new Set(seiten.map((s) => s.id))
+  const keys = Object.keys(alle)
+  if (keys.every((k) => ids.has(k))) return alle
+  return Object.fromEntries(keys.filter((k) => ids.has(k)).map((k) => [k, alle[k]]))
+}
