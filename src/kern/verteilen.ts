@@ -102,8 +102,9 @@ export function zufaelligZuteilen(gruppen: readonly Gruppe[], plaetze: readonly 
   return gruppen.map((g, i) => ({ ...g, plaetze: teile[i] ?? [] }))
 }
 
-/** Gruppe eines Platzes bei Zuteilung durch die Lehrkraft; sonst null */
+/** Gruppe eines Platzes bei Zuteilung durch die Lehrkraft; gibt es nur eine Gruppe, gehört jeder Platz (auch Gäste) zu ihr; sonst null */
 export function gruppeVonPlatz(v: Verteilen, platz: string): Gruppe | null {
+  if (v.gruppen.length === 1) return v.gruppen[0]
   if (v.zuteilung !== 'lehrkraft') return null
   return v.gruppen.find((g) => g.plaetze.includes(platz)) ?? null
 }
@@ -129,8 +130,8 @@ export function seitenFuerSchueler(v: Verteilen, gruppeId: string, gespeichert: 
   return startSeitenDerGruppe(v, gruppeId).map((s) => da.get(s.id) ?? s)
 }
 
-/** Darf der Schüler seine Gruppe (noch) wählen? Bei Selbstwahl immer, sonst nur, wenn ihn die Lehrkraft keiner Gruppe gegeben hat (z. B. Gäste). */
-export const darfGruppeWaehlen = (v: Verteilen, platz: string): boolean => v.zuteilung === 'selbst' || !gruppeVonPlatz(v, platz)
+/** Darf der Schüler seine Gruppe (noch) wählen? Bei nur einer Gruppe nie; bei Selbstwahl immer, sonst nur, wenn ihn die Lehrkraft keiner Gruppe gegeben hat (z. B. Gäste). */
+export const darfGruppeWaehlen = (v: Verteilen, platz: string): boolean => v.gruppen.length > 1 && (v.zuteilung === 'selbst' || !gruppeVonPlatz(v, platz))
 
 /** Alle Dateien (Bilder, PDF-Seiten) der verteilten Seiten – sie gehen verschlüsselt mit der Freigabe */
 export const dateienVonVerteilen = (v: Verteilen): Set<string> => benutzteDateien(v.seiten)
@@ -201,6 +202,29 @@ export function pruefeVerteilen(roh: unknown, pruefeSeite: (roh: unknown) => Sei
   const benutzt = new Set(gruppen.flatMap((g) => g.seiten))
   return { zuteilung, seiten: seiten.filter((s) => benutzt.has(s.id)), gruppen }
 }
+
+// ---------- Mehrere Seiten für alle („Seite bearbeiten“ mit Seiten von–bis) ----------
+/** Kennung und Name der einen Gruppe, wenn alle Schüler dieselben Seiten bekommen */
+export const ALLE_ID = 'alle'
+export const ALLE_NAME = 'Alle'
+
+/** Seiten „von“ bis „bis“ (Zählung ab 1, beide eingeschlossen, auch vertauscht) – höchstens MAX_SEITEN_JE_GRUPPE */
+export function seitenBereich<T>(seiten: readonly T[], von: number, bis: number): T[] {
+  if (!seiten.length) return []
+  const fest = (n: number) => Math.min(seiten.length, Math.max(1, Math.floor(Number.isFinite(n) ? n : 1)))
+  const [a, b] = [fest(von), fest(bis)].sort((x, y) => x - y)
+  return seiten.slice(a - 1, Math.min(b, a - 1 + MAX_SEITEN_JE_GRUPPE))
+}
+
+/**
+ * Dieselben Seiten für alle Schüler: eine Verteilung mit genau einer Gruppe, zu der jeder Platz gehört (auch Gäste,
+ * siehe `gruppeVonPlatz`). So gilt dasselbe Format wie beim Verteilen an Gruppen (Sitzungsdaten und Abgabe Version 2).
+ */
+export const fuerAlle = (seiten: readonly Seite[]): Verteilen | null =>
+  seiten.length ? neueVerteilung('lehrkraft', seiten, [{ id: ALLE_ID, name: ALLE_NAME, seiten: seiten.slice(0, MAX_SEITEN_JE_GRUPPE).map((s) => s.id), plaetze: [] }]) : null
+
+/** Bekommen alle Schüler dieselben Seiten (nur eine Gruppe)? Dann zeigt die Oberfläche keine Gruppen. */
+export const istFuerAlle = (v: Verteilen | undefined | null): boolean => !!v && v.gruppen.length === 1
 
 /**
  * Übersicht der Lehrkraft: Plätze nach Gruppen geordnet, in der Reihenfolge der Gruppen. Es gilt die Gruppe der

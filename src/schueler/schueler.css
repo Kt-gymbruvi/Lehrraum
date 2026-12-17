@@ -535,7 +535,8 @@
 }
 .fg-gruppe-kopf input,
 .fg-zuteilung select,
-.fg-wechsel select {
+.fg-wechsel select,
+.fg-bereich select {
   min-height: 3.5rem;
   padding: 0 0.9rem;
   font: inherit;
@@ -574,6 +575,15 @@
 }
 .fg-zuteilung select {
   min-width: 9rem;
+}
+/* „Seite bearbeiten“: Aufgabenblatt mit Seiten von–bis */
+.fg-bereich label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fg-bereich select {
+  min-width: 5.5rem;
 }
 /* Übersicht nach Gruppen (Seiten an Gruppen verteilt) */
 .fg-gruppenteil {

@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { neueSeite, type Bild, type Seite, type Strich } from '../kern/modell.ts'
 import { VORLAGE_PLATZ, SITZUNG_VERSION_GRUPPEN, verschluesseleGruppenAbgabe, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, sitzungsSchluessel, verschluesseleAbgabe, verschluesseleBild, verschluesseleSitzung, type Sitzungsdaten } from '../kern/sitzung.ts'
 import Mitmachen from '../schueler/Mitmachen.tsx'
-import { neueGruppen, neueVerteilung, platzZuteilen, type Verteilen } from '../kern/verteilen.ts'
+import { fuerAlle, neueGruppen, neueVerteilung, platzZuteilen, type Verteilen } from '../kern/verteilen.ts'
 import { vergissStift } from '../tafel/Zeichenflaeche.tsx'
 
 const laden = vi.fn()
@@ -699,6 +699,18 @@ describe('Schülerseite: Seiten an Gruppen verteilt', () => {
     expect(screen.queryByText('In welcher Gruppe bist du?')).toBeNull()
     expect(screen.queryByRole('navigation', { name: 'Seiten deiner Gruppe' })).toBeNull() // Gruppe 2 hat nur eine Seite
     expect(screen.getByText(/Gruppe 2/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
+  })
+
+  it('gibt bei Seiten von–bis für alle jedem dieselben Seiten zum Blättern, ohne Gruppe', async () => {
+    const a = await sitzung({ verteilen: fuerAlle(pdf.slice(0, 2))! })
+    zeige(a)
+    await anmelden('Ben Berg')
+    await screen.findByTestId('zeichenflaeche')
+    expect(screen.queryByText('In welcher Gruppe bist du?')).toBeNull()
+    expect(screen.getByRole('navigation', { name: 'Deine Seiten' })).toBeInTheDocument()
+    expect(screen.getByRole('status', { name: 'Seite 1 von 2' })).toBeInTheDocument()
+    expect(screen.queryByText(/Alle/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Andere Gruppe' })).toBeNull()
   })
 

@@ -45,6 +45,9 @@ Stand: 11.12.2026 · freigegeben von der Lehrkraft (11.12.2026) · Etappen G1 bi
 | G3 ✓ | Freigabefenster: Art „Seiten verteilen“, Gruppen, Seitenwahl mit Vorschau, Zuordnung per Hand/zufällig |
 | G4 ✓ | Übersicht nach Gruppen, Übernehmen; Migration 021 für 30 Bilder (Quizzo) |
 
+## Nachtrag 17.12.2026: Seiten von–bis für alle
+Wunsch der Lehrkraft: bei „Seite bearbeiten“ selbst wählen, von welcher bis zu welcher Seite alle Schüler bekommen (z. B. ein PDF mit 3 Seiten). Umgesetzt als Verteilung mit **genau einer Gruppe** („Alle“, Kennung `alle`): jeder Platz gehört zu ihr, keine Gruppenwahl, Oberfläche ohne Gruppen. Grenzen wie oben (10 Seiten, 30 Bilder).
+
 ## Nicht in dieser Etappe
 - Gemeinsames Blatt einer Gruppe (Echtzeit-Zusammenarbeit).
 - Bereiche/Abschnitte einer Seite verteilen.

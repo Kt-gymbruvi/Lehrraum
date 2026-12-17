@@ -3,7 +3,7 @@ import { neueSeite, type Bild, type Strich } from '../kern/modell.ts'
 import {
   MAX_GRUPPEN, MAX_SEITEN_JE_GRUPPE, mitAnzahl, nachGruppen, neuAufteilen, umbenennen, bereinigeGruppenSeiten, darfGruppeWaehlen, seitenFuerSchueler, dateienVonVerteilen, gleichmaessigAufteilen, gruppeVonPlatz,
   neueGruppen, neueVerteilung, platzZuteilen, pruefeVerteilen, seiteUmschalten, seitenDerGruppe, startSeitenDerGruppe,
-  zufaelligZuteilen, type Gruppe, type Verteilen,
+  zufaelligZuteilen, type Gruppe, type Verteilen, fuerAlle, istFuerAlle, seitenBereich, ALLE_ID,
 } from '../kern/verteilen.ts'
 import {
   SITZUNG_VERSION, SITZUNG_VERSION_GRUPPEN, neueSitzungsdaten, neuerSitzungsSchluessel, oeffneAbgabe, oeffneSitzung,
@@ -241,5 +241,45 @@ describe('Sitzungsdaten und Abgaben mit Gruppen', () => {
     expect(a.version).toBe(SITZUNG_VERSION)
     expect(a.seite.id).toBe('p1')
     expect(a.seiten).toBeUndefined()
+  })
+})
+
+describe('Mehrere Seiten für alle (Seite bearbeiten, von–bis)', () => {
+  it('nimmt Seiten von–bis, auch vertauscht, begrenzt und höchstens MAX_SEITEN_JE_GRUPPE', () => {
+    expect(seitenBereich(ids, 2, 4)).toEqual(['p2', 'p3', 'p4'])
+    expect(seitenBereich(ids, 4, 2)).toEqual(['p2', 'p3', 'p4'])
+    expect(seitenBereich(ids, 3, 3)).toEqual(['p3'])
+    expect(seitenBereich(ids, 0, 99)).toHaveLength(MAX_SEITEN_JE_GRUPPE)
+    expect(seitenBereich(ids, Number.NaN, 2)).toEqual(['p1', 'p2'])
+    expect(seitenBereich([], 1, 3)).toEqual([])
+  })
+
+  it('macht eine Gruppe, zu der jeder Platz gehört – ohne Gruppenwahl', () => {
+    const v = fuerAlle(seiten.slice(0, 3))!
+    expect(v.gruppen).toHaveLength(1)
+    expect(v.gruppen[0].id).toBe(ALLE_ID)
+    expect(v.seiten.map((s) => s.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(istFuerAlle(v)).toBe(true)
+    expect(gruppeVonPlatz(v, 'irgendeinPlatz')?.id).toBe(ALLE_ID)
+    expect(darfGruppeWaehlen(v, 'irgendeinPlatz')).toBe(false)
+    expect(seitenFuerSchueler(v, ALLE_ID).map((s) => s.id)).toEqual(['p1', 'p2', 'p3'])
+    expect(fuerAlle([])).toBeNull()
+  })
+
+  it('übersteht Sitzungsdaten Version 2 und gibt jedem Platz (auch Gästen) die Seiten', async () => {
+    const d = neueSitzungsdaten('5a', schueler, undefined, 2, undefined, undefined, fuerAlle(seiten.slice(0, 2))!)
+    expect(d.version).toBe(SITZUNG_VERSION_GRUPPEN)
+    const v = d.verteilen!
+    for (const p of d.plaetze) expect(gruppeVonPlatz(v, p.platz)?.id).toBe(ALLE_ID)
+    const k = await sitzungsSchluessel(neuerSitzungsSchluessel())
+    const zurueck = await oeffneSitzung(k, await verschluesseleSitzung(k, d))
+    expect(istFuerAlle(zurueck?.verteilen)).toBe(true)
+  })
+
+  it('lässt mehrere Gruppen unverändert', () => {
+    const v = neueVerteilung('selbst', seiten, neueGruppen(2, ids))!
+    expect(istFuerAlle(v)).toBe(false)
+    expect(gruppeVonPlatz(v, 'x')).toBeNull()
+    expect(darfGruppeWaehlen(v, 'x')).toBe(true)
   })
 })

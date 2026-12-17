@@ -983,6 +983,42 @@ describe('Freigabefenster: Seiten verteilen (G3)', () => {
     expect(lege.mock.calls[0][3]).not.toContain('Zellatmung')
   })
 
+  it('schickt bei „Seite bearbeiten“ Seiten von–bis an alle (eine Gruppe, ohne Gruppenwahl)', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf, seite: pdf[1] })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByLabelText('Seiten der Tafel als Aufgabenblatt mitschicken'))
+    const von = screen.getByRole('combobox', { name: 'Von Seite' })
+    const bis = screen.getByRole('combobox', { name: 'bis Seite' })
+    expect(von).toHaveValue('2') // Start: die gezeigte Seite
+    expect(bis).toHaveValue('2')
+    await nutzer.selectOptions(von, '1')
+    await nutzer.selectOptions(bis, '3')
+    expect(screen.getByText(/Alle bekommen 3 Seiten \(1–3\)/)).toBeInTheDocument()
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const daten = await oeffneDaten(k)
+    expect(daten.vorlage).toBeUndefined()
+    expect(daten.verteilen?.gruppen.map((g) => g.seiten)).toEqual([['p1', 'p2', 'p3']])
+    expect(daten.verteilen?.seiten.map((x) => x.id)).toEqual(['p1', 'p2', 'p3'])
+    // keine Gruppen in der Übersicht und beim Material
+    expect(screen.queryByText('Noch ohne Gruppe')).toBeNull()
+  })
+
+  it('schickt bei „Seite bearbeiten“ mit nur einer gewählten Seite wie bisher ein Aufgabenblatt', async () => {
+    const k = klasse()
+    zeige(k, { seiten: pdf, seite: pdf[1] })
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByLabelText('Seiten der Tafel als Aufgabenblatt mitschicken'))
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: 'Von Seite' }), '4')
+    await nutzer.selectOptions(screen.getByRole('combobox', { name: 'bis Seite' }), '4')
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const daten = await oeffneDaten(k)
+    expect(daten.verteilen).toBeUndefined()
+    expect(daten.vorlage?.id).toBe('p4')
+  })
+
   it('gibt bei verteilten Seiten Material nur an eine Gruppe frei', async () => {
     const k = klasse()
     zeige(k, { seiten: pdf })

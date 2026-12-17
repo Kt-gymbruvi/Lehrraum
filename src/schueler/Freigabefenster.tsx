@@ -8,8 +8,8 @@ import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, zettelSchluessel, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
 import { MAX_OPTIONEN, PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
-import type { Format, Seite } from '../kern/modell.ts'
-import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
+import { benutzteDateien, type Format, type Seite } from '../kern/modell.ts'
+import { MAX_SEITEN_JE_GRUPPE, START_GRUPPEN, fuerAlle, istFuerAlle, nachGruppen, neueGruppen, neueVerteilung, seitenBereich, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
 import { Materialwahl } from './Materialwahl.tsx'
 import { Klassenfunkwahl } from './Klassenfunkwahl.tsx'
@@ -119,6 +119,9 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   // Einstellungen für eine neue Freigabe
   const [minuten, setMinuten] = useState<number>(20)
   const [mitVorlage, setMitVorlage] = useState(false)
+  // Aufgabenblatt mit mehreren Seiten: von–bis (Zählung ab 1; null = die gezeigte Seite)
+  const [von, setVon] = useState<number | null>(null)
+  const [bis, setBis] = useState<number | null>(null)
   const [gaeste, setGaeste] = useState(2)
   // Zettel sammeln (statt Seite bearbeiten)
   const [art, setArt] = useState<'seite' | 'zettel' | 'abstimmen' | 'verteilen'>('seite')
@@ -290,7 +293,13 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   }, [adresse])
 
   const verteilenFehler = art === 'verteilen' ? verteilenProblem(seiten, gruppen) : ''
-  const hatBilder = seite.hintergrund !== undefined || seite.elemente.some((e) => e.art === 'bild')
+  // „Seite bearbeiten“ mit Aufgabenblatt: die gezeigte Seite oder Seiten von–bis (alle Schüler bekommen dieselben)
+  const gezeigt = Math.max(1, seiten.findIndex((x) => x.id === seite.id) + 1)
+  const [vonNr, bisNr] = [von ?? gezeigt, bis ?? gezeigt]
+  const bereich = seiten.length ? seitenBereich(seiten, vonNr, bisNr) : [seite]
+  const bereichBilder = benutzteDateien(bereich).size
+  const bereichFehler = art === 'seite' && mitVorlage && bereich.length > 1 && bereichBilder > MAX_VORLAGE_BILDER ? `Die gewählten Seiten haben ${bereichBilder} Bilder und PDF-Seiten, höchstens ${MAX_VORLAGE_BILDER} gehen mit. Wähle weniger Seiten.` : ''
+  const hatBilder = bereich.some((x) => x.hintergrund !== undefined || x.elemente.some((e) => e.art === 'bild'))
 
   /** Startet die Freigabe mit den Einstellungen des Fensters – oder sofort mit denen eines Zettel-Knopfs */
   async function los(knopf?: Zettelauftrag) {
@@ -304,9 +313,13 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       const sammeln = knopf ? neuesSammeln(knopf.frage, knopf.anzahl, knopf.namen) : art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
       const abstimmen = art === 'abstimmen' && abstimmung ? neuesAbstimmen(frage, punkte, abstimmung.optionen) : undefined
       if (!knopf && art === 'abstimmen' && !abstimmen?.optionen.length) throw new Error('Es gibt keine Zettel zum Abstimmen.')
-      const verteilen = art === 'verteilen' ? neueVerteilung(zuteilung, seiten, gruppen) : undefined
+      // mehrere Seiten für alle: dieselbe Technik wie „Seiten verteilen“, nur mit einer Gruppe
+      const mehrere = !knopf && art === 'seite' && mitVorlage && bereich.length > 1
+      if (mehrere && bereichFehler) throw new Error(bereichFehler)
+      const verteilen = art === 'verteilen' ? neueVerteilung(zuteilung, seiten, gruppen) : mehrere ? fuerAlle(bereich) : undefined
       if (!knopf && art === 'verteilen' && !verteilen) throw new Error(verteilenProblem(seiten, gruppen) || 'Keine Gruppe hat eine Seite.')
-      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, !knopf && art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, knopf ? undefined : abstimmen, knopf ? undefined : (verteilen ?? undefined)))
+      const vorlage = !knopf && art === 'seite' && mitVorlage && !mehrere ? (bereich[0] ?? seite) : undefined
+      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, vorlage, gaeste, sammeln, knopf ? undefined : abstimmen, knopf ? undefined : (verteilen ?? undefined)))
       setPhase('laeuft')
     } catch (e) {
       setFehler(fehlerText(e))
@@ -431,9 +444,10 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       .filter((z) => gewaehlt.has(z.platz) && cache.current.has(z.platz))
       .flatMap((z) => {
         const e = cache.current.get(z.platz)!
-        const g = gruppenName(e.gruppe)
+        const g = istFuerAlle(f.daten.verteilen) ? undefined : gruppenName(e.gruppe)
         const liste = e.seiten ?? [e.seite]
-        return liste.map((seite, i) => ({ name: g ? `${z.name} – ${g}${liste.length > 1 ? `, S. ${i + 1}` : ''}` : z.name, seite }))
+        const nr = (i: number) => (liste.length > 1 ? `, S. ${i + 1}` : '')
+        return liste.map((seite, i) => ({ name: g ? `${z.name} – ${g}${nr(i)}` : `${z.name}${nr(i)}`, seite }))
       })
     if (!gewaehlteSeiten.length) return
     beiUebernehmen(seitenFuerKlassentafel(gewaehlteSeiten, new Date()))
@@ -515,7 +529,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   }
 
   // Seiten an Gruppen verteilt: Übersicht nach Gruppen, je Schüler alle Seiten klein
-  const verteilt = f?.daten.verteilen
+  // bekommen alle dieselben Seiten (eine Gruppe), gibt es keine Gruppen in der Übersicht
+  const verteilt = istFuerAlle(f?.daten.verteilen) ? undefined : f?.daten.verteilen
   const verteiltNr = new Map((verteilt?.seiten ?? []).map((x, i) => [x.id, i]))
   const gewaehlteGruppen = new Map<string, string>()
   for (const [platz, e] of cache.current) if (e.gruppe) gewaehlteGruppen.set(platz, e.gruppe)
@@ -734,18 +749,48 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 <>
                   <label className="fg-wahl">
                     <input type="checkbox" checked={mitVorlage} onChange={(e) => setMitVorlage(e.target.checked)} />
-                    Die gezeigte Seite als Aufgabenblatt mitschicken
+                    {seiten.length > 1 ? 'Seiten der Tafel als Aufgabenblatt mitschicken' : 'Die gezeigte Seite als Aufgabenblatt mitschicken'}
                   </label>
+                  {mitVorlage && seiten.length > 1 && (
+                    <>
+                      <div className="fg-dauern fg-bereich" role="group" aria-label="Seiten für die Schüler">
+                        <label>
+                          <span>Von Seite</span>
+                          <select value={vonNr} onChange={(e) => setVon(Number(e.target.value))}>
+                            {seiten.map((x, i) => (
+                              <option key={x.id} value={i + 1}>
+                                {i + 1}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label>
+                          <span>bis Seite</span>
+                          <select value={bisNr} onChange={(e) => setBis(Number(e.target.value))}>
+                            {seiten.map((x, i) => (
+                              <option key={x.id} value={i + 1}>
+                                {i + 1}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <p className="klein" role="status">
+                        {bereich.length === 1 ? `Alle bekommen Seite ${Math.min(vonNr, bisNr)}.` : `Alle bekommen ${bereich.length} Seiten (${Math.min(vonNr, bisNr)}–${Math.min(vonNr, bisNr) + bereich.length - 1}) und blättern zwischen ihnen.`}
+                        {Math.abs(bisNr - vonNr) + 1 > MAX_SEITEN_JE_GRUPPE && ` Höchstens ${MAX_SEITEN_JE_GRUPPE} Seiten je Freigabe.`}
+                      </p>
+                    </>
+                  )}
                   {mitVorlage && hatBilder && <p className="klein">Bilder und PDF-Seiten gehen verschlüsselt mit (höchstens {MAX_VORLAGE_BILDER} je Freigabe).</p>}
                   {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können. Was du vorher gesperrt hast, bleibt bei ihnen fest.</p>}
                 </>
               )}
-              {verteilenFehler && (
+              {(verteilenFehler || bereichFehler) && (
                 <p className="schueler-hinweis" role="alert">
-                  {verteilenFehler}
+                  {verteilenFehler || bereichFehler}
                 </p>
               )}
-              <button type="button" className="f-knopf haupt" disabled={arbeitet || (art === 'abstimmen' && !abstimmung?.optionen.length) || !!verteilenFehler} onClick={() => void los()}>
+              <button type="button" className="f-knopf haupt" disabled={arbeitet || (art === 'abstimmen' && !abstimmung?.optionen.length) || !!verteilenFehler || !!bereichFehler} onClick={() => void los()}>
                 {arbeitet ? 'Wird angelegt …' : 'QR-Code erzeugen'}
               </button>
             </>
@@ -821,7 +866,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
             <>
               <Materialwahl
                 material={material}
-                gruppen={f.daten.verteilen?.gruppen.map((g) => ({ id: g.id, name: g.name }))}
+                gruppen={istFuerAlle(f.daten.verteilen) ? undefined : f.daten.verteilen?.gruppen.map((g) => ({ id: g.id, name: g.name }))}
                 stufe={stufeAusKlasse(klassenName(klasse))}
                 arbeitet={arbeitet}
                 beiAendern={(neu) => void aendereMaterial(neu)}

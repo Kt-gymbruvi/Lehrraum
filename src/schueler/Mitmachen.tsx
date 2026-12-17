@@ -15,7 +15,7 @@ import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_ZETTEL_TEXT, SCHUELER_FARBEN, schuelerZettel, zettelAus, zettelSeite, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
 import { setzePunkt, stimmenAus, stimmSeite, vergeben, type Abstimmen, type Verteilung } from '../kern/abstimmen.ts'
-import { darfGruppeWaehlen, gruppeVonPlatz, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
+import { darfGruppeWaehlen, gruppeVonPlatz, istFuerAlle, seitenFuerSchueler, type Verteilen } from '../kern/verteilen.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { materialFuer, pruefeMaterial, type Material } from '../kern/material.ts'
 import { KLASSENFUNK, KlassenfunkHinweis, MaterialBlatt, MaterialKnopf, QUIZZO } from './Materialblatt.tsx'
@@ -593,7 +593,9 @@ function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code
   const vorlageSeite = kontext.daten.vorlage ?? kontext.daten.verteilen?.seiten.find((x) => x.id === seiten[nr]?.id)
   // Gruppe wechseln nur, solange noch nichts geschrieben ist
   const wechseln = beiGruppeWechseln && !geaendert && start.stand === 0 && !aus ? () => beiGruppeWechseln(seitenRef.current) : undefined
-  const gruppenName = start.gruppe ? kontext.daten.verteilen?.gruppen.find((g) => g.id === start.gruppe)?.name : undefined
+  // bekommen alle dieselben Seiten (nur eine Gruppe), steht kein Gruppenname da
+  const fuerAlle = istFuerAlle(kontext.daten.verteilen)
+  const gruppenName = start.gruppe && !fuerAlle ? kontext.daten.verteilen?.gruppen.find((g) => g.id === start.gruppe)?.name : undefined
   return (
     <Tafel
       key={`${start.gruppe ?? ''}/${nr}`}
@@ -609,7 +611,7 @@ function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code
         kopfzeile: (
           <>
             {mehrere && (
-              <nav className="schueler-blaettern" aria-label="Seiten deiner Gruppe">
+              <nav className="schueler-blaettern" aria-label={fuerAlle ? 'Deine Seiten' : 'Seiten deiner Gruppe'}>
                 <button type="button" className="kopf-knopf" disabled={nr === 0} aria-label="Vorige Seite" onClick={() => setNr(nr - 1)}>
                   <Symbol name="links" />
                 </button>
@@ -643,7 +645,7 @@ function Schreiben({ code, kontext, start, material, beiGruppeWechseln }: { code
               className="f-knopf schueler-pdf"
               disabled={pdfStand.laeuft}
               aria-label={mehrere ? 'Deine Seiten als PDF' : 'Deine Seite als PDF'}
-              title={(teilbar ? 'Als PDF teilen, z. B. an GoodNotes' : 'Als PDF speichern') + (mehrere ? ' (alle Seiten deiner Gruppe)' : '')}
+              title={(teilbar ? 'Als PDF teilen, z. B. an GoodNotes' : 'Als PDF speichern') + (mehrere ? (fuerAlle ? ' (alle deine Seiten)' : ' (alle Seiten deiner Gruppe)') : '')}
               onClick={() => void alsPdf()}
             >
               <Symbol name={teilbar ? 'teilen' : 'pdfSpeichern'} />
