@@ -56,6 +56,7 @@ In der Klassentafel der Testklasse, iPad als Lehrkraft, Handy als Schüler.
 - [ ] Am Handy: Farben und Stärke in der Kapsel **vollständig** zu sehen? (bekannter Mangel: Kapsel breiter als der Bildschirm)
 - [ ] Am Handy „PDF“ antippen → Teilen-Menü → in GoodNotes (oder „Dateien“) übernehmen: Hintergrund-PDF und eigene Striche sind drin, gut lesbar. Auch nach Ablauf der Zeit noch möglich.
 - [ ] **Zettel sammeln:** zwei Zettel vom Handy → als Abschnitt auf die Tafel legen.
+- [ ] **Zettel sammeln, dann abstimmen:** zwei Handys schicken Zettel → im Fenster „Jetzt abstimmen“ → Handys wechseln ohne neuen QR-Code zu „Punkte verteilen“ (höchstens 5 s), Rangliste zählt, „Punkte an die Zettel“.
 - [ ] **Knopf „Zettel sammeln“** (Unterricht → Zettel sammeln → Auf die Tafel) mit dem Finger antippen → Mitmachen startet mit der Frage, Handy zeigt sie. Auch aus „Präsentieren“ heraus.
 - [ ] **Abstimmen:** Punkte verteilen → Rangliste → Punkte an die Zettel.
 - [ ] **Seiten verteilen:** 2 Gruppen, Handy wählt Gruppe, blättert, schreibt auf Seite 2 → Abgabe kommt mit beiden Seiten an.

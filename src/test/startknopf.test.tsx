@@ -50,7 +50,7 @@ const roh = (elemente: unknown[], version = TAFEL_VERSION) => pruefeTafel({ sche
 
 describe('Start-Knopf – Datenmodell Version 19', () => {
   it('Version 18; Knöpfe werden geprüft, Unbrauchbares fällt weg, Teams nur bei Quizzo', () => {
-    expect(TAFEL_VERSION).toBe(21)
+    expect(TAFEL_VERSION).toBe(22)
     const t = roh([
       knopf(),
       knopf({ id: 'k2', ziel: 'klassenfunk', zielId: P1, titel: '  Vorwissen  ', teams: 3 } as Partial<Startknopf>),
@@ -70,9 +70,9 @@ describe('Start-Knopf – Datenmodell Version 19', () => {
     expect(e[4]).not.toHaveProperty('drehung') // Knöpfe drehen sich nie
     expect(e[4].gesperrt).toBe(true)
     // Version 17 wird übernommen, Version 19 abgelehnt (ein altes Gerät verwirft den Knopf nicht stillschweigend)
-    expect(roh([knopf()], 17)!.version).toBe(21)
-    expect(roh([knopf()], 18)!.version).toBe(21)
-    expect(roh([knopf()], 22)).toBeNull()
+    expect(roh([knopf()], 17)!.version).toBe(22)
+    expect(roh([knopf()], 18)!.version).toBe(22)
+    expect(roh([knopf()], 23)).toBeNull()
   })
 
   it('neuer Knopf mittig um den Punkt, mit Teams nur für Quizzo; neu verknüpfen behält Lage und Größe', () => {

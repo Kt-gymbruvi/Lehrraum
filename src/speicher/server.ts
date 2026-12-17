@@ -236,6 +236,13 @@ export async function setzeKlassenfunk(code: string, pin: string | null): Promis
   if (error) throw error
 }
 
+/** Verschlüsselte Einstellungen der eigenen, laufenden Freigabe ersetzen, z. B. von Zettel sammeln zu Abstimmen (Migration 026); neue Runde */
+export async function setzeSitzungDaten(code: string, iv: string, daten: string): Promise<number> {
+  const { data, error } = await db().rpc('lr_sitzung_daten', { p_code: code, p_iv: iv, p_daten: daten })
+  if (error) throw error
+  return typeof data === 'number' ? data : 0
+}
+
 /** Spiel-PIN eines gestarteten Quiz an der laufenden Freigabe setzen oder entfernen (Migration 024) */
 export async function setzeQuizzo(code: string, pin: string | null): Promise<void> {
   const { error } = await db().rpc('lr_sitzung_quizzo', { p_code: code, p_pin: pin })
@@ -331,7 +338,7 @@ export async function mitmachenLaden(code: string): Promise<MitmachenInfo> {
   return data as MitmachenInfo
 }
 
-export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown; /** Migration 023; ungeprüft – `pruefePin` */ klassenfunk: unknown; /** Migration 024; ungeprüft – `pruefePin` */ quizzo: unknown }
+export type MitmachenStand = { ende: string; pause: boolean; plaetze: { platz: string; belegt: boolean }[]; /** Migration 023; ungeprüft – `pruefeMaterial` */ material: unknown; /** Migration 023; ungeprüft – `pruefePin` */ klassenfunk: unknown; /** Migration 024; ungeprüft – `pruefePin` */ quizzo: unknown; /** Migration 026; ohne sie null */ runde: number | null }
 
 /** Kleiner Abruf alle paar Sekunden (Migration 022): Ende, Pause, belegte Plätze – ohne Namensliste */
 export async function mitmachenStand(code: string): Promise<MitmachenStand> {
@@ -339,7 +346,7 @@ export async function mitmachenStand(code: string): Promise<MitmachenStand> {
   if (error) throw error
   const d = data as Partial<MitmachenStand> | null
   if (!d || typeof d.ende !== 'string' || !Array.isArray(d.plaetze)) throw new Error('Ungültige Antwort')
-  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [], klassenfunk: d.klassenfunk ?? null, quizzo: d.quizzo ?? null }
+  return { ende: d.ende, pause: d.pause === true, plaetze: d.plaetze, material: d.material ?? [], klassenfunk: d.klassenfunk ?? null, quizzo: d.quizzo ?? null, runde: typeof d.runde === 'number' ? d.runde : null }
 }
 
 /** Belegt einen freien Platz (oder bestätigt den eigenen); false = gehört schon einem anderen Gerät */

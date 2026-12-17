@@ -36,7 +36,7 @@ import { Symbol } from '../ui/Symbol.tsx'
 import { Suche } from './Suche.tsx'
 import { ZETTEL_VORGABE, zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
 import { kannText } from '../kern/bloecke.ts'
-import { kannNachPunktenOrdnen, mitPunkten, nachPunktenOrdnen, ohnePunkte, optionenAus } from '../kern/abstimmen.ts'
+import { kannNachPunktenOrdnen, mitPunkten, nachPunktenOrdnen, ohnePunkte, optionenAus, optionenAusGelegten } from '../kern/abstimmen.ts'
 import type { Fund } from '../kern/suche.ts'
 import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
@@ -669,13 +669,13 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const starteZettelKnopf = (k: Startknopf) => {
     if (!startKlasse || !klasse) return setMeldung({ text: 'Zettel sammeln geht nur in der Tafel einer Klasse – dort startet ein Tipp auf diesen Knopf „Mitmachen“ mit seiner Frage.', fehler: true })
     if (buehne) verlasseBuehne()
-    setZettelauftrag({ frage: k.titel, anzahl: k.zettel ?? ZETTEL_VORGABE, namen: k.namen === true })
+    setZettelauftrag({ frage: k.titel, anzahl: k.zettel ?? ZETTEL_VORGABE, namen: k.namen === true, ...(k.abstimmen ? { abstimmen: k.abstimmen } : {}) })
     setFreigabeOffen(true)
   }
   /** Knopf „Zettel sammeln“ aus dem Fenster „Mitmachen“ vorbereiten: immer ein neuer Knopf in der Mitte der Ansicht */
   const legeZettelKnopf = (z: Zettelauftrag) => {
     const [mx, my] = sichtMitte()
-    const k = neuerStartknopf('zettel', ZETTEL_KNOPF_ID, z.frage, mx, my, { zettel: z.anzahl, namen: z.namen })
+    const k = neuerStartknopf('zettel', ZETTEL_KNOPF_ID, z.frage, mx, my, { zettel: z.anzahl, namen: z.namen, abstimmen: z.abstimmen ?? null })
     fuehreAus({ art: 'hinzufuegen', elemente: [k] })
     setWerkzeug('auswahl')
     setAuswahl([k.id])
@@ -1000,9 +1000,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     const h = flaeche.current?.clientHeight || 600
     const [mx, my] = zuTafel(kamera, b / 2, h / 2)
     const neu = zettelAufDieTafel(eingang, sammeln, mx, my, '#1d4fc4')
-    if (!neu.length) return
+    if (!neu.length) return []
     fuehreAus({ art: 'hinzufuegen', elemente: neu })
+    return neu.filter((e): e is Zettel => e.art === 'zettel')
   }
+  /** „Jetzt abstimmen“: die gelegten Zettel dieses Sammelns, wie sie jetzt auf allen Seiten liegen, dazu eben gelegte */
+  const gelegteOptionen = (ids: string[], dazu: Zettel[]) => optionenAusGelegten(buch.seiten, ids, dazu)
 
   // ---------- Abstimmen (Mitmachen „Abstimmen“) ----------
   /** Punkte an die Zettel der gezeigten Seite (auf Wunsch gleich nach Punkten ordnen) – ein Schritt im Verlauf */
@@ -2041,6 +2044,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           beiZettel={legeZettel}
           abstimmung={optionenAus(seite.elemente, auswahl)}
           beiPunkte={schreibePunkte}
+          gelegteOptionen={gelegteOptionen}
           auftrag={zettelauftrag}
           beiKnopf={legeZettelKnopf}
           beiSchliessen={() => {

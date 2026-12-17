@@ -213,6 +213,16 @@ export default function Mitmachen() {
   // Wann eine PIN neu hinzukam – laufen beide, zeigt der Hinweis das zuletzt Gestartete
   const neuSeit = useRef({ funk: { pin: null as string | null, am: 0 }, quiz: { pin: null as string | null, am: 0 } })
   const schluesselJetzt = kontext?.schluessel
+  // Runde der Einstellungen (Migration 026): steigt sie, hat die Lehrkraft die Art gewechselt (Zettel → Abstimmen)
+  const runde = useRef<number | null>(null)
+  const [gewechselt, setGewechselt] = useState(false)
+  const kontextJetzt = useRef(kontext)
+  kontextJetzt.current = kontext
+  useEffect(() => {
+    if (!gewechselt) return
+    const uhr = window.setTimeout(() => setGewechselt(false), 6000)
+    return () => window.clearTimeout(uhr)
+  }, [gewechselt])
   const listeOffen = useRef(false)
   listeOffen.current = !!kontext && !start && !frage
   useEffect(() => {
@@ -235,6 +245,19 @@ export default function Mitmachen() {
         if (q !== n.quiz.pin) n.quiz = { pin: q, am: Date.now() }
         setFunk(f)
         setQuiz(q)
+        if (st.runde !== null && st.runde !== runde.current) {
+          // erstes Mal: nur neu laden, wenn schon gewechselt wurde (vielleicht zwischen Laden und diesem Abruf)
+          const erstes = runde.current === null
+          runde.current = st.runde
+          if (!erstes || st.runde > 0) {
+            const k = await ladeNeu(schluesselJetzt)
+            if (weg) return
+            const alt = kontextJetzt.current
+            if (alt && !alt.daten.abstimmen && k.daten.abstimmen) setGewechselt(true)
+            setKontext(k)
+            return
+          }
+        }
         setKontext((k) => (!k || (k.ende === st.ende && gleicheBelegung(k.belegt, st.plaetze)) ? k : { ...k, ende: st.ende, belegt: new Set(st.plaetze.filter((p) => p.belegt).map((p) => p.platz)) }))
       } catch {
         // Server noch ohne Migration 022 (oder kurz keine Verbindung): die Namensliste über den großen Abruf
@@ -310,6 +333,11 @@ export default function Mitmachen() {
     return (
       <>
         {ansicht}
+        {gewechselt && kontext.daten.abstimmen && (
+          <p className="schueler-wechsel" role="status">
+            Jetzt wird abgestimmt. Das Einschicken ist vorbei.
+          </p>
+        )}
         {gezeigt && <MaterialBlatt ordner={angebote} klassenfunk={funk} quizzo={quiz} gezeigt={gezeigt} beiZeigen={setBlatt} beiSchliessen={() => setBlatt(null)} />}
         {hinweis === 'klassenfunk' && (
           <KlassenfunkHinweis

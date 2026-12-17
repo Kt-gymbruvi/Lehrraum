@@ -11,7 +11,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/material.ts'
 import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.ts'
 import { filtereNachTitel, mitRueckweg, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
-import { MAX_STARTFRAGE, STARTZETTEL, STARTZETTEL_VORGABE, ZETTEL_KNOPF_ID, type Startknopf, type Startziel } from '../kern/modell.ts'
+import { MAX_STARTFRAGE, STARTPUNKTE, STARTZETTEL, STARTZETTEL_VORGABE, ZETTEL_KNOPF_ID, type Startknopf, type Startziel } from '../kern/modell.ts'
 import type { Startzusatz } from '../kern/startknopf.ts'
 import { pruefeZeiten, VIDEO_TITEL, youtubeAusText, zeitText } from '../kern/video.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
@@ -88,6 +88,8 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
   const [zFrage, setZFrage] = useState('')
   const [zAnzahl, setZAnzahl] = useState<number>(STARTZETTEL_VORGABE)
   const [zNamen, setZNamen] = useState(false)
+  /** danach abstimmen: Punkte je Schüler, 0 = nicht vorbereitet */
+  const [zAbstimmen, setZAbstimmen] = useState(0)
   const knopf = useRef<HTMLButtonElement>(null)
   const feld = useRef<HTMLDivElement>(null)
   const offen = lage !== null
@@ -111,6 +113,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
       setZFrage(z?.titel ?? '')
       setZAnzahl(z?.zettel ?? STARTZETTEL_VORGABE)
       setZNamen(z?.namen === true)
+      setZAbstimmen(z?.abstimmen ?? 0)
     }
     setAnsicht(a)
     setSuche('')
@@ -184,7 +187,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
 
   /** Knopf „Zettel sammeln“ anlegen bzw. den ausgewählten Knopf ändern */
   const legeZettelAuf = () => {
-    beiAufTafel?.('zettel', ZETTEL_KNOPF_ID, zFrage, { zettel: zAnzahl, namen: zNamen })
+    beiAufTafel?.('zettel', ZETTEL_KNOPF_ID, zFrage, { zettel: zAnzahl, namen: zNamen, abstimmen: zAbstimmen || null })
     schliessen()
   }
 
@@ -382,6 +385,22 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 <input type="checkbox" checked={zNamen} onChange={(e) => setZNamen(e.target.checked)} />
                 Namen an der Tafel
               </label>
+              <label className="unterricht-schalter">
+                <input type="checkbox" checked={zAbstimmen > 0} onChange={(e) => setZAbstimmen(e.target.checked ? 3 : 0)} />
+                Danach abstimmen
+              </label>
+              {zAbstimmen > 0 && (
+                <div className="unterricht-modus" role="group" aria-label="Punkte je Schüler beim Abstimmen">
+                  <span className="unterricht-modus-text" aria-hidden="true">
+                    Punkte je Schüler
+                  </span>
+                  {STARTPUNKTE.map((n) => (
+                    <button key={n} type="button" className="unterricht-pille unterricht-zahl" aria-pressed={zAbstimmen === n} aria-label={`${n} ${n === 1 ? 'Punkt' : 'Punkte'} je Schüler`} onClick={() => setZAbstimmen(n)}>
+                      {n}
+                    </button>
+                  ))}
+                </div>
+              )}
               <button type="submit" className="f-knopf haupt">
                 {gewaehlterKnopf ? 'Knopf ändern' : 'Auf die Tafel'}
               </button>

@@ -7,7 +7,7 @@ import { klassenName, type Klasse } from '../kern/klassen.ts'
 import { hellerTon } from '../kern/bloecke.ts'
 import { MAX_FRAGE, ZETTEL_ANZAHLEN, ZETTEL_VORGABE, neuesSammeln, zettelAus, zettelSchluessel, type Sammeln } from '../kern/sammeln.ts'
 import type { Zettel } from '../kern/modell.ts'
-import { PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
+import { MAX_OPTIONEN, PUNKTE_ANZAHLEN, PUNKTE_VORGABE, neuesAbstimmen, rangliste, stimmenAus, vergeben, zaehle, type Option } from '../kern/abstimmen.ts'
 import type { Format, Seite } from '../kern/modell.ts'
 import { START_GRUPPEN, nachGruppen, neueGruppen, neueVerteilung, type Gruppe, type Zuteilung } from '../kern/verteilen.ts'
 import { Verteilenwahl, verteilenProblem } from './Verteilenwahl.tsx'
@@ -17,7 +17,7 @@ import { Quizzowahl } from './Quizzowahl.tsx'
 import { pruefePin } from '../kern/klassenfunk.ts'
 import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.ts'
 import { qrPfad } from '../kern/qrcode.ts'
-import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, ladeFreigabe, starteFreigabe, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
+import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, gemerkteGelegte, ladeFreigabe, merkeGelegte, starteFreigabe, wechsleZumAbstimmen, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
 import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause, setzeQuizzo } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
@@ -53,6 +53,12 @@ const materialFehler = (e: unknown) => {
   return /lr_sitzung_material|lr_sitzung_klassenfunk|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 023 (Material und Klassenfunk). Bitte im SQL-Editor von Supabase ausführen.' : t
 }
 
+/** Fehlt Migration 026 auf dem Server, sagt die Meldung das */
+const datenFehler = (e: unknown) => {
+  const t = fehlerText(e)
+  return /lr_sitzung_daten|function|Funktion|schema cache/i.test(t) ? 'Dafür fehlt auf dem Server noch Migration 026 (Abstimmen im Anschluss). Bitte im SQL-Editor von Supabase ausführen.' : t
+}
+
 type Phase = 'laedt' | 'ohne-server' | 'abgemeldet' | 'neu' | 'laeuft'
 
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
@@ -67,7 +73,12 @@ type Props = {
   /** Ausgewählte Schülerseiten (schon mit Beschriftung) – die Tafel hängt sie an */
   beiUebernehmen: (seiten: Seite[]) => void
   /** Eingeschickte Zettel auf die Tafel legen (Raster in einem Abschnitt, rücknehmbar) */
-  beiZettel?: (eingang: { vorname: string; zettel: Zettel[] }[], sammeln: Sammeln) => void
+  beiZettel?: (eingang: { vorname: string; zettel: Zettel[] }[], sammeln: Sammeln) => Zettel[] | void
+  /**
+   * „Jetzt abstimmen“ (SPEC-sammeln-dann-abstimmen): was von den in dieser Freigabe gelegten Zetteln (Kennungen an der
+   * Tafel) noch auf der Tafel liegt, mit jetzigem Text – dazu eben gelegte. Fehlt: kein „Jetzt abstimmen“.
+   */
+  gelegteOptionen?: (ids: string[], dazu: Zettel[]) => Option[]
   /** Zettel für eine Abstimmung: die ausgewählten (auch in ausgewählten Abschnitten), sonst alle der Seite */
   abstimmung?: { optionen: Option[]; titel: string }
   /** Punkte an die Zettel der gezeigten Seite schreiben (auf Wunsch danach nach Punkten ordnen); Anzahl der gefundenen Zettel */
@@ -86,7 +97,7 @@ type Props = {
 }
 
 /** Was ein Knopf „Zettel sammeln“ dem Fenster mitgibt */
-export type Zettelauftrag = { frage: string; anzahl: number; namen: boolean }
+export type Zettelauftrag = { frage: string; anzahl: number; namen: boolean; /** danach abstimmen mit so vielen Punkten je Schüler (vorbereitet am Knopf) */ abstimmen?: number }
 
 /** Restzeit für sich, damit nicht die ganze Übersicht jede Sekunde neu gezeichnet wird */
 function Restzeit({ ende }: { ende: string }) {
@@ -99,7 +110,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, auftrag, beiKnopf, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, gelegteOptionen, beiSchliessen, auftrag, beiKnopf, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -120,6 +131,12 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [namen, setNamen] = useState(false)
   /** schon auf die Tafel gelegte Zettel (Platz, Kennung, Text) – nur neue kommen beim nächsten Mal dazu */
   const [gelegt, setGelegt] = useState<Set<string>>(new Set())
+  /** Kennungen der Zettel, die dieses Sammeln auf die Tafel gelegt hat (für „Jetzt abstimmen“) */
+  const [tafelIds, setTafelIds] = useState<string[]>([])
+  /** Punkte je Schüler für „Jetzt abstimmen“ (vorbelegt vom Knopf) */
+  const [danachPunkte, setDanachPunkte] = useState<number>(PUNKTE_VORGABE)
+  /** am vorbereiteten Knopf: danach abstimmen */
+  const [knopfAbstimmen, setKnopfAbstimmen] = useState(false)
   // laufende Freigabe
   const [staende, setStaende] = useState<AbgabeStandZeile[]>([])
   const cache = useRef<AbgabeCache>(new Map())
@@ -164,6 +181,23 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       weg = true
     }
   }, [klasse.id])
+
+  // Gelegte Zettel dieser Freigabe: beim Öffnen vom Gerät holen, damit nichts doppelt auf die Tafel kommt
+  const code = f?.code
+  useEffect(() => {
+    if (!code) return
+    const g = gemerkteGelegte(code)
+    setGelegt(new Set(g.schluessel))
+    setTafelIds(g.tafel)
+  }, [code])
+  const merkeAuchGelegt = (schluessel: string[], tafel: string[]) => {
+    const neuS = new Set([...gelegt, ...schluessel])
+    const neuT = [...tafelIds, ...tafel.filter((id) => !tafelIds.includes(id))]
+    setGelegt(neuS)
+    setTafelIds(neuT)
+    if (f) merkeGelegte(f.code, { schluessel: [...neuS], tafel: neuT })
+    return neuT
+  }
 
   // Pause einer laufenden Freigabe übernehmen (nach dem Neuladen); ohne Migration 022 gilt: keine Pause
   useEffect(() => {
@@ -227,6 +261,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const erledigt = useRef<Zettelauftrag | null>(null)
   useEffect(() => {
     if (!auftrag || erledigt.current === auftrag || arbeitet) return
+    if (auftrag.abstimmen) setDanachPunkte(auftrag.abstimmen)
     if (phase === 'laeuft') {
       erledigt.current = auftrag
       setMeldung('Mitmachen ist schon offen. Zum Zettel sammeln erst übernehmen, was du brauchst, dann „Fertig – Rest löschen“ – und den Knopf noch einmal antippen.')
@@ -435,11 +470,36 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const alleZettel = eingang.reduce((n, x) => n + x.zettel.length, 0)
   const neueZettel = eingang.map((x) => ({ ...x, zettel: x.zettel.filter((z) => !gelegt.has(zettelSchluessel(x.platz, z))) })).filter((x) => x.zettel.length)
   const anzahlNeu = neueZettel.reduce((n, x) => n + x.zettel.length, 0)
+  /** Legt die neuen Zettel auf die Tafel; die gelegten Zettel der Tafel (leer, wenn nichts neu war) */
+  const legeNeue = (): Zettel[] => {
+    if (!sammeln || !beiZettel || !anzahlNeu) return []
+    const tafel = beiZettel(neueZettel.map(({ vorname, zettel }) => ({ vorname, zettel })), sammeln) || []
+    merkeAuchGelegt(neueZettel.flatMap((x) => x.zettel.map((z) => zettelSchluessel(x.platz, z))), tafel.map((z) => z.id))
+    return tafel
+  }
   const legeAufTafel = () => {
     if (!sammeln || !beiZettel || !anzahlNeu) return
-    beiZettel(neueZettel.map(({ vorname, zettel }) => ({ vorname, zettel })), sammeln)
-    setGelegt((alt) => new Set([...alt, ...neueZettel.flatMap((x) => x.zettel.map((z) => zettelSchluessel(x.platz, z)))]))
+    legeNeue()
     setMeldung(`${anzahlNeu === 1 ? '1 Zettel' : `${anzahlNeu} Zettel`} auf die Tafel gelegt${sammeln.namen ? ' (mit Vornamen)' : ' (ohne Namen)'}.`)
+  }
+  // „Jetzt abstimmen“: erst die restlichen Zettel legen, dann dieselbe Freigabe zum Abstimmen über genau diese Zettel
+  const kannAbstimmen = !!sammeln && offen && !!beiZettel && !!gelegteOptionen && (anzahlNeu > 0 || gelegteOptionen(tafelIds, []).length > 0)
+  const jetztAbstimmen = async () => {
+    if (!f || !sammeln || !gelegteOptionen || arbeitet) return
+    setArbeitet(true)
+    setMeldung('')
+    try {
+      const dazu = legeNeue()
+      const optionen = gelegteOptionen(tafelIds, dazu)
+      if (!optionen.length) throw new Error('Auf der Tafel liegen keine Zettel aus diesem Sammeln mehr.')
+      const ohne = optionen.length >= MAX_OPTIONEN && tafelIds.length + dazu.length > MAX_OPTIONEN
+      setF(await wechsleZumAbstimmen(f, neuesAbstimmen(sammeln.frage, danachPunkte, optionen)))
+      setMeldung(`Jetzt wird abgestimmt – die Schüler sehen es in wenigen Sekunden.${ohne ? ` Zur Wahl stehen die ersten ${MAX_OPTIONEN} Zettel.` : ''}`)
+    } catch (e) {
+      setMeldung(datenFehler(e))
+    } finally {
+      setArbeitet(false)
+    }
   }
   // Abstimmen: nur Summen, nie wer wofür (die einzelnen Abgaben bleiben im Speicher dieses Fensters)
   const abstimmen = f?.daten.abstimmen
@@ -624,12 +684,25 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                     <div className="fg-vorbereiten">
                       <h2>Für später vorbereiten</h2>
                       <p className="klein">Legt Frage, Zettel je Schüler und Namen als Knopf auf die Seite. Im Unterricht startet ein Tipp darauf dieses Sammeln sofort.</p>
+                      <label className="fg-wahl">
+                        <input type="checkbox" checked={knopfAbstimmen} onChange={(e) => setKnopfAbstimmen(e.target.checked)} />
+                        Danach abstimmen
+                      </label>
+                      {knopfAbstimmen && (
+                        <div className="fg-dauern" role="group" aria-label="Punkte je Schüler beim späteren Abstimmen">
+                          {PUNKTE_ANZAHLEN.map((n) => (
+                            <button key={n} type="button" className="f-knopf" aria-pressed={danachPunkte === n} onClick={() => setDanachPunkte(n)}>
+                              {n === 1 ? '1 Punkt' : `${n} Punkte`}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       <button
                         type="button"
                         className="f-knopf"
                         disabled={arbeitet}
                         onClick={() => {
-                          beiKnopf({ frage: frage.trim(), anzahl, namen })
+                          beiKnopf({ frage: frage.trim(), anzahl, namen, ...(knopfAbstimmen ? { abstimmen: danachPunkte } : {}) })
                           beiSchliessen()
                         }}
                       >
@@ -825,6 +898,22 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                 )
               })}
             </ul>
+            {gelegteOptionen && beiZettel && offen && (
+              <div className="fg-vorbereiten" role="group" aria-label="Danach abstimmen">
+                <h2>Danach abstimmen</h2>
+                <p className="klein">Gleicher QR-Code, die Schüler bleiben angemeldet. Zettel, die noch nicht auf der Tafel liegen, werden vorher gelegt; zur Wahl stehen die Zettel aus diesem Sammeln.</p>
+                <div className="fg-dauern" role="group" aria-label="Punkte je Schüler beim Abstimmen">
+                  {PUNKTE_ANZAHLEN.map((n) => (
+                    <button key={n} type="button" className="f-knopf" aria-pressed={danachPunkte === n} onClick={() => setDanachPunkte(n)}>
+                      {n === 1 ? '1 Punkt' : `${n} Punkte`}
+                    </button>
+                  ))}
+                </div>
+                <button type="button" className="f-knopf haupt" disabled={!kannAbstimmen || arbeitet} onClick={() => void jetztAbstimmen()}>
+                  {arbeitet ? 'Wird umgestellt …' : 'Jetzt abstimmen'}
+                </button>
+              </div>
+            )}
           </section>
           ) : (
           <section aria-label="Seiten der Schüler">

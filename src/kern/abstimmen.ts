@@ -83,6 +83,20 @@ export function optionenAus(elemente: Element[], auswahl: string[]): { optionen:
   return { optionen: neuesAbstimmen('', PUNKTE_VORGABE, zettel.map((z) => ({ id: z.id, text: z.text, farbe: z.farbe }))).optionen, titel }
 }
 
+/**
+ * Was nach „Zettel sammeln“ zur Wahl steht (SPEC-sammeln-dann-abstimmen): die in dieser Freigabe gelegten Zettel mit
+ * ihrem jetzigen Text an der Tafel (auf allen Seiten gesucht; gelöschte und leere fallen weg), dazu eben gelegte
+ * (`dazu`, stehen noch nicht in den Seiten). In Lesereihenfolge je Seite, eben gelegte zuletzt; höchstens 40.
+ */
+export function optionenAusGelegten(seiten: Seite[], ids: readonly string[], dazu: Zettel[] = []): Option[] {
+  const gesucht = new Set(ids)
+  const gefunden: Zettel[] = []
+  for (const s of seiten) gefunden.push(...lesefolge(s.elemente.filter((e): e is Zettel => e.art === 'zettel' && gesucht.has(e.id))))
+  const schon = new Set(gefunden.map((z) => z.id))
+  const alle = [...gefunden, ...lesefolge(dazu.filter((z) => !schon.has(z.id)))]
+  return neuesAbstimmen('', PUNKTE_VORGABE, alle.map((z) => ({ id: z.id, text: z.text, farbe: z.farbe }))).optionen
+}
+
 /** Punkte eines Schülers je Option */
 export type Verteilung = Record<string, number>
 

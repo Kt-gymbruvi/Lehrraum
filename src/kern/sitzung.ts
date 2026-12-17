@@ -63,6 +63,15 @@ export function verlaengert(z: Zeitraum, minuten: number, jetzt: Date): Zeitraum
   return { ...z, ende: new Date(Math.max(neu, zeit(z.ende))).toISOString() }
 }
 
+/** Beim Wechsel zum Abstimmen bleiben mindestens so viele Minuten (SPEC-sammeln-dann-abstimmen) */
+export const MIN_ABSTIMMEN_MINUTEN = 5
+
+/** Neues Ende, wenn weniger als `minuten` übrig sind (dann jetzt + `minuten`); sonst null = Ende bleibt */
+export function endeMindestens(ende: string, jetzt: Date, minuten = MIN_ABSTIMMEN_MINUTEN): string | null {
+  const soll = jetzt.getTime() + minuten * 60_000
+  return zeit(ende) < soll ? new Date(soll).toISOString() : null
+}
+
 /** Beendet sofort (ein schon abgelaufener Zeitraum bleibt, wie er ist) */
 export const beendet = (z: Zeitraum, jetzt: Date): Zeitraum => (istOffen(z, jetzt) ? { ...z, ende: jetzt.toISOString() } : z)
 
@@ -203,6 +212,17 @@ export function pruefeSitzungsdaten(roh: unknown): Sitzungsdaten | null {
   if (r.version === SITZUNG_VERSION_GRUPPEN && !verteilen) return null // Version 2 gibt es nur mit Verteilung
   const vorlage = r.vorlage === undefined || sammeln || abstimmen || verteilen ? null : pruefeSchuelerSeite(r.vorlage)
   return { schema: SITZUNG_SCHEMA, version: verteilen ? SITZUNG_VERSION_GRUPPEN : SITZUNG_VERSION, klasse: r.klasse.slice(0, 80), plaetze, ...(vorlage ? { vorlage } : {}), ...(sammeln ? { sammeln } : {}), ...(abstimmen ? { abstimmen } : {}), ...(verteilen ? { verteilen } : {}) }
+}
+
+/**
+ * Sitzungsdaten für den Wechsel von „Zettel sammeln“ zu „Abstimmen“ in derselben Freigabe: gleiche Klasse und
+ * Plätze (die Schüler bleiben angemeldet), ohne Sammeln, Aufgabenblatt und Verteilung, mit der Abstimmung.
+ * null, wenn die Abstimmung nichts zur Wahl hat.
+ */
+export function abstimmenNachSammeln(daten: Sitzungsdaten, abstimmen: Abstimmen): Sitzungsdaten | null {
+  const a = pruefeAbstimmen(abstimmen)
+  if (!a) return null
+  return { schema: SITZUNG_SCHEMA, version: SITZUNG_VERSION, klasse: daten.klasse, plaetze: daten.plaetze, abstimmen: a }
 }
 
 export const verschluesseleSitzung = (schluessel: CryptoKey, daten: Sitzungsdaten): Promise<Box> => verschluessele(schluessel, daten)

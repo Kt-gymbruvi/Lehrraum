@@ -936,3 +936,21 @@
     visibility: visible;
   }
 }
+
+/* Die Lehrkraft hat von „Zettel sammeln“ zu „Abstimmen“ gewechselt (SPEC-sammeln-dann-abstimmen) */
+.schueler-wechsel {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+  transform: translateX(-50%);
+  z-index: 60;
+  margin: 0;
+  padding: 12px 20px;
+  border-radius: 14px;
+  background: var(--navy, #1b4d3e);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+  max-width: calc(100vw - 32px);
+  text-align: center;
+}

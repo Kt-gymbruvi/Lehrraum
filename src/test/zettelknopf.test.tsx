@@ -63,7 +63,7 @@ async function sitzungsdaten(klasseId: string) {
 
 describe('Zettel-Knopf – Datenmodell Version 21', () => {
   it('Version 21; Frage bis 160 Zeichen, Zettel nur 1/3/5/10 (sonst 3), Namen nur ja; feste Kennung', () => {
-    expect(TAFEL_VERSION).toBe(21)
+    expect(TAFEL_VERSION).toBe(22)
     expect(MAX_FRAGE).toBe(MAX_STARTFRAGE) // Knopf und Fenster erlauben dieselbe Frage
     expect([...ZETTEL_ANZAHLEN]).toEqual([1, 3, 5, 10])
     const t = roh([
@@ -88,8 +88,8 @@ describe('Zettel-Knopf – Datenmodell Version 21', () => {
     expect(q).not.toHaveProperty('namen')
     expect(q.titel).toHaveLength(120)
     // ältere Fassung wird übernommen, neuere abgelehnt
-    expect(roh([knopf()], 20)!.version).toBe(21)
-    expect(roh([knopf()], 22)).toBeNull()
+    expect(roh([knopf()], 20)!.version).toBe(22)
+    expect(roh([knopf()], 23)).toBeNull()
   })
 
   it('neuer Knopf, Beschriftung, Ändern und Wechsel zu Quizzo; Kopie behält alles, Schülerseiten nicht', () => {
@@ -123,7 +123,7 @@ describe('Zettel-Knopf – Feld „Unterricht“', () => {
     await nutzer.click(screen.getByRole('button', { name: '5 Zettel je Schüler' }))
     await nutzer.click(screen.getByRole('checkbox', { name: 'Namen an der Tafel' }))
     await nutzer.click(screen.getByRole('button', { name: 'Auf die Tafel' }))
-    expect(beiAufTafel).toHaveBeenCalledWith('zettel', ZETTEL_KNOPF_ID, 'Was wisst ihr schon?', { zettel: 5, namen: true })
+    expect(beiAufTafel).toHaveBeenCalledWith('zettel', ZETTEL_KNOPF_ID, 'Was wisst ihr schon?', { zettel: 5, namen: true, abstimmen: null })
     expect(screen.queryByRole('dialog', { name: 'Unterricht' })).not.toBeInTheDocument()
   })
 
@@ -138,7 +138,7 @@ describe('Zettel-Knopf – Feld „Unterricht“', () => {
     expect(screen.getByRole('checkbox', { name: 'Namen an der Tafel' })).toBeChecked()
     await nutzer.click(screen.getByRole('button', { name: '1 Zettel je Schüler' }))
     await nutzer.click(screen.getByRole('button', { name: 'Knopf ändern' }))
-    expect(beiAufTafel).toHaveBeenCalledWith('zettel', ZETTEL_KNOPF_ID, 'Was braucht eine Pflanze?', { zettel: 1, namen: true })
+    expect(beiAufTafel).toHaveBeenCalledWith('zettel', ZETTEL_KNOPF_ID, 'Was braucht eine Pflanze?', { zettel: 1, namen: true, abstimmen: null })
   })
 
   it('ohne bearbeitbare Tafel gibt es den Eintrag nicht', async () => {

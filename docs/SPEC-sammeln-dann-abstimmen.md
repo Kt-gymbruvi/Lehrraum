@@ -1,6 +1,6 @@
 # SPEC – Zettel sammeln, dann abstimmen – in einem Durchgang
 
-Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · noch nicht gebaut
+Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · gebaut (Etappe A1), noch nicht veröffentlicht
 Baut auf SPEC-whiteboard (W4 „Zettel sammeln“, W5 „Abstimmen“), SPEC-schuelerseiten (Mitmachen, Migrationen 017–022),
 SPEC-unterricht-steuern (Migrationen 023/024) und SPEC-mitmachen-knoepfe (M1, Knopf „Zettel sammeln“) auf.
 
@@ -28,7 +28,7 @@ Zettel einsammeln und gleich im Anschluss darüber abstimmen – in einem Durchg
   Seite mit je einem Zettel pro bepunkteter Option (`kern/abstimmen.ts`). Beim Zählen werden fremde Kennungen
   verworfen – alte Sammel-Abgaben zählen also nie als Stimmen.
 
-## Teil A – Server: Migration 025 (im Quizzo-Repo wie 022–024, SQL zum Kopieren für die Lehrkraft)
+## Teil A – Server: Migration 026 (im Quizzo-Repo wie 022–024; 025 ist dort schon vergeben, SQL zum Kopieren für die Lehrkraft)
 - Spalte `runde integer not null default 0` an `lr_sitzungen`.
 - Funktion `lr_sitzung_daten(p_code text, p_iv text, p_daten text)`: nur die Lehrkraft der Sitzung, nur solange sie
   läuft (`now() < ende`); prüft Code, `iv` (12–32 Zeichen) und `daten` (höchstens 4 000 000 Zeichen) wie 017; ersetzt
@@ -37,7 +37,7 @@ Zettel einsammeln und gleich im Anschluss darüber abstimmen – in einem Durchg
 - Rechte wie bisher: `lr_sitzung_daten` nur `authenticated`, `lr_mitmachen_stand` für `anon` und `authenticated`.
 - **Datenschutz:** Der Server sieht weiter nur verschlüsselte Daten und eine Zahl – keine Namen, keine Frage, keine
   Zettel. Ändert keine bestehenden Daten.
-- Ohne Migration 025: „Jetzt abstimmen“ meldet „Dafür fehlt auf dem Server noch Migration 025 …“ (wie bei 022–024);
+- Ohne Migration 026: „Jetzt abstimmen“ meldet „Dafür fehlt auf dem Server noch Migration 026 …“ (wie bei 022–024);
   alles andere läuft weiter.
 
 ## Teil B – Lehrkraft: „Jetzt abstimmen“ im Fenster „Mitmachen“
@@ -54,8 +54,11 @@ Zettel einsammeln und gleich im Anschluss darüber abstimmen – in einem Durchg
   5. Das Fenster zeigt ab jetzt die Abstimmung (Rangliste, „Punkte an die Zettel“, „… und ordnen“) wie ein normales
      Abstimmen. Bisherige Abgaben werden nicht mehr als Zettel gelesen.
 - Kein Zettel auf der Tafel (alle gelöscht) → Knopf gesperrt mit Hinweis.
-- Die Rangliste ordnet die Zettel; „Punkte an die Zettel“ wirkt auf die gelegten Zettel, auch wenn inzwischen eine
-  andere Seite gezeigt wird (gesucht über die Kennungen auf allen Seiten).
+- Die Rangliste ordnet die Zettel; „Punkte an die Zettel“ wirkt wie beim normalen Abstimmen auf die gezeigte Seite
+  (liegen die Zettel woanders, sagt ein Hinweis, zu welcher Seite man wechseln soll).
+- Welche Zettel aus diesem Sammeln stammen, merkt sich das Gerät je Freigabe (`lehrraum-gelegt-<Code>` im
+  localStorage, nur Kennungen und Erkennungszeichen): Nach dem Schließen und Öffnen des Fensters kommt nichts doppelt
+  auf die Tafel. „Fertig – Rest löschen“ vergisst es.
 
 ## Teil C – Schülergeräte
 - Der kleine Stand bringt `runde`. Ist sie größer als beim Laden, holt das Gerät die Sitzungsdaten einmal neu
@@ -85,5 +88,5 @@ Zettel einsammeln und gleich im Anschluss darüber abstimmen – in einem Durchg
 ## Offene Risiken
 - Schüler, die die Seite vor dem Veröffentlichen geöffnet haben, kennen `runde` nicht und bleiben beim Zettelschreiben
   (Neuladen hilft). Im Unterricht vorher einmal neu laden lassen.
-- Migration 025 muss vor dem Veröffentlichen ausgeführt sein, sonst meldet „Jetzt abstimmen“ den Fehler.
+- Migration 026 muss vor dem Veröffentlichen ausgeführt sein, sonst meldet „Jetzt abstimmen“ den Fehler.
 - Am echten Gerät prüfen: Wechsel auf 25–30 Handys gleichzeitig (ein großer Abruf je Gerät).

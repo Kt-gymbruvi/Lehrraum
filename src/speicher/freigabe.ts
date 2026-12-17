@@ -1,7 +1,7 @@
 // Freigabe einer Klasse für Schülerseiten, Seite der Lehrkraft: starten, wiederfinden, Seiten der Schüler abrufen.
 // Alles Verschlüsselte wird hier auf dem Gerät ver- und entschlüsselt; der Server sieht nur Code, Zeit und Platzkennungen.
 import {
-  MAX_VORLAGE_BILDER, VORLAGE_PLATZ, bildTyp, mitmachenAdresse, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, oeffneSitzung, pruefeFreigabeMerk, sitzungsSchluessel, verschluesseleBild, verschluesseleSitzung, zeitraum,
+  MAX_VORLAGE_BILDER, VORLAGE_PLATZ, abstimmenNachSammeln, endeMindestens, bildTyp, mitmachenAdresse, neueSitzungsdaten, neuerSitzungsCode, neuerSitzungsSchluessel, oeffneAbgabe, oeffneBild, oeffneSitzung, pruefeFreigabeMerk, sitzungsSchluessel, verschluesseleBild, verschluesseleSitzung, zeitraum,
   type FreigabeMerk, type Meldung, type Sitzungsdaten,
 } from '../kern/sitzung.ts'
 import type { Schueler } from '../kern/klassen.ts'
@@ -11,7 +11,7 @@ import { bereinigeGruppenSeiten, dateienVonVerteilen, type Verteilen } from '../
 import { benutzteDateien, type Seite } from '../kern/modell.ts'
 import { bytesVon, ladeDatei, ladeDateiEintrag, legeDateiAb } from './dateien.ts'
 import { MAX_MATERIAL, materialHinzu, pruefeMaterial } from '../kern/material.ts'
-import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeMaterial, setzeQuizzo, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
+import { ladeAbgabeStaende, ladeAbgabeZeile, ladeBildZeile, ladeSitzungZeile, legeSitzungAn, loescheSitzung, mitmachenStand, setzeKlassenfunk, setzeMaterial, setzeQuizzo, setzeSitzungDaten, setzeSitzungEnde, vorlageBildLaden, vorlageBildSpeichern, type AbgabeStand } from './server.ts'
 
 export type Freigabe = { code: string; schluesselText: string; schluessel: CryptoKey; daten: Sitzungsdaten; beginn: string; ende: string }
 
@@ -153,6 +153,51 @@ export const aendereEnde = (f: Freigabe, ende: string): Promise<void> => setzeSi
 export async function beendeUndLoesche(klasseId: string, f: Freigabe): Promise<void> {
   await loescheSitzung(f.code)
   vergissFreigabe(klasseId)
+  vergissGelegte(f.code)
+}
+
+/**
+ * „Jetzt abstimmen“ (SPEC-sammeln-dann-abstimmen): dieselbe Freigabe wechselt von „Zettel sammeln“ zu „Abstimmen“.
+ * Neue Sitzungsdaten verschlüsselt mit demselben Schlüssel (Migration 026); sind weniger als 5 Minuten übrig, wird auf
+ * 5 Minuten verlängert. Die Schülergeräte merken es an der Runde im kleinen Stand.
+ */
+export async function wechsleZumAbstimmen(f: Freigabe, abstimmen: Abstimmen, jetzt = new Date()): Promise<Freigabe> {
+  const daten = abstimmenNachSammeln(f.daten, abstimmen)
+  if (!daten) throw new Error('Es gibt keine Zettel zum Abstimmen.')
+  const box = await verschluesseleSitzung(f.schluessel, daten)
+  await setzeSitzungDaten(f.code, box.iv, box.daten)
+  const ende = endeMindestens(f.ende, jetzt)
+  if (ende) await setzeSitzungEnde(f.code, ende)
+  return { ...f, daten, ende: ende ?? f.ende }
+}
+
+// ---------- Gelegte Zettel merken (nur auf diesem Gerät, je Freigabe) ----------
+// Damit nach dem Schließen und Öffnen des Fensters nichts doppelt auf die Tafel kommt und „Jetzt abstimmen“ weiß,
+// welche Zettel der Tafel aus diesem Sammeln stammen.
+export type Gelegte = { schluessel: string[]; tafel: string[] }
+const gelegtName = (code: string) => `lehrraum-gelegt-${code}`
+export function gemerkteGelegte(code: string): Gelegte {
+  try {
+    const w = JSON.parse(window.localStorage.getItem(gelegtName(code)) ?? 'null') as Partial<Gelegte> | null
+    const liste = (x: unknown) => (Array.isArray(x) ? x.filter((y): y is string => typeof y === 'string') : [])
+    return { schluessel: liste(w?.schluessel), tafel: liste(w?.tafel) }
+  } catch {
+    return { schluessel: [], tafel: [] }
+  }
+}
+export function merkeGelegte(code: string, g: Gelegte): void {
+  try {
+    window.localStorage.setItem(gelegtName(code), JSON.stringify(g))
+  } catch {
+    /* ohne Speicher gilt es nur, solange das Fenster offen ist */
+  }
+}
+export function vergissGelegte(code: string): void {
+  try {
+    window.localStorage.removeItem(gelegtName(code))
+  } catch {
+    /* nichts zu tun */
+  }
 }
 
 // ---------- Abrufen ----------

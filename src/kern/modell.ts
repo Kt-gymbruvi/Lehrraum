@@ -18,7 +18,7 @@
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 21
+export const TAFEL_VERSION = 22
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -235,6 +235,8 @@ export const ZETTEL_KNOPF_ID = 'zettel'
 export const MAX_STARTFRAGE = 160
 export const STARTZETTEL = [1, 3, 5, 10] as const
 export const STARTZETTEL_VORGABE = 3
+/** Knopf „Zettel sammeln“: danach abstimmen mit so vielen Punkten je Schüler (seit Version 22) */
+export const STARTPUNKTE = [1, 3, 5] as const
 /** Ordnername eines Lernangebots der Startseite (wie `istOrdner` in kern/material.ts) */
 const istLernOrdner = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)
 
@@ -270,6 +272,8 @@ export type Startknopf = Gemeinsam & {
   /** nur „Zettel sammeln“: Zettel je Schüler (1, 3, 5 oder 10) und Vorname an der Tafel (fehlt: ohne Namen) */
   zettel?: number
   namen?: true
+  /** nur „Zettel sammeln“ (seit Version 22): danach abstimmen mit 1, 3 oder 5 Punkten je Schüler (fehlt: nicht vorbereitet) */
+  abstimmen?: number
 }
 
 export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt | Startknopf
@@ -506,6 +510,7 @@ function pruefeElement(x: unknown): Element | null {
     if (ziel === 'zettel') {
       k.zettel = (STARTZETTEL as readonly unknown[]).includes(x.zettel) ? (x.zettel as number) : STARTZETTEL_VORGABE
       if (x.namen === true) k.namen = true
+      if ((STARTPUNKTE as readonly unknown[]).includes(x.abstimmen)) k.abstimmen = x.abstimmen as number
     }
     return k
   }
@@ -624,7 +629,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20 || roh.version === 21) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20 || roh.version === 21 || roh.version === 22) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

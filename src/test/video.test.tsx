@@ -78,7 +78,7 @@ describe('Zeiten', () => {
 
 describe('Video-Knopf – Datenmodell Version 20', () => {
   it('prüft Kennung und Zeiten; Zeiten nur beim Video', () => {
-    expect(TAFEL_VERSION).toBe(21)
+    expect(TAFEL_VERSION).toBe(22)
     const t = roh([
       knopf({ von: 90, bis: 165 }),
       knopf({ id: 'v2', von: 0, bis: 0 }),
@@ -99,9 +99,9 @@ describe('Video-Knopf – Datenmodell Version 20', () => {
   it('versteht Version 19 unverändert, lehnt neuere Fassungen ab', () => {
     const alt = { ...neuesTafelbild(), version: 19, seiten: [neueSeite([knopf({ ziel: 'quizzo', zielId: 'Q1' })])] }
     const t = pruefeTafel(JSON.parse(JSON.stringify(alt)))!
-    expect(t.version).toBe(21)
+    expect(t.version).toBe(22)
     expect(t.seiten[0].elemente).toEqual(alt.seiten[0].elemente)
-    expect(roh([knopf()], 22)).toBeNull()
+    expect(roh([knopf()], 23)).toBeNull()
   })
   it('anlegen und neu verknüpfen: Zeiten wandern nicht zu Quizzo, Teams nicht zum Video', () => {
     const k = neuerStartknopf('video', ID, 'Film', 0, 0, { von: 30, bis: 20 })
