@@ -79,6 +79,8 @@ type Props = {
    * (neuer Tipp) wird wieder ausgeführt.
    */
   auftrag?: Zettelauftrag | null
+  /** „Zettel sammeln“ für später vorbereiten: Frage, Zettel je Schüler und Namen als Knopf auf die Tafel legen (fehlt: kein Knopf) */
+  beiKnopf?: (z: Zettelauftrag) => void
   /** Abstand der Abrufe in Millisekunden (nur für Tests anders) */
   abrufMs?: number
 }
@@ -97,7 +99,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, auftrag, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, auftrag, beiKnopf, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -618,6 +620,24 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                     </button>
                   </div>
                   <p className="klein">{namen ? 'Auf jedem Zettel steht an der Tafel unten klein der Vorname.' : 'An der Tafel steht kein Name auf den Zetteln. Hier im Fenster siehst nur du, von wem ein Zettel ist.'}</p>
+                  {beiKnopf && (
+                    <div className="fg-vorbereiten">
+                      <h2>Für später vorbereiten</h2>
+                      <p className="klein">Legt Frage, Zettel je Schüler und Namen als Knopf auf die Seite. Im Unterricht startet ein Tipp darauf dieses Sammeln sofort.</p>
+                      <button
+                        type="button"
+                        className="f-knopf"
+                        disabled={arbeitet}
+                        onClick={() => {
+                          beiKnopf({ frage: frage.trim(), anzahl, namen })
+                          beiSchliessen()
+                        }}
+                      >
+                        <Symbol name="zettel" />
+                        Als Knopf auf die Tafel
+                      </button>
+                    </div>
+                  )}
                 </>
               )}
               <h2>Wie lange?</h2>

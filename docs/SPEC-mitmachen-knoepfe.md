@@ -55,6 +55,8 @@ SPEC-unterricht-steuern (Klassenfunk/Quizzo über Mitmachen, Migrationen 023/024
   (Lage und Größe bleiben) – ein Befehl, rücknehmbar.
 - Ändern: Zettel-Knopf auswählen, dann „Unterricht“ → „Zettel sammeln“ – die Felder zeigen seine Werte, der Knopf heißt
   „Knopf ändern“. (Ein eigenes „T“ an der Auswahl ist nicht gebaut.) Auch in der **freien Tafel** anlegbar (zum Planen).
+- **Auch im Fenster „Mitmachen“** (Wunsch der Lehrkraft, 17.12.2026): unter „Zettel sammeln“ der Bereich „Für später
+  vorbereiten“ mit „Als Knopf auf die Tafel“ – Frage, Anzahl und Namen werden übernommen, nichts wird gestartet.
 - **Klassentafel, kein Mitmachen läuft:** Das Freigabefenster öffnet sich und startet sofort „Zettel sammeln“ mit
   Frage, Höchstzahl und Namen des Knopfs, Zeit 20 min, 2 Gast-Plätze (wie die Vorgaben im Fenster). QR-Code und
   Zettel erscheinen wie gewohnt; „Auf die Tafel (n)“ legt die Zettel wie bisher als Abschnitt mit der Frage als

@@ -206,6 +206,30 @@ describe('Zettel-Knopf – Tipp in der Tafel', () => {
     expect(server.lege).toHaveBeenCalledTimes(1)
   }, 20000)
 
+  it('Mitmachen-Fenster: „Als Knopf auf die Tafel“ legt Frage, Anzahl und Namen als Knopf ab – ohne zu starten', async () => {
+    const k = klasse()
+    await speichereKlasse(k)
+    render(
+      <MemoryRouter initialEntries={[`/tafel?klasse=${k.id}`]}>
+        <App />
+      </MemoryRouter>,
+    )
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Mitmachen freigeben' }))
+    await nutzer.click(await screen.findByRole('button', { name: 'Zettel sammeln' }))
+    await nutzer.type(screen.getByRole('textbox', { name: 'Frage' }), 'Was wisst ihr schon?')
+    await nutzer.click(screen.getByRole('button', { name: 'bis zu 5' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Mit Vornamen' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Als Knopf auf die Tafel' }))
+    expect(screen.queryByRole('dialog', { name: 'Mitmachen freigeben' })).not.toBeInTheDocument()
+    expect(await screen.findByText(/Knopf „Zettel sammeln“ liegt auf der Seite/)).toBeInTheDocument()
+    expect(server.lege).not.toHaveBeenCalled()
+    // Der Knopf startet danach mit genau diesen Werten
+    await nutzer.click(screen.getByRole('button', { name: 'Starten' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    expect((await sitzungsdaten(k.id)).sammeln).toEqual({ frage: 'Was wisst ihr schon?', max: 5, namen: true })
+  }, 20000)
+
   it('freie Tafel: ein Tipp sagt, dass es nur in der Tafel einer Klasse geht', async () => {
     await speichereTafel({ ...neuesTafelbild('Tafel', 'unendlich'), kamera: { x: 0, y: 0, zoom: 1 }, seiten: [neueSeite([knopf()])] })
     render(<Tafel />)

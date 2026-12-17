@@ -125,6 +125,26 @@
   gap: 0.6rem;
   margin: 0.5rem 0 1rem;
 }
+/* „Zettel sammeln“ für später als Knopf auf die Tafel (SPEC-mitmachen-knoepfe, M1) – abgesetzt vom Starten */
+.fg-vorbereiten {
+  margin: 1rem 0 0.5rem;
+  padding: 0.25rem 1rem 1rem;
+  border-radius: 14px;
+  background: var(--leiste);
+  border: 1px solid var(--linie);
+}
+.fg-vorbereiten h2 {
+  margin-top: 0.75rem;
+}
+.fg-vorbereiten .f-knopf {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.fg-vorbereiten .f-knopf svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
 .fg-wahl {
   display: flex;
   align-items: center;

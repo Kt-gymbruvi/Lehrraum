@@ -60,7 +60,7 @@ import { Videospieler } from './Videospieler.tsx'
 import { lernangebotAdresse, MAX_MATERIAL } from '../kern/material.ts'
 import { mitRueckweg } from '../kern/quizzo.ts'
 import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
-import type { Startziel } from '../kern/modell.ts'
+import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
@@ -671,6 +671,15 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     if (buehne) verlasseBuehne()
     setZettelauftrag({ frage: k.titel, anzahl: k.zettel ?? ZETTEL_VORGABE, namen: k.namen === true })
     setFreigabeOffen(true)
+  }
+  /** Knopf „Zettel sammeln“ aus dem Fenster „Mitmachen“ vorbereiten: immer ein neuer Knopf in der Mitte der Ansicht */
+  const legeZettelKnopf = (z: Zettelauftrag) => {
+    const [mx, my] = sichtMitte()
+    const k = neuerStartknopf('zettel', ZETTEL_KNOPF_ID, z.frage, mx, my, { zettel: z.anzahl, namen: z.namen })
+    fuehreAus({ art: 'hinzufuegen', elemente: [k] })
+    setWerkzeug('auswahl')
+    setAuswahl([k.id])
+    setMeldung({ text: 'Knopf „Zettel sammeln“ liegt auf der Seite – ein Tipp darauf startet „Mitmachen“ mit dieser Frage.' })
   }
   /** Lernangebot: sofort am Beamer (neuer Tab, ohne Anmeldung), bei laufendem Mitmachen auch an alle Schülergeräte */
   const starteLernangebot = async (k: Startknopf, titel: string) => {
@@ -2033,6 +2042,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           abstimmung={optionenAus(seite.elemente, auswahl)}
           beiPunkte={schreibePunkte}
           auftrag={zettelauftrag}
+          beiKnopf={legeZettelKnopf}
           beiSchliessen={() => {
             setFreigabeOffen(false)
             setZettelauftrag(null)
