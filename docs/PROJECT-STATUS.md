@@ -9,6 +9,10 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Zettel sammeln, dann abstimmen (SPEC-sammeln-dann-abstimmen) – Spezifikation vom 17.12.2026, noch nicht gebaut
+- In einem laufenden „Zettel sammeln“ wechselt „Jetzt abstimmen“ zum Abstimmen über genau die eingesammelten Zettel – gleicher QR-Code, Schüler bleiben angemeldet. Braucht **Migration 025** (`runde`, `lr_sitzung_daten`, `lr_mitmachen_stand` mit `runde`) und **Datenmodell Version 22** (Zettel-Knopf „danach abstimmen“).
+- Nächster Schritt: bauen (Migration im Quizzo-Repo wie 022–024, SQL zum Kopieren in die Antwort).
+
 ## Mitmachen vorbereiten (SPEC-mitmachen-knoepfe) – Etappe M1 veröffentlicht am 17.12.2026 (**Datenmodell Version 21** – auf jedem Gerät einmal neu laden; am Gerät ungeprüft)
 - **Knopf „Zettel sammeln“:** „Unterricht“ → „Zettel sammeln“: Frage (bis 160 Zeichen), Zettel je Schüler (1/3/5/10), „Namen an der Tafel“ → „Auf die Tafel“ (auch in der freien Tafel, zum Planen). Ist ein Knopf ausgewählt, „Knopf ändern“ (Werte stehen im Feld). Gelbe Kachel mit Klebezettel, darunter Frage und „Zettel sammeln · 3 je Schüler (· mit Namen)“.
 - **Auch aus dem Fenster „Mitmachen“** (Wunsch der Lehrkraft, 17.12.2026, nicht veröffentlicht): unter „Zettel sammeln“ ein Bereich „Für später vorbereiten“ mit **„Als Knopf auf die Tafel“** – übernimmt Frage, Anzahl und Namen, legt immer einen neuen Knopf in die Mitte der Ansicht und schließt das Fenster, ohne zu starten. Nur in der Klassentafel (dort gibt es „Mitmachen“), solange kein Mitmachen offen ist. Test im `zettelknopf.test.tsx`; 837 Tests grün, Build grün. Im Browser nicht angesehen (Fenster braucht Anmeldung am echten Server).

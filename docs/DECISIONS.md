@@ -3,6 +3,13 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-17 – Zettel sammeln, dann abstimmen in einem Durchgang (SPEC-sammeln-dann-abstimmen)
+- **Sitzungsdaten ändern statt neue Freigabe:** neue Funktion `lr_sitzung_daten` (Migration 025) ersetzt die verschlüsselten Daten der eigenen, laufenden Sitzung und zählt `runde` hoch; die Schüler erfahren es über den kleinen Stand. So bleiben QR-Code, Plätze und Namen. Verworfen: zweite Freigabe im Hintergrund (neuer Code, neue Namenswahl). Löst die frühere Festlegung „die Lehrkraft darf die Sitzungsdaten nicht ändern“ (11.12.2026) ab – der Server sieht weiter nur Verschlüsseltes.
+- **Restzettel vorher legen (Lehrkraft):** Die Abstimmung ersetzt die Abgabe eines Schülers; ungelegte Zettel wären sonst verloren. Verworfen: Knopf sperren, bis alles liegt.
+- **Nur die eingesammelten Zettel zur Wahl (Lehrkraft)**, mit ihrem aktuellen Text an der Tafel. Verworfen: Auswahl bzw. alle Zettel der Seite.
+- **Zeit mindestens 5 Minuten (Lehrkraft).** Verworfen: Zeit unverändert; neue Dauer wählen.
+- **Auch am Zettel-Knopf vorbereitbar (Lehrkraft):** „danach abstimmen mit 1/3/5 Punkten“, Datenmodell Version 22; gestartet wird die Abstimmung immer von Hand. Verworfen: nur im Fenster; allgemeiner Wechsel aller Arten (später).
+
 ## 2026-12-17 – Mitmachen vorbereiten: Knopf „Zettel sammeln“, Quizzo/Klassenfunk-Knöpfe starten Mitmachen mit (SPEC-mitmachen-knoepfe)
 - **Eigener Knopf „Zettel sammeln“ (Lehrkraft):** fünfte Art des Start-Knopfs (`ziel: 'zettel'`) mit Frage, Zettel je Schüler, Namen ja/nein; ein Tipp startet Mitmachen sofort damit. Als Start-Knopf statt eigener Elementart, damit Verschieben, Rückgängig, Stunde/Bibliothek und „nie auf Schülerseiten“ ohne Zusatzcode gelten. Verworfen: vorbereiteter leerer Abschnitt, aus dem die Frage übernommen wird (weniger klar beim Antippen).
 - **Datenmodell Version 21**, damit ein Gerät mit Version 20 den Knopf nicht still verwirft.
