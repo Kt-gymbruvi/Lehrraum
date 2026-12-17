@@ -1,6 +1,6 @@
 # SPEC – Mitmachen vorbereiten: Knopf „Zettel sammeln“, Quizzo/Klassenfunk-Knöpfe starten Mitmachen mit
 
-Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · Etappe M1 gebaut (17.12.2026, nicht veröffentlicht), M2 offen
+Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · Etappe M1 veröffentlicht (17.12.2026), M2 offen
 Baut auf SPEC-stunden-und-startknoepfe (Etappen K und L), SPEC-whiteboard (W4 „Zettel sammeln“) und
 SPEC-unterricht-steuern (Klassenfunk/Quizzo über Mitmachen, Migrationen 023/024) auf.
 
