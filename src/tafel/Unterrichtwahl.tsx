@@ -5,12 +5,13 @@
 // Tafel eingebettet (Entscheidung vom 18.11.2026); Quizzo und Klassenfunk bleiben unverändert.
 // Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K): neben jedem Eintrag legt „Auf die Tafel“ einen Knopf auf die
 // Seite, der genau dieses Quiz (mit dem gewählten Modus) bzw. diese Präsentation startet; ist ein Knopf ausgewählt,
-// wird er stattdessen neu verknüpft.
+// wird er stattdessen neu verknüpft. „Zettel sammeln“ (SPEC-mitmachen-knoepfe, Etappe M1): Frage, Zettel je Schüler und
+// Namen beim Planen festlegen; der Knopf startet im Unterricht „Mitmachen“ damit.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { filtereAngebote, lernangebotAdresse, stufeAusKlasse } from '../kern/material.ts'
 import { pruefePraesentationen, type Praesentation } from '../kern/klassenfunk.ts'
 import { filtereNachTitel, mitRueckweg, pruefeQuizze, sortiereQuizze, TEAMS_MAX, TEAMS_MIN, type Quiz } from '../kern/quizzo.ts'
-import type { Startknopf, Startziel } from '../kern/modell.ts'
+import { MAX_STARTFRAGE, STARTZETTEL, STARTZETTEL_VORGABE, ZETTEL_KNOPF_ID, type Startknopf, type Startziel } from '../kern/modell.ts'
 import type { Startzusatz } from '../kern/startknopf.ts'
 import { pruefeZeiten, VIDEO_TITEL, youtubeAusText, zeitText } from '../kern/video.ts'
 import { ladeLernangebote, type Angebotsliste } from '../speicher/lernangebote.ts'
@@ -35,7 +36,7 @@ type Props = {
   knopf?: Startknopf | null
 }
 
-type Ansicht = 'start' | 'lernen' | 'quizzo' | 'klassenfunk' | 'video'
+type Ansicht = 'start' | 'lernen' | 'quizzo' | 'klassenfunk' | 'video' | 'zettel'
 type Liste<T> = { stand: 'laedt' } | { stand: 'abgemeldet' } | { stand: 'fehler'; text: string } | { stand: 'da'; eintraege: T[] }
 
 
@@ -83,6 +84,10 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
   const [vVon, setVVon] = useState('')
   const [vBis, setVBis] = useState('')
   const [vFehler, setVFehler] = useState('')
+  /** Felder der Ansicht „Zettel sammeln“ */
+  const [zFrage, setZFrage] = useState('')
+  const [zAnzahl, setZAnzahl] = useState<number>(STARTZETTEL_VORGABE)
+  const [zNamen, setZNamen] = useState(false)
   const knopf = useRef<HTMLButtonElement>(null)
   const feld = useRef<HTMLDivElement>(null)
   const offen = lage !== null
@@ -99,6 +104,13 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
       setVVon(v?.von ? zeitText(v.von) : '')
       setVBis(v?.bis ? zeitText(v.bis) : '')
       setVFehler('')
+    }
+    if (a === 'zettel') {
+      // Ist ein Zettel-Knopf ausgewählt, stehen seine Einstellungen schon in den Feldern
+      const z = gewaehlterKnopf?.ziel === 'zettel' ? gewaehlterKnopf : null
+      setZFrage(z?.titel ?? '')
+      setZAnzahl(z?.zettel ?? STARTZETTEL_VORGABE)
+      setZNamen(z?.namen === true)
     }
     setAnsicht(a)
     setSuche('')
@@ -167,6 +179,12 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
     if ('fehler' in zeiten) return setVFehler(zeiten.fehler)
     // Ohne eigenen Anfang gilt die Startzeit aus dem Link (…?t=90)
     beiAufTafel?.('video', v.id, vTitel.trim() || VIDEO_TITEL, { von: vVon.trim() ? zeiten.von : v.von, bis: zeiten.bis })
+    schliessen()
+  }
+
+  /** Knopf „Zettel sammeln“ anlegen bzw. den ausgewählten Knopf ändern */
+  const legeZettelAuf = () => {
+    beiAufTafel?.('zettel', ZETTEL_KNOPF_ID, zFrage, { zettel: zAnzahl, namen: zNamen })
     schliessen()
   }
 
@@ -270,7 +288,7 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
 
   return (
     <>
-      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Klassenfunk, Quizzo, Lernangebot am Beamer, YouTube-Video" onClick={umschalten}>
+      <button ref={knopf} type="button" className="kopf-knopf kopf-unterricht" aria-label="Unterricht" aria-expanded={offen} title="Unterricht: Klassenfunk, Quizzo, Lernangebot am Beamer, Zettel sammeln, YouTube-Video" onClick={umschalten}>
         <Symbol name="funk" />
       </button>
       {lage && (
@@ -304,6 +322,15 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 </span>
               </button>
               {beiAufTafel && (
+                <button type="button" className="unterricht-eintrag" onClick={() => zeige('zettel')}>
+                  <Symbol name="zettel" />
+                  <span>
+                    <strong>Zettel sammeln</strong>
+                    <small>Frage vorbereiten – ein Tipp auf den Knopf startet „Mitmachen“, die Schüler schicken Zettel</small>
+                  </span>
+                </button>
+              )}
+              {beiAufTafel && (
                 <button type="button" className="unterricht-eintrag" onClick={() => zeige('video')}>
                   <Symbol name="video" />
                   <span>
@@ -313,6 +340,52 @@ export function Unterrichtwahl({ klassenName, klasseId, beiAufTafel, knopf: gewa
                 </button>
               )}
             </>
+          ) : ansicht === 'zettel' ? (
+            <form
+              className="unterricht-video"
+              aria-label="Zettel sammeln vorbereiten"
+              onSubmit={(e) => {
+                e.preventDefault()
+                legeZettelAuf()
+              }}
+            >
+              <div className="unterricht-kopf">
+                <button type="button" className="kopf-knopf" aria-label="Zurück" onClick={() => zeige('start')}>
+                  <Symbol name="links" />
+                </button>
+                <p className="feld-titel">Zettel sammeln</p>
+              </div>
+              <p className="unterricht-hinweis">
+                {gewaehlterKnopf?.ziel === 'zettel'
+                  ? 'Ändert den ausgewählten Knopf „Zettel sammeln“.'
+                  : gewaehlterKnopf
+                    ? `Der ausgewählte Knopf „${gewaehlterKnopf.titel || 'Ohne Titel'}“ sammelt danach Zettel.`
+                    : klasseId
+                      ? 'Legt einen Knopf auf die Seite. Ein Tipp darauf startet „Mitmachen“ mit dieser Frage – die Zettel kommen später als Abschnitt auf die Tafel.'
+                      : 'Legt einen Knopf auf die Seite. Er startet in der Tafel einer Klasse „Mitmachen“ mit dieser Frage – zum Beispiel, wenn die Seite als Stunde dorthin kommt.'}
+              </p>
+              <label className="unterricht-feld">
+                <span>Frage an die Klasse</span>
+                <input className="unterricht-suche" value={zFrage} onChange={(e) => setZFrage(e.target.value)} placeholder="z. B. Was braucht eine Pflanze zum Wachsen?" maxLength={MAX_STARTFRAGE} autoComplete="off" />
+              </label>
+              <div className="unterricht-modus" role="group" aria-label="Zettel je Schüler">
+                <span className="unterricht-modus-text" aria-hidden="true">
+                  Zettel je Schüler
+                </span>
+                {STARTZETTEL.map((n) => (
+                  <button key={n} type="button" className="unterricht-pille unterricht-zahl" aria-pressed={zAnzahl === n} aria-label={`${n} Zettel je Schüler`} onClick={() => setZAnzahl(n)}>
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <label className="unterricht-schalter">
+                <input type="checkbox" checked={zNamen} onChange={(e) => setZNamen(e.target.checked)} />
+                Namen an der Tafel
+              </label>
+              <button type="submit" className="f-knopf haupt">
+                {gewaehlterKnopf ? 'Knopf ändern' : 'Auf die Tafel'}
+              </button>
+            </form>
           ) : ansicht === 'video' ? (
             <form
               className="unterricht-video"

@@ -73,9 +73,18 @@ type Props = {
   /** Punkte an die Zettel der gezeigten Seite schreiben (auf Wunsch danach nach Punkten ordnen); Anzahl der gefundenen Zettel */
   beiPunkte?: (summen: Map<string, number>, ordnen: boolean) => number
   beiSchliessen: () => void
+  /**
+   * Auftrag eines Start-Knopfs „Zettel sammeln“ (SPEC-mitmachen-knoepfe, Etappe M1): läuft noch nichts, startet das Fenster
+   * sofort mit diesen Einstellungen; läuft schon ein Mitmachen, bleibt es und es gibt nur einen Hinweis. Ein neues Objekt
+   * (neuer Tipp) wird wieder ausgeführt.
+   */
+  auftrag?: Zettelauftrag | null
   /** Abstand der Abrufe in Millisekunden (nur für Tests anders) */
   abrufMs?: number
 }
+
+/** Was ein Knopf „Zettel sammeln“ dem Fenster mitgibt */
+export type Zettelauftrag = { frage: string; anzahl: number; namen: boolean }
 
 /** Restzeit für sich, damit nicht die ganze Übersicht jede Sekunde neu gezeichnet wird */
 function Restzeit({ ende }: { ende: string }) {
@@ -88,7 +97,7 @@ function Restzeit({ ende }: { ende: string }) {
   return rest > 0 ? <strong className="fg-rest">noch {mmss(rest)}</strong> : <strong className="fg-rest aus">Zeit ist um</strong>
 }
 
-export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, abrufMs = ABRUF_MS }: Props) {
+export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer', beiUebernehmen, beiZettel, abstimmung, beiPunkte, beiSchliessen, auftrag, abrufMs = ABRUF_MS }: Props) {
   const [phase, setPhase] = useState<Phase>('laedt')
   const [f, setF] = useState<Freigabe | null>(null)
   const [fehler, setFehler] = useState('')
@@ -212,6 +221,27 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     return () => window.removeEventListener('keydown', taste)
   }, [gross, beiSchliessen])
 
+  // Auftrag eines Zettel-Knopfs: einmal je Tipp ausführen, sobald feststeht, ob schon etwas läuft
+  const erledigt = useRef<Zettelauftrag | null>(null)
+  useEffect(() => {
+    if (!auftrag || erledigt.current === auftrag || arbeitet) return
+    if (phase === 'laeuft') {
+      erledigt.current = auftrag
+      setMeldung('Mitmachen ist schon offen. Zum Zettel sammeln erst übernehmen, was du brauchst, dann „Fertig – Rest löschen“ – und den Knopf noch einmal antippen.')
+      return
+    }
+    if (phase !== 'neu') return
+    erledigt.current = auftrag
+    if (!klasse.schueler.length) return
+    setArt('zettel')
+    setFrage(auftrag.frage)
+    setAnzahl(auftrag.anzahl)
+    setNamen(auftrag.namen)
+    setMeldung('')
+    void los(auftrag)
+    // `los` liest nur den Zustand, der hier ersetzt wird
+  }, [auftrag, phase, arbeitet, klasse.schueler.length]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const adresse = f ? freigabeAdresse(f) : ''
   const qr = useMemo(() => {
     if (!adresse) return null
@@ -225,7 +255,8 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const verteilenFehler = art === 'verteilen' ? verteilenProblem(seiten, gruppen) : ''
   const hatBilder = seite.hintergrund !== undefined || seite.elemente.some((e) => e.art === 'bild')
 
-  async function los() {
+  /** Startet die Freigabe mit den Einstellungen des Fensters – oder sofort mit denen eines Zettel-Knopfs */
+  async function los(knopf?: Zettelauftrag) {
     setArbeitet(true)
     setFehler('')
     try {
@@ -233,12 +264,12 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
       setStaende([])
       setGewaehlt(new Set())
       setGelegt(new Set())
-      const sammeln = art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
+      const sammeln = knopf ? neuesSammeln(knopf.frage, knopf.anzahl, knopf.namen) : art === 'zettel' ? neuesSammeln(frage, anzahl, namen) : undefined
       const abstimmen = art === 'abstimmen' && abstimmung ? neuesAbstimmen(frage, punkte, abstimmung.optionen) : undefined
-      if (art === 'abstimmen' && !abstimmen?.optionen.length) throw new Error('Es gibt keine Zettel zum Abstimmen.')
+      if (!knopf && art === 'abstimmen' && !abstimmen?.optionen.length) throw new Error('Es gibt keine Zettel zum Abstimmen.')
       const verteilen = art === 'verteilen' ? neueVerteilung(zuteilung, seiten, gruppen) : undefined
-      if (art === 'verteilen' && !verteilen) throw new Error(verteilenProblem(seiten, gruppen) || 'Keine Gruppe hat eine Seite.')
-      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, abstimmen, verteilen ?? undefined))
+      if (!knopf && art === 'verteilen' && !verteilen) throw new Error(verteilenProblem(seiten, gruppen) || 'Keine Gruppe hat eine Seite.')
+      setF(await starteFreigabe(klasse.id, klassenName(klasse), klasse.schueler, minuten, !knopf && art === 'seite' && mitVorlage ? seite : undefined, gaeste, sammeln, knopf ? undefined : abstimmen, knopf ? undefined : (verteilen ?? undefined)))
       setPhase('laeuft')
     } catch (e) {
       setFehler(fehlerText(e))

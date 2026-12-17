@@ -13,11 +13,12 @@
 // Version 12 bringt gefüllte Flächen (ein Strich mit „flaeche“: Vieleck mit Löchern), sonst gleich wie Version 11;
 // Version 13 bringt Whiteboard-Blöcke (weitere Formarten, Text in geschlossenen Formen, helle Füllung) und
 // Klebezettel, sonst gleich wie Version 12; Version 20 bringt Start-Knöpfe für YouTube-Videos (Ziel „video“ mit
-// Video-Kennung, Anfang und Ende), sonst gleich wie Version 19).
+// Video-Kennung, Anfang und Ende), sonst gleich wie Version 19; Version 21 bringt den Start-Knopf „Zettel sammeln“
+// (Ziel „zettel“ mit Frage, Zettel je Schüler und Namen), sonst gleich wie Version 20).
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 20
+export const TAFEL_VERSION = 21
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -221,7 +222,7 @@ export type Tabelle = Gemeinsam & {
 }
 
 /** Anwendungen, die ein Start-Knopf öffnen kann */
-export const STARTZIELE = ['quizzo', 'klassenfunk', 'lernangebot', 'video'] as const
+export const STARTZIELE = ['quizzo', 'klassenfunk', 'lernangebot', 'video', 'zettel'] as const
 /** Längste Zeit eines Videos (Anfang, Ende) in Sekunden: 10 Stunden wie im Klassenfunk */
 export const MAX_VIDEOZEIT = 36_000
 /** Kennung eines YouTube-Videos: genau 11 Zeichen */
@@ -229,6 +230,11 @@ export const istVideoId = (x: unknown): x is string => typeof x === 'string' && 
 export type Startziel = (typeof STARTZIELE)[number]
 export const MAX_STARTTITEL = 120
 export const MAX_STARTFACH = 40
+/** Knopf „Zettel sammeln“: feste Kennung (zeigt auf nichts auf dem Server), längste Frage, Auswahl der Zettel je Schüler */
+export const ZETTEL_KNOPF_ID = 'zettel'
+export const MAX_STARTFRAGE = 160
+export const STARTZETTEL = [1, 3, 5, 10] as const
+export const STARTZETTEL_VORGABE = 3
 /** Ordnername eines Lernangebots der Startseite (wie `istOrdner` in kern/material.ts) */
 const istLernOrdner = (x: unknown): x is string => typeof x === 'string' && /^[a-z0-9-]{1,60}$/.test(x)
 
@@ -239,6 +245,8 @@ const istLernOrdner = (x: unknown): x is string => typeof x === 'string' && /^[a
  * Beamer und gibt es bei laufendem Mitmachen an die Schülergeräte.
  * Seit Version 20 auch für ein YouTube-Video (`zielId` = Video-Kennung, dazu `von`/`bis` in Sekunden): ein Tipp spielt
  * es groß über der Tafel ab – über youtube-nocookie.com, erst nach dem Tipp, nur auf dem Gerät der Lehrkraft.
+ * Seit Version 21 auch „Zettel sammeln“ (`zielId` = 'zettel', `titel` = Frage, dazu `zettel` und `namen`): ein Tipp startet
+ * in der Klassentafel Mitmachen mit diesen Einstellungen (SPEC-mitmachen-knoepfe, Etappe M1).
  * Quadratisch (b = h), nie gedreht. `titel` ist eine Kopie zum Anzeigen, damit der Knopf ohne Server beschriftet ist.
  */
 export type Startknopf = Gemeinsam & {
@@ -259,6 +267,9 @@ export type Startknopf = Gemeinsam & {
   /** nur Video: Anfang und Ende in Sekunden (fehlt: vom Anfang bzw. bis zum Schluss) */
   von?: number
   bis?: number
+  /** nur „Zettel sammeln“: Zettel je Schüler (1, 3, 5 oder 10) und Vorname an der Tafel (fehlt: ohne Namen) */
+  zettel?: number
+  namen?: true
 }
 
 export type Element = Strich | Text | Form | Bild | Tabelle | Zettel | Verbinder | Abschnitt | Startknopf
@@ -480,7 +491,8 @@ function pruefeElement(x: unknown): Element | null {
     if (!ziel || !istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h) || !istStartId(x.zielId)) return null
     if (ziel === 'lernangebot' && !istLernOrdner(x.zielId)) return null
     if (ziel === 'video' && !istVideoId(x.zielId)) return null
-    const titel = typeof x.titel === 'string' ? x.titel.trim().slice(0, MAX_STARTTITEL) : ''
+    if (ziel === 'zettel' && x.zielId !== ZETTEL_KNOPF_ID) return null
+    const titel = typeof x.titel === 'string' ? x.titel.trim().slice(0, ziel === 'zettel' ? MAX_STARTFRAGE : MAX_STARTTITEL) : ''
     const k: Startknopf = { art: 'start', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, ziel, zielId: x.zielId, titel, ...zusatz(x, false) }
     if (ziel === 'quizzo' && istZahl(x.teams) && Number.isInteger(x.teams) && x.teams >= 2 && x.teams <= 6) k.teams = x.teams
     if (ziel === 'lernangebot' && typeof x.fach === 'string' && x.fach.trim()) k.fach = x.fach.trim().slice(0, MAX_STARTFACH)
@@ -490,6 +502,10 @@ function pruefeElement(x: unknown): Element | null {
       const bis = zeit(x.bis)
       if (von) k.von = von
       if (bis && bis > (von ?? 0)) k.bis = bis
+    }
+    if (ziel === 'zettel') {
+      k.zettel = (STARTZETTEL as readonly unknown[]).includes(x.zettel) ? (x.zettel as number) : STARTZETTEL_VORGABE
+      if (x.namen === true) k.namen = true
     }
     return k
   }
@@ -608,7 +624,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20 || roh.version === 21) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

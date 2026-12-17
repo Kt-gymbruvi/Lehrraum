@@ -9,10 +9,13 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
-## Mitmachen vorbereiten (SPEC-mitmachen-knoepfe) – Spezifikation freigegeben am 17.12.2026, noch nicht gebaut
-- **Etappe M1:** Start-Knopf „Zettel sammeln“ (Frage, Zettel je Schüler, Namen) – Tipp startet Mitmachen mit diesen Werten; **Datenmodell Version 21**.
-- **Etappe M2:** Quizzo-/Klassenfunk-Knöpfe starten in der Klassentafel Mitmachen mit, wenn noch keins läuft (Lobby im Tab und QR-Code auf der Tafel). Keine Formatänderung, keine Migration.
-- Nächster Schritt: M1 bauen.
+## Mitmachen vorbereiten (SPEC-mitmachen-knoepfe) – Etappe M1 gebaut am 17.12.2026, **nicht veröffentlicht** (Datenmodell Version 21; am Gerät ungeprüft)
+- **Knopf „Zettel sammeln“:** „Unterricht“ → „Zettel sammeln“: Frage (bis 160 Zeichen), Zettel je Schüler (1/3/5/10), „Namen an der Tafel“ → „Auf die Tafel“ (auch in der freien Tafel, zum Planen). Ist ein Knopf ausgewählt, „Knopf ändern“ (Werte stehen im Feld). Gelbe Kachel mit Klebezettel, darunter Frage und „Zettel sammeln · 3 je Schüler (· mit Namen)“.
+- **Tipp** (jedes Werkzeug außer der Auswahl, oder „Starten“ an der Auswahl): in der Klassentafel öffnet sich „Mitmachen“ und startet sofort „Zettel sammeln“ mit den Werten des Knopfs (20 min, 2 Gast-Plätze); „Präsentieren“ endet dafür. Ist schon ein Mitmachen offen, bleibt es – nur ein Hinweis („erst übernehmen, dann ‚Fertig – Rest löschen‘“). Freie Tafel: Meldung „nur in der Tafel einer Klasse“.
+- **Umsetzung:** fünftes Ziel des Start-Knopfs (`ziel: 'zettel'`, `zielId` fest `'zettel'`, `titel` = Frage, `zettel`, `namen`) – Verschieben, Rückgängig, Stunde/Bibliothek und „nie auf Schülerseiten“ ohne Zusatzcode. `MAX_FRAGE`/`ZETTEL_ANZAHLEN` in `kern/sammeln.ts` kommen jetzt aus `kern/modell.ts`. Freigabefenster mit Eigenschaft `auftrag` (einmal je Tipp ausgeführt).
+- **Datenmodell Version 21** – nach dem Veröffentlichen auf jedem Gerät einmal neu laden. Keine Migration.
+- Tests: neuer `zettelknopf.test.tsx` (9: Prüfung/Umwandlung, Beschriftung, Ändern/Wechsel, Kopie, Feld „Unterricht“, Fenster mit Auftrag, laufendes Mitmachen bleibt, Klassentafel „Starten“, freie Tafel). 65 Dateien, 836 Tests; voller Lauf grün bis auf den bekannten Wackeltest in `seiten-formen.test.tsx` (Zeitüberschreitung unter Last, allein grün). Build grün. Im Browser (Chromium, freie Tafel): Knopf angelegt, Aussehen geprüft, Tipp mit Stift zeigt die Meldung; keine Konsolenfehler. **Start in der Klassentafel nur gegen den nachgestellten Server getestet; am iPad/SMART Board ungeprüft.**
+- **Etappe M2** (offen): Quizzo-/Klassenfunk-Knöpfe starten in der Klassentafel Mitmachen mit, wenn noch keins läuft (Lobby im Tab und QR-Code auf der Tafel). Keine Formatänderung, keine Migration.
 
 ## Jahresplanung (SPEC-jahresplanung) und Auszug „namen“ Version 2 (SPEC-auszug-namen-v2) – freigegeben am 15.12.2026
 - Variante B gewählt (Bereich in Lehrraum, Reihen mit Stundenkonto, Wochenansicht aus dem Notenbuch-Stundenplan, Nachrücken bei Ausfall). Erst Biologie Sek II und Sek I. Schuleigene Curricula gesichtet: kein Stundenumfang – Claude schätzt die Stundenkonten, die Lehrkraft korrigiert.

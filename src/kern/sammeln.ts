@@ -3,7 +3,7 @@
 // Die Abgabe eines Schülers ist eine Seite, die nur seine Zettel enthält (verschlüsselt wie jede Seite).
 // Reine Logik.
 import { ABSCHNITT_KOPF } from './geometrie.ts'
-import { neueId, neueSeite, type Abschnitt, type Element, type Seite, type Zettel } from './modell.ts'
+import { MAX_STARTFRAGE, STARTZETTEL, STARTZETTEL_VORGABE, neueId, neueSeite, type Abschnitt, type Element, type Seite, type Zettel } from './modell.ts'
 import { ZETTEL_GROESSE, ZETTEL_SCHRIFT } from './bloecke.ts'
 
 /** Einstellungen einer Sammlung (stehen verschlüsselt in den Sitzungsdaten) */
@@ -16,12 +16,13 @@ export type Sammeln = {
   namen: boolean
 }
 
-export const MAX_FRAGE = 160
+/** Längste Frage – gleich lang wie am Knopf „Zettel sammeln“ */
+export const MAX_FRAGE = MAX_STARTFRAGE
 /** Längster Text eines eingeschickten Zettels (passt lesbar auf einen Zettel) */
 export const MAX_ZETTEL_TEXT = 200
 /** Auswahl für die Höchstzahl je Schüler; Vorgabe 3 */
-export const ZETTEL_ANZAHLEN = [1, 3, 5, 10] as const
-export const ZETTEL_VORGABE = 3
+export const ZETTEL_ANZAHLEN = STARTZETTEL
+export const ZETTEL_VORGABE = STARTZETTEL_VORGABE
 const MAX_GRENZE = 10
 
 /** Farben, aus denen Schüler wählen (gezeichnet im hellen Ton): Gelb, Rosa, Grün, Blau, Violett */

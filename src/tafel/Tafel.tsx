@@ -22,7 +22,7 @@ import { gleichesMuster } from '../kern/muster.ts'
 import type { Radierer } from '../kern/radieren.ts'
 import { istFarbwert, mitEigenerFarbe, normiereFarbe } from '../kern/farben.ts'
 import { drehBefehl, gehe, hintergrundWegBefehl, inReihenfolge, kopiere, pdfSeiten, pdfWeg, seiteDazu, seiteDoppelt, seiteDoppeltBei, seitenDazu, seiteSchieben, seiteVerschieben, seiteWeg, seiteWegBei, type Buch as Seitenfolge } from '../kern/seiten.ts'
-import { Freigabefenster } from '../schueler/Freigabefenster.tsx'
+import { Freigabefenster, type Zettelauftrag } from '../schueler/Freigabefenster.tsx'
 import { Seitenuebersicht } from './Seitenuebersicht.tsx'
 import { STANDARD_EINSTELLUNGEN, type Formwahl } from '../kern/einstellungen.ts'
 import { mitSchrift, naechstesWaermebild, spalteDazu, spalteWeg, zeileDazu, zeileWeg } from '../kern/tabelle.ts'
@@ -34,7 +34,7 @@ import { istBilddatei, nimmBild, SCHUELER_BILD } from './bilder.ts'
 import { exportierePdf, importierePdf, istPdf, kannTeilen, ladeHerunter, pdfName, teile } from './pdf.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Suche } from './Suche.tsx'
-import { zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
+import { ZETTEL_VORGABE, zettelAufDieTafel, type Sammeln } from '../kern/sammeln.ts'
 import { kannText } from '../kern/bloecke.ts'
 import { kannNachPunktenOrdnen, mitPunkten, nachPunktenOrdnen, ohnePunkte, optionenAus } from '../kern/abstimmen.ts'
 import type { Fund } from '../kern/suche.ts'
@@ -605,7 +605,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const legeStartknopf = (ziel: Startziel, id: string, titel: string, zusatz: Startzusatz) => {
     if (knopfAllein) {
       beiErsetzen([knopfAllein], [umverknuepft(knopfAllein, ziel, id, titel, zusatz)])
-      setMeldung({ text: ziel === 'video' ? `Der Knopf spielt jetzt „${titel}“ ab.` : `Der Knopf startet jetzt „${titel}“.` })
+      setMeldung({ text: ziel === 'video' ? `Der Knopf spielt jetzt „${titel}“ ab.` : ziel === 'zettel' ? 'Der Knopf „Zettel sammeln“ ist geändert.' : `Der Knopf startet jetzt „${titel}“.` })
       return
     }
     const [mx, my] = sichtMitte()
@@ -613,7 +613,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     fuehreAus({ art: 'hinzufuegen', elemente: [k] })
     setWerkzeug('auswahl')
     setAuswahl([k.id])
-    setMeldung({ text: ziel === 'video' ? 'Video-Knopf liegt auf der Seite – ein Tipp darauf spielt es ab.' : 'Start-Knopf liegt auf der Seite – ein Tipp darauf startet im Unterricht sofort.' })
+    setMeldung({ text: ziel === 'video' ? 'Video-Knopf liegt auf der Seite – ein Tipp darauf spielt es ab.' : ziel === 'zettel' ? (startKlasse ? 'Knopf „Zettel sammeln“ liegt auf der Seite – ein Tipp darauf startet „Mitmachen“ mit dieser Frage.' : 'Knopf „Zettel sammeln“ liegt auf der Seite – er startet in der Tafel einer Klasse (Seite als Stunde dorthin mitnehmen).') : 'Start-Knopf liegt auf der Seite – ein Tipp darauf startet im Unterricht sofort.' })
   }
   /** YouTube-Link eingefügt: Video-Knopf an der Stelle `ort` (sonst mittig), Titel und Zeiten später unter „Unterricht“ */
   const legeVideo = (v: Videoangabe, ort?: Ort) => {
@@ -631,6 +631,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const gesperrteLobby = useRef(new Map<string, string>())
   const starteKnopf = async (k: Startknopf) => {
     if (k.ziel === 'video') return void setVideo(k)
+    if (k.ziel === 'zettel') return starteZettelKnopf(k)
     const titel = k.titel || zielName(k.ziel)
     const wartet = gesperrteLobby.current.get(k.id)
     if (wartet) {
@@ -660,6 +661,16 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     } finally {
       knopfStartet.current = false
     }
+  }
+  /**
+   * „Zettel sammeln“ (SPEC-mitmachen-knoepfe, Etappe M1): in der Klassentafel öffnet sich „Mitmachen“ und startet sofort mit
+   * Frage, Zettel je Schüler und Namen des Knopfs; „Präsentieren“ endet dafür, damit QR-Code und Zettel zu sehen sind.
+   */
+  const starteZettelKnopf = (k: Startknopf) => {
+    if (!startKlasse || !klasse) return setMeldung({ text: 'Zettel sammeln geht nur in der Tafel einer Klasse – dort startet ein Tipp auf diesen Knopf „Mitmachen“ mit seiner Frage.', fehler: true })
+    if (buehne) verlasseBuehne()
+    setZettelauftrag({ frage: k.titel, anzahl: k.zettel ?? ZETTEL_VORGABE, namen: k.namen === true })
+    setFreigabeOffen(true)
   }
   /** Lernangebot: sofort am Beamer (neuer Tab, ohne Anmeldung), bei laufendem Mitmachen auch an alle Schülergeräte */
   const starteLernangebot = async (k: Startknopf, titel: string) => {
@@ -910,6 +921,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       return neu
     })
   const [freigabeOffen, setFreigabeOffen] = useState(false) // „Mitmachen“ (Schülerseiten per QR-Code)
+  /** Auftrag des zuletzt angetippten Knopfs „Zettel sammeln“ – gilt, bis „Mitmachen“ geschlossen wird */
+  const [zettelauftrag, setZettelauftrag] = useState<Zettelauftrag | null>(null)
   // Zeitstrahl der Jahresplanung (SPEC-zeitstrahl): je Klasse gemerkt, nur auf diesem Gerät (Ansicht, nicht abgeglichen)
   const zeitstrahlSchluessel = klasseId ? `lehrraum-zeitstrahl:${klasseId}` : ''
   const [zeitstrahlOffen, setZeitstrahlOffen] = useState(() => {
@@ -1578,7 +1591,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       }]
     : []
   const startKnoepfe: Befehlsknopf[] = knopfAllein && !schueler
-    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'video' ? 'Video abspielen – groß über der Tafel; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
+    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'video' ? 'Video abspielen – groß über der Tafel; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'zettel' ? 'Zettel sammeln – startet „Mitmachen“ mit der Frage des Knopfs; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
     : []
   const auswahlKnoepfe: Befehlsknopf[] = [
     ...startKnoepfe,
@@ -2019,7 +2032,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           beiZettel={legeZettel}
           abstimmung={optionenAus(seite.elemente, auswahl)}
           beiPunkte={schreibePunkte}
-          beiSchliessen={() => setFreigabeOffen(false)}
+          auftrag={zettelauftrag}
+          beiSchliessen={() => {
+            setFreigabeOffen(false)
+            setZettelauftrag(null)
+          }}
         />
       )}
       {bibOffen && !schueler && (

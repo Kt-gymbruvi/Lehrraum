@@ -276,6 +276,7 @@ let buchPfad: Path2D | null = null
 function zeichneStart(ctx: Ctx, k: Startknopf) {
   if (k.ziel === 'lernangebot') return zeichneLernKnopf(ctx, k)
   if (k.ziel === 'video') return zeichneVideoKnopf(ctx, k)
+  if (k.ziel === 'zettel') return zeichneZettelKnopf(ctx, k)
   const { symbol: q } = startLayout(k)
   ctx.save()
   ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
@@ -391,6 +392,62 @@ function zeichneVideoKnopf(ctx: Ctx, k: Startknopf) {
   ctx.beginPath()
   ctx.roundRect(q.x + rand, q.y + q.s * 0.82, (q.s - 2 * rand) * 0.35, q.s * 0.035, q.s * 0.02)
   ctx.fill()
+  startSchrift(ctx, k)
+}
+
+/**
+ * Knopf „Zettel sammeln“ (SPEC-mitmachen-knoepfe, Etappe M1): gelbe Kachel mit einem hellen Klebezettel – leicht
+ * gedreht, mit umgeknickter Ecke und drei Schreiblinien –, darunter die Frage und „Zettel sammeln · 3 je Schüler“
+ */
+function zeichneZettelKnopf(ctx: Ctx, k: Startknopf) {
+  const { symbol: q } = startLayout(k)
+  ctx.save()
+  ctx.shadowColor = 'rgba(16, 32, 24, 0.22)'
+  ctx.shadowBlur = q.s * 0.08
+  ctx.shadowOffsetY = q.s * 0.03
+  ctx.fillStyle = '#f2b705'
+  ctx.beginPath()
+  ctx.roundRect(q.x, q.y, q.s, q.s, q.r)
+  ctx.fill()
+  ctx.restore()
+  const z = q.s * 0.54
+  const ecke = z * 0.24
+  ctx.save()
+  ctx.translate(q.x + q.s / 2, q.y + q.s / 2)
+  ctx.rotate(-0.07)
+  ctx.translate(-z / 2, -z / 2)
+  ctx.shadowColor = 'rgba(80, 50, 0, 0.3)'
+  ctx.shadowBlur = q.s * 0.04
+  ctx.shadowOffsetY = q.s * 0.02
+  ctx.fillStyle = '#fff6c2'
+  ctx.beginPath()
+  ctx.moveTo(0, 0)
+  ctx.lineTo(z, 0)
+  ctx.lineTo(z, z - ecke)
+  ctx.lineTo(z - ecke, z)
+  ctx.lineTo(0, z)
+  ctx.closePath()
+  ctx.fill()
+  ctx.shadowColor = 'transparent'
+  // umgeknickte Ecke
+  ctx.fillStyle = '#ecd77a'
+  ctx.beginPath()
+  ctx.moveTo(z, z - ecke)
+  ctx.lineTo(z - ecke, z - ecke)
+  ctx.lineTo(z - ecke, z)
+  ctx.closePath()
+  ctx.fill()
+  // Schreiblinien
+  ctx.strokeStyle = '#b8860b'
+  ctx.lineWidth = Math.max(1, z * 0.045)
+  ctx.lineCap = 'round'
+  ctx.beginPath()
+  for (const [y, b] of [[0.3, 0.64], [0.5, 0.64], [0.7, 0.4]] as const) {
+    ctx.moveTo(z * 0.18, z * y)
+    ctx.lineTo(z * (0.18 + b), z * y)
+  }
+  ctx.stroke()
+  ctx.restore()
   startSchrift(ctx, k)
 }
 

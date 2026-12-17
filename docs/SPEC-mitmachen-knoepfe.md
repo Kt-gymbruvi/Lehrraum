@@ -1,6 +1,6 @@
 # SPEC – Mitmachen vorbereiten: Knopf „Zettel sammeln“, Quizzo/Klassenfunk-Knöpfe starten Mitmachen mit
 
-Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · Etappen M1 und M2 noch nicht gebaut
+Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · Etappe M1 gebaut (17.12.2026, nicht veröffentlicht), M2 offen
 Baut auf SPEC-stunden-und-startknoepfe (Etappen K und L), SPEC-whiteboard (W4 „Zettel sammeln“) und
 SPEC-unterricht-steuern (Klassenfunk/Quizzo über Mitmachen, Migrationen 023/024) auf.
 
@@ -53,10 +53,8 @@ SPEC-unterricht-steuern (Klassenfunk/Quizzo über Mitmachen, Migrationen 023/024
   „Namen an der Tafel“, Knopf **„Auf die Tafel“** (Knopf erscheint in der Mitte der Ansicht und ist ausgewählt).
   Ist genau ein Zettel-Knopf ausgewählt, heißt der Knopf **„Knopf ändern“** und übernimmt die Einstellungen
   (Lage und Größe bleiben) – ein Befehl, rücknehmbar.
-- „T“ an der Auswahl bzw. Doppeltipp mit der Auswahl auf einem Zettel-Knopf öffnet dasselbe Feld mit den Werten des
-  Knopfs. Auch in der **freien Tafel** anlegbar (zum Planen), denn Stunden werden oft dort vorbereitet.
-
-### Im Unterricht: Tipp auf den Knopf
+- Ändern: Zettel-Knopf auswählen, dann „Unterricht“ → „Zettel sammeln“ – die Felder zeigen seine Werte, der Knopf heißt
+  „Knopf ändern“. (Ein eigenes „T“ an der Auswahl ist nicht gebaut.) Auch in der **freien Tafel** anlegbar (zum Planen).
 - **Klassentafel, kein Mitmachen läuft:** Das Freigabefenster öffnet sich und startet sofort „Zettel sammeln“ mit
   Frage, Höchstzahl und Namen des Knopfs, Zeit 20 min, 2 Gast-Plätze (wie die Vorgaben im Fenster). QR-Code und
   Zettel erscheinen wie gewohnt; „Auf die Tafel (n)“ legt die Zettel wie bisher als Abschnitt mit der Frage als
