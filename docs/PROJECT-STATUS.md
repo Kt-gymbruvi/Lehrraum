@@ -9,12 +9,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
-## Etappe A1: Zettel sammeln, dann abstimmen (SPEC-sammeln-dann-abstimmen) – gebaut 17.12.2026, nicht veröffentlicht
+## Etappe A1: Zettel sammeln, dann abstimmen (SPEC-sammeln-dann-abstimmen) – veröffentlicht 17.12.2026
 - Im laufenden „Zettel sammeln“ zeigt das Fenster „Mitmachen“ unter den Zetteln **„Danach abstimmen“** (1/3/5 Punkte) mit **„Jetzt abstimmen“**: legt ungelegte Zettel zuerst auf die Tafel, schreibt neue verschlüsselte Sitzungsdaten (nur Abstimmen über genau die gelegten Zettel mit ihrem jetzigen Text, höchstens 40) in dieselbe Freigabe, verlängert auf mindestens 5 Minuten und zeigt die Rangliste. Gelegte Zettel merkt sich das Gerät je Freigabe (`lehrraum-gelegt-<Code>`).
 - Schülergeräte: der kleine Stand liefert `runde`; steigt sie, laden sie die Sitzungsdaten neu und wechseln von „Zettel schreiben“ zu „Punkte verteilen“ (Hinweis „Jetzt wird abgestimmt.“) – gleicher Name, kein neuer QR-Code.
 - Zettel-Knopf: **Datenmodell Version 22**, Feld `abstimmen` (1/3/5) „danach abstimmen“ – in Unterricht → Zettel sammeln und im Fenster unter „Für später vorbereiten“; belegt beim Tipp die Punkte vor. Gestartet wird das Abstimmen immer von Hand.
 - Code: `kern/sitzung.ts` (`abstimmenNachSammeln`, `endeMindestens`), `kern/abstimmen.ts` (`optionenAusGelegten`), `speicher/freigabe.ts` (`wechsleZumAbstimmen`, gelegte Zettel merken), `speicher/server.ts` (`setzeSitzungDaten`, `runde`), Fenster, Tafel, Schülerseite, Unterrichtwahl.
-- **Server: Migration 026** im Quizzo-Repo, Zweig `claude/lehrraum-runde-026` (Arbeitsordner `../Quizzo-026`), SQL-Tests grün (182). **Muss vor dem Veröffentlichen im SQL-Editor ausgeführt werden.**
+- **Server: Migration 026** im Quizzo-Repo, Zweig `claude/lehrraum-runde-026` (Arbeitsordner `../Quizzo-026`), SQL-Tests grün (182). Von der Lehrkraft am 17.12.2026 ausgeführt; Zweig liegt auf GitHub, noch nicht in Quizzo-`main`.
 - Tests: neu `abstimmen-anschluss.test.tsx` (9); gesamt 66 Dateien, 846 Tests grün; Build grün. Browser: Feld „Zettel sammeln“ mit „Danach abstimmen“ angesehen. Nicht geprüft: Fenster und Wechsel mit echtem Server und echten Handys (Prüfliste).
 
 ## Mitmachen vorbereiten (SPEC-mitmachen-knoepfe) – Etappe M1 veröffentlicht am 17.12.2026 (**Datenmodell Version 21** – auf jedem Gerät einmal neu laden; am Gerät ungeprüft)

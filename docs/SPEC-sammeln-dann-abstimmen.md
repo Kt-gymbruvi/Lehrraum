@@ -1,6 +1,6 @@
 # SPEC – Zettel sammeln, dann abstimmen – in einem Durchgang
 
-Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · gebaut (Etappe A1), noch nicht veröffentlicht
+Stand: 17.12.2026 · Entscheidungen der Lehrkraft vom 17.12.2026 · Etappe A1 veröffentlicht (17.12.2026), Migration 026 ausgeführt
 Baut auf SPEC-whiteboard (W4 „Zettel sammeln“, W5 „Abstimmen“), SPEC-schuelerseiten (Mitmachen, Migrationen 017–022),
 SPEC-unterricht-steuern (Migrationen 023/024) und SPEC-mitmachen-knoepfe (M1, Knopf „Zettel sammeln“) auf.
 
