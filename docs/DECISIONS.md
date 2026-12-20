@@ -3,6 +3,10 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-20 – Mindmap: Umhängen durch Ziehen (Wunsch der Lehrkraft)
+- **Ziehen auf einen Knoten = als letzten Unterpunkt einreihen**, Ziel hervorgehoben; verworfen: eigener Knopf „Verschieben nach …“ (umständlich am Board). Ablegen daneben verschiebt wie bisher.
+- **Unterpunkte wandern beim Ziehen mit**, der Kern nimmt die ganze Mindmap mit – sonst sieht die Vorschau zerrissen aus.
+
 ## 2026-12-20 – Concept Map (SPEC-maps, Etappe K2)
 - **Direkt nach K1 (Lehrkraft)**, Gerätetest für K1 und K2 zusammen.
 - **Marke am Abschnitt in derselben Version 23:** K1 ist noch nicht veröffentlicht, also kein Gerät mit Version 23 ohne `map: 'concept'`. Verworfen: Version 24.

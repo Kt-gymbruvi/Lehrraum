@@ -418,3 +418,70 @@ export function astFarbe(elemente: Element[], id: string, farbe: string): { vorh
   }
   return { vorher, nachher }
 }
+
+// ---------- Umhängen ----------
+/** Darf der Knoten unter dieses Ziel? Nicht der Kern, nicht auf sich selbst, nicht unter die eigenen Unterpunkte, nur in derselben Mindmap */
+export function kannUmhaengen(elemente: Element[], id: string, zielId: string): boolean {
+  const b = mindmapVon(elemente, id)
+  if (!b || id === b.kern.id || id === zielId || !b.knoten.has(zielId)) return false
+  if (b.eltern.get(id) === zielId) return false // hängt schon dort
+  if (b.knoten.get(id)!.gesperrt) return false
+  return !nachfahren(b, id).includes(zielId)
+}
+
+/**
+ * Knoten samt Unterpunkten unter einen anderen Knoten derselben Mindmap hängen (Ziehen auf den neuen Eltern):
+ * der Ast kommt vom neuen Eltern, er reiht sich als letzter Unterpunkt ein, Farbe und Aststärke folgen dem neuen
+ * Platz, ein zugeklapptes Ziel klappt auf. Danach wird geordnet – ein Befehl. Null, wenn es nicht geht.
+ */
+export function umhaengenBefehl(elemente: Element[], id: string, zielId: string, mass: Messung = geschaetzt): Befehl | null {
+  if (!kannUmhaengen(elemente, id, zielId)) return null
+  const b = mindmapVon(elemente, id)!
+  const knoten = b.knoten.get(id)!
+  const ziel = b.knoten.get(zielId)!
+  const kante = b.kante.get(id)!
+  const amKern = zielId === b.kern.id
+  const ohneMich: Baum = { ...b, kinder: new Map([...b.kinder].map(([k, v]) => [k, v.filter((x) => x !== id)])) }
+  // Seite: am Kern dort, wo weniger Blätter sind; sonst wie das Ziel
+  let seite: Seite
+  if (amKern) {
+    const mains = ohneMich.kinder.get(b.kern.id) ?? []
+    const zaehle = (s: Seite) => mains.filter((m) => seiteVon(b, m) === s).reduce((n, m) => n + blaetter(ohneMich, m), 0)
+    seite = zaehle(-1) < zaehle(1) ? -1 : 1
+  } else seite = seiteVon(b, zielId)
+  // als letzter Unterpunkt: knapp unter das bisher unterste Kind des Ziels (auf derselben Seite)
+  const geschwister = (ohneMich.kinder.get(zielId) ?? []).filter((k) => !amKern || seiteVon(b, k) === seite)
+  const [mx, my] = mitte(knoten)
+  const y = geschwister.length ? Math.max(...geschwister.map((k) => mitte(b.knoten.get(k)!)[1])) + 0.5 : mitte(ziel)[1]
+  const x = seite === 1 ? Math.max(ziel.x1, ziel.x2) + ABSTAND_X + breite(knoten) / 2 : Math.min(ziel.x1, ziel.x2) - ABSTAND_X - breite(knoten) / 2
+  const dx = x - mx
+  const dy = y - my
+  const tiefe0 = b.tiefe.get(zielId)! + 1
+  const farbe = amKern ? knoten.farbe : ziel.farbe
+  const ids = [id, ...nachfahren(b, id)]
+  const vorher: Element[] = []
+  const nachher: Element[] = []
+  for (const k of ids) {
+    const n = b.knoten.get(k)!
+    const tiefe = tiefe0 + (b.tiefe.get(k)! - b.tiefe.get(id)!)
+    const neu: Form = { ...(n.gesperrt ? n : verschoben(n, dx, dy)), ...(n.gesperrt ? {} : { farbe }) }
+    if (JSON.stringify(neu) !== JSON.stringify(n)) {
+      vorher.push(n)
+      nachher.push(neu)
+    }
+    const v = b.kante.get(k)!
+    const nv: Verbinder = { ...v, ...(k === id ? { von: zielId } : {}), farbe, staerke: aststaerke(tiefe) }
+    if (JSON.stringify(nv) !== JSON.stringify(v)) {
+      vorher.push(v)
+      nachher.push(nv)
+    }
+  }
+  if (ziel.zu) {
+    vorher.push(ziel)
+    const offen: Form = { ...ziel }
+    delete offen.zu
+    nachher.push(offen)
+  }
+  if (!vorher.includes(kante)) return null
+  return mitOrdnen(elemente, { art: 'ersetzen', vorher, nachher }, b.kern.id, mass)
+}

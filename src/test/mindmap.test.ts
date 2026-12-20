@@ -213,3 +213,47 @@ describe('Reihenfolge', () => {
     expect(letzterAst).toBeLessThan(ersterKnoten)
   })
 })
+
+describe('Umhängen (Ziehen auf einen anderen Knoten)', () => {
+  it('Knoten samt Unterpunkten wird Unterpunkt des Ziels: Ast, Farbe, Stärke, ein Befehl, geordnet', async () => {
+    const { umhaengenBefehl, kannUmhaengen } = await import('../kern/mindmap.ts')
+    // Kern → A (A1, A2), Kern → B
+    const { kern, el, ids } = baue([['kern', 'kind', 'Interspezifisch'], [0, 'kind', 'Räuber-Beute'], [1, 'daneben', 'Symbiose'], ['kern', 'kind', 'Biotisch']])
+    const [a, a1, a2, bio] = ids
+    expect(kannUmhaengen(el, a, bio)).toBe(true)
+    expect(kannUmhaengen(el, a, a1)).toBe(false) // nicht unter die eigenen Unterpunkte
+    expect(kannUmhaengen(el, kern.id, bio)).toBe(false) // der Kern bleibt
+    expect(kannUmhaengen(el, a, a)).toBe(false)
+    expect(kannUmhaengen(el, a, kern.id)).toBe(false) // hängt schon dort
+    const befehl = umhaengenBefehl(el, a, bio)!
+    const danach = anwenden(el, befehl)
+    const b = baumAb(danach, form(danach, kern.id))
+    expect(b.eltern.get(a)).toBe(bio)
+    expect(b.eltern.get(a1)).toBe(a)
+    expect(b.eltern.get(a2)).toBe(a)
+    expect(b.tiefe.get(a1)).toBe(3)
+    const farbeBio = form(danach, bio).farbe
+    expect([a, a1, a2].every((k) => form(danach, k).farbe === farbeBio)).toBe(true)
+    expect(b.kante.get(a)!.staerke).toBe(4)
+    expect(b.kante.get(a1)!.staerke).toBe(3)
+    expect(ueberlappen(danach)).toBe(false)
+    // ein Rückgängig stellt alles wieder her
+    let v = leererVerlauf()
+    const z = ausfuehren(el, v, befehl)
+    v = z.verlauf
+    expect(JSON.stringify(rueckgaengig(z.elemente, v)!.elemente)).toBe(JSON.stringify(el))
+  })
+
+  it('reiht sich hinter vorhandenen Unterpunkten ein und klappt ein zugeklapptes Ziel auf', async () => {
+    const { umhaengenBefehl } = await import('../kern/mindmap.ts')
+    const { kern, el: start, ids } = baue([['kern', 'kind', 'Biotisch'], [0, 'kind', 'Konkurrenz'], ['kern', 'kind', 'Parasitismus']])
+    const [bio, konk, para] = ids
+    const el = anwenden(start, klappBefehl(start, bio)!)
+    const danach = anwenden(el, umhaengenBefehl(el, para, bio)!)
+    const b = baumAb(danach, form(danach, kern.id))
+    expect(b.kinder.get(bio)).toEqual([konk, para].filter((k) => b.kinder.get(bio)!.includes(k)))
+    expect(b.kinder.get(bio)).toHaveLength(2)
+    expect(mitte(form(danach, para))[1]).toBeGreaterThan(mitte(form(danach, konk))[1]) // dahinter (unten)
+    expect(form(danach, bio).zu).toBeUndefined()
+  })
+})

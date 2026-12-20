@@ -65,7 +65,7 @@ import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Mapwahl } from './Mapwahl.tsx'
 import { aufraeumenBefehl, conceptVon, fragen as conceptFragen, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
-import { astFarbe, baumAb, istKern, ueberDemBlatt, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
+import { astFarbe, baumAb, istKern, ueberDemBlatt, umhaengenBefehl, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
 import type { Plakette } from './Zeichenflaeche.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
@@ -676,7 +676,13 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     neu.forEach((k) => gewarnt.current.add(k))
     setMeldung({ text: 'Die Mindmap ragt über den Rand des Blatts. Mehr Platz: „Format“ → „Unendlich“ – oder Äste zuklappen.' })
   }, [seite.elemente, blatt, schueler])
-  const mindmapAnbindung = { beiText: mindmapText, beiDazu: (id: string, wie: Wie) => mindmapDazu(id, wie), beiKlapp: mindmapKlapp, plaketten: mapPlaketten }
+  const mindmapUmhaengen = (id: string, zielId: string) => {
+    const b = umhaengenBefehl(seite.elemente, id, zielId)
+    if (!b) return
+    fuehreAus(b)
+    setAuswahl([id])
+  }
+  const mindmapAnbindung = { beiText: mindmapText, beiDazu: (id: string, wie: Wie) => mindmapDazu(id, wie), beiKlapp: mindmapKlapp, beiUmhaengen: mindmapUmhaengen, plaketten: mapPlaketten }
 
   // ---------- Concept Map (SPEC-maps, Etappe K2) ----------
   const legeConceptMap = (leitfrage: string, begriffe: string[]) => {

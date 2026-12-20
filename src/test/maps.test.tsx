@@ -130,6 +130,62 @@ describe('Mindmap bauen', () => {
   })
 })
 
+describe('Mindmap umhängen', () => {
+  it('Knoten auf einen anderen ziehen und loslassen: wird dort Unterpunkt (mit seinen Unterpunkten)', async () => {
+    const nutzer = userEvent.setup()
+    await auf()
+    await nutzer.click(knopf('Map'))
+    await nutzer.type(screen.getByLabelText('Thema'), 'Ökologie{Enter}')
+    await nutzer.click(await screen.findByRole('button', { name: '+ Ast' }))
+    await nutzer.type(await feld(), 'Interspezifisch')
+    await nutzer.keyboard('{Tab}')
+    await nutzer.type(await feld(), 'Symbiose')
+    fireEvent.blur(await feld())
+    let el: Element[] = []
+    await waitFor(async () => {
+      el = await elemente()
+      expect(baumAb(el, kernIn(el)).knoten.size).toBe(3)
+    })
+    // zweiter Hauptast über den Kern
+    const kam0 = (await ladeLetzteTafel())!.kamera
+    const bild = (x: number, y: number): [number, number] => [kam0.x + x * kam0.zoom, kam0.y + y * kam0.zoom]
+    const zf = () => screen.getByTestId('zeichenflaeche')
+    const tipp = (x: number, y: number) => {
+      fireEvent.pointerDown(zf(), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+      fireEvent.pointerUp(zf(), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+    }
+    const k = kernIn(el)
+    tipp(...bild((k.x1 + k.x2) / 2, (k.y1 + k.y2) / 2))
+    await nutzer.click(await screen.findByRole('button', { name: '+ Ast' }))
+    await nutzer.type(await feld(), 'Biotisch')
+    fireEvent.blur(await feld())
+    await waitFor(async () => {
+      el = await elemente()
+      expect(baumAb(el, kernIn(el)).knoten.size).toBe(4)
+    })
+    const b = baumAb(el, kernIn(el))
+    const name = (t: string) => [...b.knoten.values()].find((f) => f.text === t)!
+    const inter = name('Interspezifisch')
+    const bio = name('Biotisch')
+    // Interspezifisch auf Biotisch ziehen
+    const kam = (await ladeLetzteTafel())!.kamera
+    const zuBild = (x: number, y: number): [number, number] => [kam.x + x * kam.zoom, kam.y + y * kam.zoom]
+    const [sx, sy] = zuBild((inter.x1 + inter.x2) / 2, (inter.y1 + inter.y2) / 2)
+    const [zx, zy] = zuBild((bio.x1 + bio.x2) / 2, (bio.y1 + bio.y2) / 2)
+    fireEvent.pointerDown(zf(), { pointerId: 3, pointerType: 'mouse', button: 0, clientX: sx, clientY: sy })
+    fireEvent.pointerMove(zf(), { pointerId: 3, pointerType: 'mouse', button: 0, buttons: 1, clientX: (sx + zx) / 2, clientY: (sy + zy) / 2 })
+    fireEvent.pointerMove(zf(), { pointerId: 3, pointerType: 'mouse', button: 0, buttons: 1, clientX: zx, clientY: zy })
+    fireEvent.pointerUp(zf(), { pointerId: 3, pointerType: 'mouse', button: 0, clientX: zx, clientY: zy })
+    await waitFor(async () => {
+      const danach = await elemente()
+      const nb = baumAb(danach, kernIn(danach))
+      expect(nb.eltern.get(inter.id)).toBe(bio.id)
+      const sym = [...nb.knoten.values()].find((f) => f.text === 'Symbiose')!
+      expect(nb.eltern.get(sym.id)).toBe(inter.id)
+    })
+  })
+})
+
 describe('Concept Map', () => {
   const tippAuf = async (f: Form) => {
     const kam = (await ladeLetzteTafel())!.kamera

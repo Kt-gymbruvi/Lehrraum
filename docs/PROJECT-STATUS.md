@@ -9,6 +9,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Mindmap: Knoten auf einen anderen ziehen = einreihen (Wunsch der Lehrkraft, 20.12.2026)
+- Einen Knoten auf einen anderen Knoten derselben Mindmap ziehen: Das Ziel leuchtet orange, beim Loslassen wird der Knoten samt Unterpunkten dort als letzter Unterpunkt eingereiht. Farbe und Aststärke passen sich an, ein zugeklapptes Ziel klappt auf, die Mindmap ordnet sich – ein Rückgängig-Schritt. Nicht möglich: Kern umhängen, unter die eigenen Unterpunkte, gesperrte Knoten.
+- Beim Ziehen eines Knotens wandern seine Unterpunkte mit, beim Kern die ganze Mindmap (vorher blieben sie stehen).
+- Code: `kern/mindmap.ts` (`kannUmhaengen`, `umhaengenBefehl`), `tafel/Zeichenflaeche.tsx` (Ziel beim Ziehen, Hervorhebung, Unterpunkte mitnehmen), `tafel/Tafel.tsx`.
+- Getestet: `mindmap.test.ts` +2, `maps.test.tsx` +1; gesamt 69 Dateien, 894 Tests grün; Build grün. Im Chromium durchgespielt (Hervorhebung, Einreihen, Unterpunkte wandern mit). Am iPad mit dem Finger ungeprüft.
+
 ## Fehlerbehebung: Vorschläge fürs Verbindungswort am iPad (20.12.2026)
 - Gemeldet von der Lehrkraft: Antippen eines Vorschlags („bewirkt“ …) schrieb nichts an den Pfeil. Ursache (Vermutung aus dem Verhalten, am iPad nicht nachgemessen): Safari nimmt dem Eingabefeld beim Antippen den Fokus, das Feld schließt sich samt Vorschlägen, bevor der „click“ ankommt. In Chromium trat es nicht auf.
 - Jetzt: Das Wort wird schon beim Aufsetzen von Finger/Stift/Maus übernommen; Tastatur weiter über „click“. Code: `tafel/Zeichenflaeche.tsx`.

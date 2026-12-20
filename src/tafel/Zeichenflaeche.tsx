@@ -52,10 +52,10 @@ import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text, type Startknopf } from '../kern/modell.ts'
 import { istTipp, startknopfBei, TIPP_WEG as KNOPF_TIPP_WEG } from '../kern/startknopf.ts'
-import { mindmapVon, type Wie } from '../kern/mindmap.ts'
+import { kannUmhaengen, mindmapVon, nachfahren, type Wie } from '../kern/mindmap.ts'
 import type { Frage } from '../kern/conceptmap.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
-import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
+import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, rahmen as rahmenVon, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
 import { tabelleAufsBlatt, innen, zelleFuellen, mitSpaltenbreite, mitZelle, naechsteZelle, namenTabelle, neueTabelle, trennerBei, zeileDazu, zelleBei, zellLage, zellRand } from '../kern/tabelle.ts'
 import { Tabellenwahl } from './Tabellenwahl.tsx'
@@ -129,6 +129,8 @@ type Props = {
     beiText: (id: string, text: string, neu: boolean, weiter?: Wie) => Form | null
     beiDazu: (id: string, wie: Wie) => void
     beiKlapp: (id: string) => void
+    /** Knoten auf einen anderen gezogen und losgelassen: darunter einreihen */
+    beiUmhaengen: (id: string, zielId: string) => void
     plaketten: Plakette[]
   }
   /**
@@ -234,7 +236,7 @@ type Aktiv =
   /** x/y: Zeiger (Bildschirm), vx/vy: wo er zuletzt war; wisch: der Wischzug des Schwamms (Element-Radierer: null) */
   | { art: 'radieren'; zeiger: number; ids: Set<string>; x: number; y: number; vx: number; vy: number; wisch: Wischzug | null }
   /** tipp: das angetippte Element – wird bei einem bloßen Antippen (ohne Ziehen) allein ausgewählt */
-  | { art: 'ziehen'; zeiger: number; startX: number; startY: number; originale: Element[]; dx: number; dy: number; tipp: Element | null }
+  | { art: 'ziehen'; zeiger: number; startX: number; startY: number; originale: Element[]; dx: number; dy: number; tipp: Element | null; /** Mindmap: Knoten, unter den der gezogene beim Loslassen kommt */ ziel?: string | null }
   | { art: 'skalieren'; zeiger: number; griff: Griffname; startX: number; startY: number; inhalt: Rechteck; originale: Element[]; s: Skalierung | null }
   /** Drehen um die Mitte (cx, cy) der Auswahl; x/y: Zeiger (Tafel-Koordinaten), basis: bisherige Drehung zum Einrasten */
   | { art: 'drehen'; zeiger: number; cx: number; cy: number; startX: number; startY: number; x: number; y: number; basis: number; originale: Element[]; winkel: number }
@@ -496,6 +498,23 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (a?.art === 'abschnitt') zeichne(ctx, neuerAbschnitt(rechteckAus(a.x1, a.y1, a.x2, a.y2), s.farbe))
       if (a?.art === 'weiter' && a.weit) weiterVorschau(a).forEach((e) => zeichne(ctx, e, true))
       if (a?.art === 'verbiegen') zeichne(ctx, a.neu, true)
+      if (a?.art === 'ziehen' && a.ziel) {
+        // Mindmap: das Ziel leuchtet auf – hier wird eingereiht
+        const z = s.elemente.find((e) => e.id === a.ziel)
+        if (z) {
+          const [l, o, r, u] = rahmenVon(z)
+          const p = 10 / k.zoom
+          ctx.save()
+          ctx.fillStyle = 'rgba(230, 138, 0, 0.14)'
+          ctx.strokeStyle = '#e68a00'
+          ctx.lineWidth = 4 / k.zoom
+          ctx.beginPath()
+          ctx.roundRect(l - p, o - p, r - l + 2 * p, u - o + 2 * p, (u - o) / 2 + p)
+          ctx.fill()
+          ctx.stroke()
+          ctx.restore()
+        }
+      }
       if (a?.art === 'radieren' && a.wisch) neueTeile(a.wisch).forEach((e) => zeichne(ctx, e))
     })
     // Laserpointer: leuchtender Schweif, der hinten verlischt, und ein Leuchtpunkt an der Spitze
@@ -936,6 +955,25 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     stand.current.editor = { ...e, text: w }
     schliesseEditor()
   }
+  /** Mindmap: ein einzelner gezogener Knoten über einem anderen Knoten derselben Mindmap – dorthin ließe er sich einreihen */
+  function umhaengZiel(originale: Element[], tx: number, ty: number): string | null {
+    const s = stand.current
+    if (!s.mindmap || !originale.length || originale[0].art !== 'form') return null
+    const id = originale[0].id
+    const mm = mindmapVon(s.elemente, id)
+    // nur ein Knoten (mit seinen Unterpunkten), nicht der Kern und keine gemischte Auswahl
+    if (!mm || id === mm.kern.id || originale.some((e) => !mm.knoten.has(e.id))) return null
+    const bewegt = new Set(originale.map((e) => e.id))
+    const fang = FANG_RADIUS / s.kamera.zoom
+    const el = s.elemente
+    for (let i = el.length - 1; i >= 0; i--) {
+      const e = el[i]
+      if (bewegt.has(e.id) || e.art !== 'form' || !kannText(e)) continue
+      if (!(imInnern(e, tx, ty) || trifft(e, tx, ty, fang))) continue
+      return kannUmhaengen(el, id, e.id) ? e.id : null
+    }
+    return null
+  }
   /** Beschriftung eines Verbinders oder Titel eines Abschnitts schreiben */
   function bearbeiteTitel(t: Verbinder | Abschnitt) {
     setVersteckt(new Set())
@@ -1066,6 +1104,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
 
   /** Was verschoben wird: die Auswahl und, was in ausgewählten Abschnitten liegt (Mitte darin) */
   function mitInhalt(gewaehlt: Element[]): Element[] {
+    // Mindmap: ein Knoten nimmt seine Unterpunkte mit, der Kern die ganze Mindmap (Gesperrtes bleibt)
+    const einer = gewaehlt.length === 1 ? gewaehlt[0] : null
+    const mm = einer?.art === 'form' && stand.current.mindmap ? mindmapVon(stand.current.elemente, einer.id) : null
+    if (einer && mm) {
+      const dazu = einer.id === mm.kern.id ? [...mm.knoten.keys()].filter((k) => k !== einer.id) : nachfahren(mm, einer.id)
+      return [einer, ...dazu.map((k) => mm.knoten.get(k)!).filter((f) => !f.gesperrt)]
+    }
     const abschnitte = gewaehlt.filter((e): e is Abschnitt => e.art === 'abschnitt')
     if (!abschnitte.length) return gewaehlt
     const schon = new Set(gewaehlt.map((e) => e.id))
@@ -1512,6 +1557,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       a.dx = tx - a.startX
       a.dy = ty - a.startY
       if (erstmals && (a.dx !== 0 || a.dy !== 0)) versteckeMit(a.originale)
+      a.ziel = umhaengZiel(a.originale, tx, ty)
     } else if (a.art === 'drehen') {
       if (a.x === a.startX && a.y === a.startY) versteckeMit(a.originale)
       a.x = tx
@@ -1695,7 +1741,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       setVersteckt(new Set())
     }
     if (a.art === 'ziehen') {
-      if (!abgebrochen && Math.hypot(a.dx, a.dy) * k.zoom >= 2) {
+      if (!abgebrochen && a.ziel && stand.current.mindmap) {
+        // Mindmap: auf einen anderen Knoten gezogen – dort als Unterpunkt einreihen
+        stand.current.mindmap.beiUmhaengen(a.originale[0].id, a.ziel)
+      } else if (!abgebrochen && Math.hypot(a.dx, a.dy) * k.zoom >= 2) {
         const neu = a.originale.map((el) => verschoben(el, a.dx, a.dy))
         neu.forEach(fest)
         beiErsetzen(a.originale, neu)
