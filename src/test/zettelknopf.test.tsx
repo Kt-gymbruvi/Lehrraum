@@ -63,7 +63,7 @@ async function sitzungsdaten(klasseId: string) {
 
 describe('Zettel-Knopf – Datenmodell Version 21', () => {
   it('Version 21; Frage bis 160 Zeichen, Zettel nur 1/3/5/10 (sonst 3), Namen nur ja; feste Kennung', () => {
-    expect(TAFEL_VERSION).toBe(22)
+    expect(TAFEL_VERSION).toBe(23)
     expect(MAX_FRAGE).toBe(MAX_STARTFRAGE) // Knopf und Fenster erlauben dieselbe Frage
     expect([...ZETTEL_ANZAHLEN]).toEqual([1, 3, 5, 10])
     const t = roh([
@@ -88,8 +88,8 @@ describe('Zettel-Knopf – Datenmodell Version 21', () => {
     expect(q).not.toHaveProperty('namen')
     expect(q.titel).toHaveLength(120)
     // ältere Fassung wird übernommen, neuere abgelehnt
-    expect(roh([knopf()], 20)!.version).toBe(22)
-    expect(roh([knopf()], 23)).toBeNull()
+    expect(roh([knopf()], 20)!.version).toBe(23)
+    expect(roh([knopf()], 24)).toBeNull()
   })
 
   it('neuer Knopf, Beschriftung, Ändern und Wechsel zu Quizzo; Kopie behält alles, Schülerseiten nicht', () => {

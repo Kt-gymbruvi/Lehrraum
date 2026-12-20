@@ -1545,6 +1545,16 @@ input {
   animation: erscheinen 160ms ease-out;
   transform-origin: center;
 }
+/* Wichtige Befehle mit Beschriftung (Mindmap: „Unterpunkt“, „Daneben“) */
+.auswahlleiste .leisten-knopf.mit-beschriftung {
+  width: auto;
+  gap: 0.35rem;
+  padding: 0 0.75rem 0 0.6rem;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
 .zeichenflaeche.werkzeug-hand,
 .zeichenflaeche.leertaste {
   cursor: grab;
@@ -1986,6 +1996,75 @@ input {
   overflow-y: auto;
   transform-origin: right top;
   scrollbar-width: thin;
+}
+/* ---------- Map anlegen (SPEC-maps) ---------- */
+.mapfeld {
+  width: 19.5rem;
+  background: var(--leiste);
+  overflow-y: auto;
+  transform-origin: right top;
+  gap: 0.5rem;
+}
+.map-kachel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.875rem;
+  background: var(--leiste-2);
+}
+.map-kachel[aria-disabled='true'] {
+  opacity: 0.55;
+}
+.map-kopf {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+}
+.map-kopf > .symbol {
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  color: var(--gewaehlt);
+}
+.map-name {
+  margin: 0 0 0.125rem;
+  font-weight: 700;
+}
+.map-kopf .feld-hinweis {
+  margin: 0;
+}
+.map-folgt {
+  margin-left: 0.25rem;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: var(--leiste-3);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-2);
+}
+.map-eingabe {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--text-2);
+}
+.map-eingabe input {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--linie);
+  border-radius: 0.6875rem;
+  background: var(--leiste);
+  color: var(--text);
+  font: inherit;
+  font-size: 1rem;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.map-eingabe input:focus-visible {
+  outline: 2px solid var(--fokus);
+  outline-offset: 1px;
 }
 .segmente {
   display: flex;

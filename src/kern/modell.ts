@@ -14,11 +14,12 @@
 // Version 13 bringt Whiteboard-Blöcke (weitere Formarten, Text in geschlossenen Formen, helle Füllung) und
 // Klebezettel, sonst gleich wie Version 12; Version 20 bringt Start-Knöpfe für YouTube-Videos (Ziel „video“ mit
 // Video-Kennung, Anfang und Ende), sonst gleich wie Version 19; Version 21 bringt den Start-Knopf „Zettel sammeln“
-// (Ziel „zettel“ mit Frage, Zettel je Schüler und Namen), sonst gleich wie Version 20).
+// (Ziel „zettel“ mit Frage, Zettel je Schüler und Namen), sonst gleich wie Version 20; Version 23 bringt die Mindmap
+// (Markierung „map“ am Kern, „zu“ an zugeklappten Knoten), sonst gleich wie Version 22).
 import { pruefeFenster, type FensterZustand } from './fenster.ts'
 
 export const TAFEL_SCHEMA = 'lehrraum/tafel'
-export const TAFEL_VERSION = 22
+export const TAFEL_VERSION = 23
 
 /** Ein Punkt eines Strichs: x, y in Tafel-Koordinaten, Druck 0..1 */
 export type Punkt = [number, number, number]
@@ -112,6 +113,10 @@ export type Form = Gemeinsam & {
   text?: string
   /** Schriftgröße des Textes in der Form (nur mit text) */
   textGroesse?: number
+  /** Nur geschlossene Formen: Kern einer Mindmap (seit Version 23) – der Baum folgt den Verbindern von hier aus (kern/mindmap.ts) */
+  map?: 'kern'
+  /** Nur geschlossene Formen: Knoten einer Mindmap mit zugeklappten Unterpunkten (seit Version 23) */
+  zu?: true
 }
 
 /** Klebezettel (seit Version 13): heller Ton der Farbe, Text darin – wird kleiner geschrieben, bevor er abgeschnitten wird */
@@ -578,6 +583,8 @@ function pruefeElement(x: unknown): Element | null {
         f.text = x.text.slice(0, MAX_BLOCKTEXT)
         f.textGroesse = istZahl(x.textGroesse) && x.textGroesse >= 6 && x.textGroesse <= 400 ? x.textGroesse : 24
       }
+      if (x.map === 'kern') f.map = 'kern'
+      if (x.zu === true) f.zu = true
     }
     return f
   }
@@ -620,7 +627,7 @@ export function pruefeElemente(x: unknown): Element[] {
 
 /**
  * Prüft Daten aus dem Speicher oder aus einer Datei. Liefert ein gültiges Tafelbild (immer in der
- * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 20.
+ * aktuellen Version) oder null. Versteht Version 1 (ohne Seiten), 2 bis 23.
  */
 export function pruefeTafel(roh: unknown): Tafelbild | null {
   if (!istObjekt(roh) || roh.schema !== TAFEL_SCHEMA) return null
@@ -629,7 +636,7 @@ export function pruefeTafel(roh: unknown): Tafelbild | null {
   let seiten: Seite[]
   if (roh.version === 1) {
     seiten = [neueSeite(pruefeElemente(roh.elemente))] // Version 1: alles lag auf einer Fläche
-  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20 || roh.version === 21 || roh.version === 22) {
+  } else if (roh.version === 2 || roh.version === 3 || roh.version === 4 || roh.version === 5 || roh.version === 6 || roh.version === 7 || roh.version === 8 || roh.version === 9 || roh.version === 10 || roh.version === 11 || roh.version === 12 || roh.version === 13 || roh.version === 14 || roh.version === 15 || roh.version === 16 || roh.version === 17 || roh.version === 18 || roh.version === 19 || roh.version === 20 || roh.version === 21 || roh.version === 22 || roh.version === 23) {
     const ab5 = roh.version >= 5
     const ab6 = roh.version >= 6
     const ids = new Set<string>()

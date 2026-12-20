@@ -109,13 +109,13 @@ describe('Zettel-Knopf: danach abstimmen (Version 22)', () => {
   const erstes = (e: unknown, version?: number) => roh(e, version)!.seiten[0].elemente[0] as Startknopf
 
   it('nur 1, 3 oder 5 Punkte und nur beim Zettel-Knopf; Version 21 wird übernommen, neuere abgelehnt', () => {
-    expect(TAFEL_VERSION).toBe(22)
+    expect(TAFEL_VERSION).toBe(23)
     expect(erstes(knopf({ abstimmen: 5 })).abstimmen).toBe(5)
     expect(erstes(knopf({ abstimmen: 4 })).abstimmen).toBeUndefined()
     expect(erstes(knopf({ abstimmen: '3' })).abstimmen).toBeUndefined()
     expect(erstes(knopf({ ziel: 'quizzo', zielId: 'q1', abstimmen: 3 })).abstimmen).toBeUndefined()
-    expect(roh(knopf(), 21)!.version).toBe(22)
-    expect(roh(knopf(), 23)).toBeNull()
+    expect(roh(knopf(), 21)!.version).toBe(23)
+    expect(roh(knopf(), 24)).toBeNull()
   })
 
   it('anlegen mit Zusatz und Untertitel „dann abstimmen“', () => {

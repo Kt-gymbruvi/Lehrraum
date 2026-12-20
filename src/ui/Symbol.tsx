@@ -149,6 +149,17 @@ const ZEICHNUNGEN = {
   mitmachen: 'M4 5h13a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zM7 9h6M7 12.5h4M20.5 6.5l-6.5 6.5-.8 2.3 2.3-.8 6.5-6.5a1.2 1.2 0 0 0-1.5-1.5z',
   format: 'M3 6h12v9H3zM17 9h4v11h-8v-3',
   hintergrund: 'M4 4h16v16H4zM4 9h16M4 14h16M9 4v16M14 4v16',
+  // Mindmap: Kern in der Mitte, vier gebogene Äste mit Knoten
+  map: 'M9 10.5h6a1.5 1.5 0 0 1 0 3H9a1.5 1.5 0 0 1 0-3zM16.5 12c1.5 0 1.5-5 3.5-5M16.5 12c1.5 0 1.5 5 3.5 5M7.5 12c-1.5 0-1.5-5-3.5-5M7.5 12c-1.5 0-1.5 5-3.5 5M20 7h.01M20 17h.01M4 7h.01M4 17h.01',
+  // Concept Map: drei Begriffe, mit Pfeilen verbunden
+  conceptmap: 'M3 4h7v4H3zM14 4h7v4h-7zM8.5 16h7v4h-7zM10 6h4M7 8l3.5 8M17 8l-3.5 8',
+  // Unterpunkt: Knoten mit Ast nach rechts zu einem neuen (Plus)
+  unterpunkt: 'M3 9.5h7v5H3zM10 12c3 0 3-5 6-5M18.5 4.5v5M16 7h5',
+  // Daneben: Knoten und darunter ein neuer (Plus)
+  daneben: 'M5 4h9v5H5zM9.5 9v4M18 15v5M15.5 17.5h5M5 13h9v5H5z',
+  zuklappen: 'M3 9.5h7v5H3zM10 12h4M17.5 12h.01M14.5 9l3 3-3 3',
+  aufklappen: 'M3 9.5h7v5H3zM10 12c3 0 3-5 6-5M10 12c3 0 3 5 6 5M10 12h6M18 7h3M18 12h3M18 17h3',
+  ordnen: 'M10 10h4v4h-4zM14 12c2 0 2-6 4-6M14 12c2 0 2 6 4 6M10 12c-2 0-2-6-4-6M10 12c-2 0-2 6-4 6M18 4.5h3v3h-3zM18 16.5h3v3h-3zM3 4.5h3v3H3zM3 16.5h3v3H3z',
   uebersicht: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   // Präsentieren: Bildschirm auf einem Ständer mit Abspielzeichen
   praesentieren: 'M3 4h18v12H3zM12 16v4M8 20h8M10 7.5v5l4-2.5z',

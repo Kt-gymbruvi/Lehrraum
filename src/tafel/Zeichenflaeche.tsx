@@ -52,6 +52,7 @@ import type { Formwahl, Werkzeug } from '../kern/einstellungen.ts'
 import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text, type Startknopf } from '../kern/modell.ts'
 import { istTipp, startknopfBei, TIPP_WEG as KNOPF_TIPP_WEG } from '../kern/startknopf.ts'
+import { mindmapVon, type Wie } from '../kern/mindmap.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
@@ -65,7 +66,7 @@ import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
 import { aufBlatt, type Blatt } from '../kern/blatt.ts'
 import { frei } from '../kern/sperren.ts'
-import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster } from './zeichnen.ts'
+import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster, zeichnePlaketten } from './zeichnen.ts'
 
 export type { Werkzeug }
 
@@ -116,9 +117,27 @@ type Props = {
   kontext?: { punkte: (tx: number, ty: number) => Menuepunkt[]; tabelle?: boolean }
   /** Namen der Klasse für „Tabelle mit Namen“ (nur in der Tafel einer Klasse) */
   klassenNamen?: readonly Schueler[]
-  /** Ein Element beschreiben wie nach einem Doppeltipp (Knopf „T“ an der Auswahl); `n` zählt bei jedem Druck hoch */
-  bearbeiten?: { id: string; n: number }
+  /** Ein Element beschreiben wie nach einem Doppeltipp (Knopf „T“ an der Auswahl); `n` zählt bei jedem Druck hoch; `neu`: ein eben angelegter Mindmap-Knoten (leer verlassen: verwerfen) */
+  bearbeiten?: { id: string; n: number; neu?: boolean }
+  /**
+   * Mindmap (SPEC-maps): Text eines Knotens übernehmen (weiter: danach einen Unterpunkt bzw. ein Geschwister anlegen),
+   * aus einem Plus-Griff einen Unterpunkt anlegen, Plakette eines zugeklappten Knotens angetippt. `plaketten`: wo sie stehen.
+   */
+  mindmap?: {
+    /** liefert bei `weiter` den neuen Knoten, damit sein Schreibfeld ohne Lücke im Fokus aufgeht */
+    beiText: (id: string, text: string, neu: boolean, weiter?: Wie) => Form | null
+    beiDazu: (id: string, wie: Wie) => void
+    beiKlapp: (id: string) => void
+    plaketten: Plakette[]
+  }
 }
+
+/** Plakette an einem zugeklappten Mindmap-Knoten (kern/mindmap.ts `plaketten`) */
+export type Plakette = { id: string; x: number; y: number; r: number; n: number; farbe: string }
+const KEINE_PLAKETTEN: Plakette[] = []
+/** Die Plakette an der Stelle (Tafel) – mindestens 44 px Trefferfläche */
+const plaketteAn = (liste: Plakette[] | undefined, x: number, y: number, zoom: number): string | null =>
+  liste?.find((p) => Math.hypot(x - p.x, y - p.y) <= Math.max(p.r, GRIFF_TREFFER / 2 / zoom))?.id ?? null
 
 /** So nah (Bildschirm-Pixel) muss ein Strich an einer Kante beginnen, damit er angelegt wird */
 const KANTEN_FANG = 24
@@ -219,6 +238,8 @@ type Aktiv =
    * Knopf; bewegt er sich, beginnt an der Stelle (x, y, Bildschirm) das gewählte Werkzeug wie sonst auch.
    */
   | { art: 'antippen'; zeiger: number; x: number; y: number; t: number; knopf: Startknopf }
+  /** Auf der Plakette eines zugeklappten Mindmap-Knotens aufgesetzt (jedes Werkzeug): ein Tipp klappt auf */
+  | { art: 'plakette'; zeiger: number; x: number; y: number; t: number; id: string }
   /** Abschnitt aufziehen (Tafel-Koordinaten) */
   | { art: 'abschnitt'; zeiger: number; x1: number; y1: number; x2: number; y2: number }
   /** Aus einem Plus-Griff weiterbauen: Zeiger bei x/y (Tafel); weit: schon gezogen (sonst Antippen) */
@@ -286,7 +307,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, beiStart, bearbeiten, klassenNamen = [] }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, beiStart, bearbeiten, klassenNamen = [], mindmap }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -325,8 +346,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const kameraOffen = useRef<Kamera | null>(null)
   // Aktuelle Werte für die Eingabe-Funktionen (die sich sonst bei jedem Zeichnen neu anmelden müssten)
   const dehnen = dehne ?? begrenze
-  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart })
-  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart }
+  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap })
+  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap }
   /** Wo Maus oder schwebender Stift gerade ist (Bildschirm) – dort zeigt ein Kreis die Größe des Radierers (beim Laserpointer: ein roter Punkt) */
   const schwebe = useRef<{ x: number; y: number } | null>(null)
   /** Spuren des Laserpointers: nur hier auf der oberen Ebene, nie gespeichert, nicht im Verlauf */
@@ -396,7 +417,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const schonFest = useRef(new WeakSet<Element>())
   useEffect(() => {
     const beginn = messBeginn()
-    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus]
+    const plaketten = mindmap?.plaketten ?? KEINE_PLAKETTEN
+    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, plaketten]
     const alt = gezeigt.current
     gezeigt.current = { elemente, rest }
     const nurDazu = alt !== null && alt.rest.every((x, i) => x === rest[i]) && alt.elemente.length <= elemente.length && alt.elemente.every((e, i) => e === elemente[i])
@@ -429,11 +451,12 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       }
       if (hintergrund) zeichneHintergrund(ctx, hintergrund)
       for (const e of elemente) if (!versteckt.has(e.id)) zeichne(ctx, e, false, e.id === textAus)
+      zeichnePlaketten(ctx, plaketten)
       ctx.restore()
     }
     untenGezeichnet(beginn)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus])
+  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, mindmap?.plaketten])
 
   function zeichneOben() {
     const beginn = messBeginn()
@@ -805,13 +828,19 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     setEditor(e)
   }
   /** Übernimmt den Text aus dem Eingabefeld auf die Tafel (oder verwirft ihn). */
-  function schliesseEditor(uebernehmen = true) {
+  function schliesseEditor(uebernehmen = true, weiter?: Wie) {
     const e = stand.current.editor
     if (!e) return
     setEditor(null)
     setVersteckt(new Set())
     setTextAus(null)
-    if (!uebernehmen) return
+    if (!uebernehmen) {
+      // Mindmap-Knoten: Esc beendet nur das Schreiben – der Text gilt (ein neuer, leerer Knoten wird verworfen)
+      const b = e.block
+      const mm = stand.current.mindmap
+      if (b?.vorher.art === 'form' && mm && mindmapVon(stand.current.elemente, b.vorher.id)) mm.beiText(b.vorher.id, e.text.replace(/\s+$/, ''), b.neu)
+      return
+    }
     const text = e.text.replace(/\s+$/, '')
     if (e.zelle) {
       const { t, r, s } = e.zelle
@@ -840,6 +869,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         } else if (text !== vorher.text) beiErsetzen([vorher], [{ ...vorher, text }])
         return
       }
+      const mm = stand.current.mindmap
+      if (mm && mindmapVon(stand.current.elemente, vorher.id)) {
+        const naechster = mm.beiText(vorher.id, text, neu, weiter)
+        // Im selben Schritt das nächste Schreibfeld: das Eingabefeld bleibt stehen und behält den Fokus
+        if (naechster) bearbeiteForm(naechster, true)
+        return
+      }
       if (text !== (vorher.text ?? '')) beiErsetzen([vorher], [mitFormText(vorher, text, e.groesse)])
       return
     }
@@ -854,10 +890,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   }
   const bearbeite = (t: Text) => oeffneEditor({ id: t.id, x: t.x, y: t.y, groesse: t.groesse, farbe: t.farbe, text: t.text, vorher: t })
   /** Text einer Form schreiben: die Form bleibt sichtbar, nur ihr Text wird im Eingabefeld geschrieben */
-  function bearbeiteForm(f: Form) {
+  function bearbeiteForm(f: Form, neu = false) {
     setVersteckt(new Set())
     setTextAus(f.id)
-    setEditor({ id: f.id, x: 0, y: 0, groesse: f.textGroesse ?? schriftgroesse(stand.current.staerke), farbe: textFarbe(f), text: f.text ?? '', vorher: null, block: { vorher: f, neu: false } })
+    setEditor({ id: f.id, x: 0, y: 0, groesse: f.textGroesse ?? schriftgroesse(stand.current.staerke), farbe: textFarbe(f), text: f.text ?? '', vorher: null, block: { vorher: f, neu } })
   }
   /** Zettel beschreiben (neu: er kommt erst mit Text auf die Tafel); das Eingabefeld sieht aus wie der Zettel */
   function bearbeiteZettel(z: Zettel, neu = false) {
@@ -892,7 +928,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     if (!e || e.gesperrt) return
     if (e.art === 'text') bearbeite(e)
     else if (e.art === 'verbinder' || e.art === 'abschnitt') bearbeiteTitel(e)
-    else if (e.art === 'zettel' || (e.art === 'form' && kannText(e))) bearbeiteBlock(e)
+    else if (e.art === 'form' && kannText(e)) bearbeiteForm(e, !!bearbeiten.neu)
+    else if (e.art === 'zettel') bearbeiteBlock(e)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- nur auf einen neuen Druck hin
   }, [bearbeiten?.n])
   /** Eine Zelle der Tabelle beschreiben */
@@ -1221,6 +1258,12 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
     if (aktiv.current) return // es wird schon mit einem anderen Zeiger gearbeitet
 
+    // Plakette eines zugeklappten Mindmap-Knotens: mit jedem Werkzeug antippen zum Aufklappen
+    const plakette = plaketteAn(stand.current.mindmap?.plaketten, ...zuTafel(stand.current.kamera, x, y), stand.current.kamera.zoom)
+    if (plakette) {
+      aktiv.current = { art: 'plakette', zeiger: e.pointerId, x, y, t: jetzt(), id: plakette }
+      return
+    }
     // Start-Knopf: erst abwarten, ob es ein Tipp ist (mit der Auswahl wird er ausgewählt wie alles andere)
     const knopf = stand.current.beiStart && stand.current.werkzeug !== 'auswahl' ? startknopfBei(stand.current.elemente, ...zuTafel(stand.current.kamera, x, y)) : null
     if (knopf) {
@@ -1355,6 +1398,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       const [x, y] = ort(e)
       if (startknopfBei(stand.current.elemente, ...zuTafel(stand.current.kamera, x, y))) zeiger = 'pointer'
     }
+    if (stand.current.mindmap?.plaketten.length) {
+      const [x, y] = ort(e)
+      if (plaketteAn(stand.current.mindmap.plaketten, ...zuTafel(stand.current.kamera, x, y), stand.current.kamera.zoom)) zeiger = 'pointer'
+    }
     if (el.style.cursor !== zeiger) el.style.cursor = zeiger
   }
 
@@ -1407,6 +1454,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       }
       return
     }
+    if (a.art === 'plakette') return // nur ein Tipp klappt auf; Ziehen auf der Plakette tut nichts
     const [tx, ty] = zuTafel(k, x, y)
 
     if (a.art === 'schwenken') {
@@ -1523,6 +1571,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.beiStart?.(a.knopf)
       return
     }
+    if (a.art === 'plakette') {
+      const [x, y] = ort(e)
+      if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.mindmap?.beiKlapp(a.id)
+      return
+    }
     if (a.art === 'schwenken') {
       loslassen(a.roh, abgebrochen ? [] : a.proben)
       return
@@ -1575,7 +1628,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       beiHinzu(neu)
       bearbeiteTitel(neu) // gleich den Titel schreiben
     }
-    if (a.art === 'weiter' && !abgebrochen) {
+    if (a.art === 'weiter' && !abgebrochen && stand.current.mindmap && a.block.art === 'form' && weiterZiel(a).block !== null && mindmapVon(stand.current.elemente, a.block.id)) {
+      // Auf leerer Fläche losgelassen: ein Unterpunkt, der sich in die Mindmap ordnet (auf einem Element: Verbinder wie sonst)
+      stand.current.mindmap.beiDazu(a.block.id, 'kind')
+    } else if (a.art === 'weiter' && !abgebrochen) {
       const { block, ziel } = weiterZiel(a)
       const v = neuerVerbinder(a.block, ziel, weiterStil())
       beiBefehl({ art: 'hinzufuegen', elemente: block ? [block, v] : [v] })
@@ -1791,6 +1847,12 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             if (titel && e.key === 'Enter' && (titel.abschnitt || !e.shiftKey)) {
               e.preventDefault()
               schliesseEditor()
+            }
+            // Mindmap-Knoten: Tab = Unterpunkt, Eingabe = daneben (Umschalt + Eingabe: neue Zeile im Knoten)
+            const mmBlock = editor.block?.vorher
+            if (mmBlock?.art === 'form' && stand.current.mindmap && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) && mindmapVon(stand.current.elemente, mmBlock.id)) {
+              e.preventDefault()
+              schliesseEditor(true, e.key === 'Tab' ? 'kind' : 'daneben')
             }
             if (zelle && (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey))) {
               e.preventDefault()

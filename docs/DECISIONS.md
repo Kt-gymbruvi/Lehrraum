@@ -3,6 +3,15 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-20 – Mindmap (SPEC-maps, Etappe K1)
+- **Ein Knopf „Map“ mit zwei Kacheln (Lehrkraft)** in der rechten Leiste; verworfen: zwei eigene Knöpfe, Werkzeug in der linken Leiste.
+- **Mindmap ordnet sich automatisch (Lehrkraft)**; Reihenfolge der Geschwister folgt der Lage, damit Umsortieren von Hand bleibt; gesperrte Knoten bleiben stehen. Verworfen: frei ohne Ordnen.
+- **Keine neue Elementart:** Knoten = Formen, Äste = Verbinder; so gelten Verschieben, Farben, Stunde/Bibliothek, Export und Mitmachen ohne Zusatzcode. **Datenmodell Version 23 (Lehrkraft)** nur für die Marken `map: 'kern'` und `zu`, damit ältere Geräte sie nicht still verwerfen.
+- **Zuklappen gleich in K1 (Lehrkraft)**, verborgene Unterpunkte als Plakette „+N“.
+- **Zusammengesetzter Befehl `mehrere`:** Knoten anlegen und neu ordnen ist ein Rückgängig-Schritt.
+- **Enges Maß und Hinweis statt Verkleinern:** Abstände knapp gewählt; ragt die Map über das Blatt, ein Hinweis auf „Unendlich“/Zuklappen. Verworfen: Schrift automatisch verkleinern (am Beamer unlesbar).
+- **Esc übernimmt den Text** eines Knotens (nur ein leerer neuer Knoten wird verworfen) – im Browser ging sonst Getipptes verloren.
+
 ## 2026-12-17 – Zettel sammeln, dann abstimmen in einem Durchgang (SPEC-sammeln-dann-abstimmen)
 - **Sitzungsdaten ändern statt neue Freigabe:** neue Funktion `lr_sitzung_daten` (Migration 026 – 025 war im Quizzo-Repo schon vergeben) ersetzt die verschlüsselten Daten der eigenen, laufenden Sitzung und zählt `runde` hoch; die Schüler erfahren es über den kleinen Stand. So bleiben QR-Code, Plätze und Namen. Verworfen: zweite Freigabe im Hintergrund (neuer Code, neue Namenswahl). Löst die frühere Festlegung „die Lehrkraft darf die Sitzungsdaten nicht ändern“ (11.12.2026) ab – der Server sieht weiter nur Verschlüsseltes.
 - **Restzettel vorher legen (Lehrkraft):** Die Abstimmung ersetzt die Abgabe eines Schülers; ungelegte Zettel wären sonst verloren. Verworfen: Knopf sperren, bis alles liegt.

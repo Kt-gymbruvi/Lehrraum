@@ -32,6 +32,8 @@ export type Befehl =
     }
   /** Muster der Seite wechseln (liniert, kariert …); fehlt: leeres Blatt. Die Elemente bleiben, wie sie sind. */
   | { art: 'muster'; vorher?: Muster; nachher?: Muster }
+  /** Mehrere Befehle als ein Schritt (z. B. Mindmap: Knoten anlegen und neu ordnen); zurück in umgekehrter Reihenfolge */
+  | { art: 'mehrere'; schritte: Befehl[] }
 
 export type Verlauf = { zurueck: Befehl[]; vor: Befehl[] }
 
@@ -85,6 +87,7 @@ function ordne(elemente: Element[], reihenfolge: string[]): Element[] {
 export const anwenden = (elemente: Element[], b: Befehl): Element[] => nachziehen(anwendenRoh(elemente, b))
 
 function anwendenRoh(elemente: Element[], b: Befehl): Element[] {
+  if (b.art === 'mehrere') return b.schritte.reduce(anwendenRoh, elemente)
   if (b.art === 'hinzufuegen') {
     if (b.stelle === undefined) return [...elemente, ...b.elemente]
     const stelle = Math.min(Math.max(0, b.stelle), elemente.length)
@@ -118,6 +121,7 @@ function einsetzen(elemente: Element[], eintraege: { stelle: number; element: El
 export const zuruecknehmen = (elemente: Element[], b: Befehl): Element[] => nachziehen(zuruecknehmenRoh(elemente, b))
 
 function zuruecknehmenRoh(elemente: Element[], b: Befehl): Element[] {
+  if (b.art === 'mehrere') return b.schritte.reduceRight(zuruecknehmenRoh, elemente)
   if (b.art === 'hinzufuegen') {
     const weg = new Set(b.elemente.map((e) => e.id))
     return elemente.filter((e) => !weg.has(e.id))

@@ -7,7 +7,8 @@ import { PLUS_ABSTAND, PLUS_ABSTAND_OBEN } from '../kern/verbinder.ts'
 import { Symbol, type SymbolName } from '../ui/Symbol.tsx'
 
 /** unter: ein Knopf mit eigener Reihe (z. B. Ausrichten) – Antippen zeigt sie an Stelle der Leiste */
-export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tun: () => void; unter?: Befehlsknopf[] }
+/** text: kurze Beschriftung neben dem Symbol (für die wichtigsten Befehle, z. B. Mindmap „Unterpunkt“) */
+export type Befehlsknopf = { name: string; symbol: SymbolName; titel: string; tun: () => void; unter?: Befehlsknopf[]; text?: string }
 
 /** Abstand zu den Griffen und zum Rand der Tafelfläche (Pixel) */
 const ABSTAND = 12
@@ -56,8 +57,9 @@ export function Auswahlleiste({ rahmen, knoepfe, plus = false }: { rahmen: Recht
         </>
       ) : (
         knoepfe.map((k) => (
-          <button key={k.name} type="button" className="leisten-knopf" aria-label={k.name} title={k.titel} aria-haspopup={k.unter ? 'true' : undefined} onClick={k.unter ? () => setOffen(k.name) : k.tun}>
+          <button key={k.name} type="button" className={k.text ? 'leisten-knopf mit-beschriftung' : 'leisten-knopf'} aria-label={k.name} title={k.titel} aria-haspopup={k.unter ? 'true' : undefined} onClick={k.unter ? () => setOffen(k.name) : k.tun}>
             <Symbol name={k.symbol} />
+            {k.text && <span>{k.text}</span>}
           </button>
         ))
       )}

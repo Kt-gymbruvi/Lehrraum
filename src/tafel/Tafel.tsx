@@ -11,7 +11,7 @@ import type { Menuepunkt } from './Kontextmenue.tsx'
 import { AUSWAHL_RAND, geloest, gruppiert, istEineGruppe, type AuswahlArt } from '../kern/auswahl.ts'
 import { zeigtPlus } from '../kern/verbinder.ts'
 import { schriftStufe, schriftVon } from '../kern/schrift.ts'
-import { ausfuehrenAuf, entfernenBefehl, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
+import { anwenden, ausfuehrenAuf, inhaltVon, leererVerlauf, ordnenBefehl, rueckgaengigAuf, wiederholenAuf, type Befehl, type Inhalt, type Verlauf } from '../kern/befehle.ts'
 import type { FensterZustand } from '../kern/fenster.ts'
 import { einpassen, gesamtRahmen, rahmen, textMass, zoomeUm, zuTafel, type Rechteck } from '../kern/geometrie.ts'
 import { alsPdfSchritte, buehnenTaste, PRAESENTATION_ENDUNGEN, PRAESENTATION_NAME, praesentationsart, randTipp, schalteVerdunkelt, startTaste, zielSeite, type Praesentationsart, type Verdunkelt } from '../kern/buehne.ts'
@@ -63,6 +63,9 @@ import { mitRueckweg } from '../kern/quizzo.ts'
 import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
+import { Mapwahl } from './Mapwahl.tsx'
+import { astFarbe, baumAb, istKern, ueberDemBlatt, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
+import type { Plakette } from './Zeichenflaeche.tsx'
 import { Instrumente } from './Instrumente.tsx'
 
 /** Steht nach dem Kopieren in der Zwischenablage des Systems (eingefügt wird in der Tafel die Kopie selbst) */
@@ -151,7 +154,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const [eigeneFarben, setEigeneFarben] = useState<string[]>([])
   const [auswahlRoh, setAuswahl] = useState<string[]>([])
   /** Auftrag an die Zeichenfläche: dieses Element beschreiben (Knopf „T“ an der Auswahl) */
-  const [bearbeiten, setBearbeiten] = useState<{ id: string; n: number } | null>(null)
+  const [bearbeiten, setBearbeiten] = useState<{ id: string; n: number; neu?: boolean } | null>(null)
   const [speicher, setSpeicher] = useState<Speicherstand>('laedt')
   const [abgleich, setAbgleich] = useState<Abgleichstand>('nur-hier')
   const [abgleichFehler, setAbgleichFehler] = useState('')
@@ -503,7 +506,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const entferne = useCallback(
     (ids: string[]) =>
       aendereSeite((i, v) => {
-        const b = entfernenBefehl(i.elemente, ids)
+        const b = loeschBefehl(i.elemente, ids) // Mindmap: Unterpunkte gehen mit, danach ordnet sie sich neu
         return b ? ausfuehrenAuf(i, v, b) : { inhalt: i, verlauf: v }
       }),
     [aendereSeite],
@@ -601,6 +604,76 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
   /** Mitte des sichtbaren Ausschnitts (Tafel-Koordinaten) */
   const sichtMitte = () => zuTafel(kamera, (flaeche.current?.clientWidth || 800) / 2, (flaeche.current?.clientHeight || 600) / 2)
+
+  // ---------- Mindmap (SPEC-maps, Etappe K1) ----------
+  /** Zugeklappte Unterpunkte werden nicht gezeigt; die Plaketten zeigen, wie viele es sind (gleiche Liste, solange sich nichts ändert) */
+  const sichtbareElemente = useMemo(() => sichtbar(seite.elemente), [seite.elemente])
+  const plakettenMerk = useRef<Plakette[]>([])
+  const mapPlaketten = useMemo(() => {
+    const neu = seite.elemente.some((e) => e.art === 'form' && e.zu) ? plaketten(seite.elemente) : []
+    if (JSON.stringify(neu) !== JSON.stringify(plakettenMerk.current)) plakettenMerk.current = neu
+    return plakettenMerk.current
+  }, [seite.elemente])
+  /** Der zuletzt angelegte, noch leere Knoten: wird er leer verlassen, verschwindet er, ohne Spur im Verlauf */
+  const letzterKnoten = useRef<Befehl | null>(null)
+  const legeMindmap = (thema: string) => {
+    const kern = neueMindmap(thema, sichtMitte())
+    fuehreAus({ art: 'hinzufuegen', elemente: [kern] })
+    setWerkzeug('auswahl')
+    setAuswahl([kern.id])
+    setMeldung({ text: 'Mindmap angelegt. „+ Ast“ an der Auswahl – beim Schreiben: Tab für einen Unterpunkt, Eingabe für einen daneben.' })
+  }
+  /** Neuer Knoten; oeffnen: gleich das Schreibfeld öffnen (sonst öffnet es die Zeichenfläche selbst – ohne Lücke im Fokus) */
+  const mindmapDazu = (id: string, wie: Wie, el: Element[] = seite.elemente, oeffnen = true): Form | null => {
+    const r = knotenDazu(el, id, wie)
+    if (!r) return null
+    letzterKnoten.current = r.befehl
+    fuehreAus(r.befehl)
+    setWerkzeug('auswahl')
+    setAuswahl([r.id])
+    if (oeffnen) setBearbeiten((b) => ({ id: r.id, n: (b?.n ?? 0) + 1, neu: true }))
+    return r.knoten
+  }
+  const verwirfKnoten = (id: string) => {
+    aendereSeite((i, v) => {
+      const oben = v.zurueck[v.zurueck.length - 1]
+      if (oben && oben === letzterKnoten.current) {
+        const r = rueckgaengigAuf(i, v)
+        return { inhalt: r.inhalt, verlauf: { zurueck: r.verlauf.zurueck, vor: v.vor } }
+      }
+      const b = loeschBefehl(i.elemente, [id])
+      return b ? ausfuehrenAuf(i, v, b) : { inhalt: i, verlauf: v }
+    })
+    letzterKnoten.current = null
+    setAuswahl((a) => a.filter((x) => x !== id))
+  }
+  const mindmapText = (id: string, text: string, neu: boolean, weiter?: Wie): Form | null => {
+    if (neu && !text.trim()) {
+      verwirfKnoten(id)
+      return null
+    }
+    let el = seite.elemente
+    const b = textBefehl(el, id, text)
+    if (b) {
+      el = anwenden(el, b)
+      fuehreAus(b)
+    }
+    return weiter ? mindmapDazu(id, weiter, el, false) : null
+  }
+  const mindmapKlapp = (id: string) => {
+    const b = klappBefehl(seite.elemente, id)
+    if (b) fuehreAus(b)
+  }
+  // Ragt eine Mindmap über das Blatt (feste Formate schneiden dort ab), einmal je Mindmap darauf hinweisen
+  const gewarnt = useRef(new Set<string>())
+  useEffect(() => {
+    if (!blatt || schueler) return
+    const neu = ueberDemBlatt(seite.elemente, blatt).filter((k) => !gewarnt.current.has(k))
+    if (!neu.length) return
+    neu.forEach((k) => gewarnt.current.add(k))
+    setMeldung({ text: 'Die Mindmap ragt über den Rand des Blatts. Mehr Platz: „Format“ → „Unendlich“ – oder Äste zuklappen.' })
+  }, [seite.elemente, blatt, schueler])
+  const mindmapAnbindung = { beiText: mindmapText, beiDazu: (id: string, wie: Wie) => mindmapDazu(id, wie), beiKlapp: mindmapKlapp, plaketten: mapPlaketten }
 
   // ---------- Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K) ----------
   /** Kennung der Klasse für Rückweg und Klassenfunk-PIN an die Freigabe – wie beim Feld „Unterricht“ */
@@ -806,6 +879,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const waehleFarbe = (f: string) => {
     setFarbe(f)
     if (werkzeug === 'radierer' || werkzeug === 'laser') setWerkzeug('stift')
+    // Ein Knoten einer Mindmap allein: sein Ast (Unterpunkte und Äste) färbt sich mit
+    if (gewaehlte.length === 1 && gewaehlte[0].art === 'form' && !istKern(gewaehlte[0]) && mindmapVon(seite.elemente, gewaehlte[0].id)) {
+      const { vorher, nachher } = astFarbe(seite.elemente, gewaehlte[0].id, f)
+      if (vorher.length) beiErsetzen(vorher, nachher)
+      return
+    }
     const andere = gewaehlte.filter((e): e is Exclude<Element, Bild | Startknopf> => e.art !== 'bild' && e.art !== 'start' && e.farbe !== f)
     if (andere.length) beiErsetzen(andere, andere.map((e) => ({ ...e, farbe: f })))
   }
@@ -1615,7 +1694,32 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           ? [{ name: 'QR-Code', symbol: 'qr' as const, titel: 'QR-Code des Lernangebots zeigen – die Schüler öffnen es damit auf dem eigenen Gerät', tun: () => setQrKnopf(knopfAllein) }]
           : [])]
     : []
+  // Ein Knoten einer Mindmap: Unterpunkt, daneben, zu-/aufklappen, ordnen
+  const mmKnoten = einzeln && einzeln.art === 'form' && !einzeln.gesperrt ? mindmapVon(seite.elemente, einzeln.id) : null
+  const mindmapKnoepfe: Befehlsknopf[] = mmKnoten && einzeln
+    ? (() => {
+        const amKern = einzeln.id === mmKnoten.kern.id
+        const hatKinder = (baumAb(seite.elemente, mmKnoten.kern).kinder.get(einzeln.id) ?? []).length > 0
+        const zu = einzeln.art === 'form' && einzeln.zu === true
+        const k: Befehlsknopf[] = [
+          { name: amKern ? '+ Ast' : '+ Unterpunkt', text: amKern ? 'Ast' : 'Unterpunkt', symbol: 'unterpunkt', titel: amKern ? 'Neuer Ast am Thema (beim Schreiben: Tab)' : 'Neuer Unterpunkt (beim Schreiben: Tab)', tun: () => mindmapDazu(einzeln.id, 'kind') },
+        ]
+        if (!amKern) k.push({ name: '+ Daneben', text: 'Daneben', symbol: 'daneben', titel: 'Neuer Punkt daneben (beim Schreiben: Eingabe)', tun: () => mindmapDazu(einzeln.id, 'daneben') })
+        if (hatKinder) k.push({ name: zu ? 'Aufklappen' : 'Zuklappen', symbol: zu ? 'aufklappen' : 'zuklappen', titel: zu ? 'Unterpunkte wieder zeigen' : 'Unterpunkte verbergen (zum schrittweisen Aufdecken)', tun: () => mindmapKlapp(einzeln.id) })
+        k.push({
+          name: 'Mindmap ordnen',
+          symbol: 'ordnen',
+          titel: 'Mindmap neu ordnen (von Hand verschobene Punkte kommen an ihren Platz)',
+          tun: () => {
+            const b = mindmapOrdnen(seite.elemente, einzeln.id)
+            if (b) fuehreAus(b)
+          },
+        })
+        return k
+      })()
+    : []
   const auswahlKnoepfe: Befehlsknopf[] = [
+    ...mindmapKnoepfe,
     ...startKnoepfe,
     ...textKnoepfe,
     { name: 'Kopieren', symbol: 'kopieren', titel: 'Kopieren – einfügen lässt es sich auch in einer anderen Tafel (Strg + C)', tun: () => kopiereAuswahl() },
@@ -1886,7 +1990,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
           >
             <Zeichenflaeche
               key={seite.id}
-              elemente={seite.elemente}
+              elemente={sichtbareElemente}
               hintergrund={seite.hintergrund}
               muster={seite.muster}
               kamera={kamera}
@@ -1913,6 +2017,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               bearbeiten={bearbeiten ?? undefined}
               klassenNamen={!schueler && klasseId ? klasse?.schueler : undefined}
               beiStart={schueler ? undefined : (k) => void starteKnopf(k)}
+              mindmap={mindmapAnbindung}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}
@@ -2027,6 +2132,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
             beiScheinwerfer: () => setScheinwerfer((s) => (s ? null : SCHEINWERFER_START)),
           }}
           vorne={
+            <>
             <Hintergrundwahl
               format={format}
               muster={seite.muster}
@@ -2041,6 +2147,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               ohneMusterExport={ohneMusterExport}
               beiOhneMusterExport={setOhneMusterExport}
             />
+            <Mapwahl beiMindmap={legeMindmap} />
+            </>
           }
         />
         )}
