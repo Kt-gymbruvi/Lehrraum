@@ -1,4 +1,4 @@
-# SPEC: Mindmap und Concept Map an der Tafel (Entwurf 20.12.2026 – zur Freigabe)
+# SPEC: Mindmap und Concept Map an der Tafel (Entwurf 20.12.2026 – Entscheidungen eingetragen, zur Freigabe)
 
 Wunsch der Lehrkraft (20.12.2026): In der rechten Leiste der Tafel ein eigener Bereich, in dem man zwischen
 **Mindmap erstellen** und **Concept Map erstellen** wählt. Concept Maps gehen bisher nur über den Umweg Zettel +
@@ -13,6 +13,9 @@ und Maus, am iPad und am SMART Board.
 3. **Concept Map startet mit Leitfrage und Begriffspool** (Begriffe optional, einer pro Zeile). Verworfen: nur leere
    Fläche mit Leitfrage.
 4. **Erst diese Spezifikation, dann Etappe K1 (Mindmap)**; K2 (Concept Map) danach, K3 (Mitmachen) offen.
+5. **Datenmodell Version 23** mit Markierung `map` an Kern bzw. Abschnitt, damit gewöhnliche Blöcke mit Pfeilen nicht
+   als Mindmap gelten. Verworfen: Erkennung nur aus der Lage der Verbinder.
+6. **Zuklappen von Ästen gleich in K1** (gleiche Version 23). Verworfen: später mit Version 24; gar nicht.
 
 ## Fachlicher Unterschied (bestimmt die Bedienung)
 | | Mindmap | Concept Map |
@@ -55,8 +58,8 @@ und Maus, am iPad und am SMART Board.
 - **Löschen** eines Knotens fragt nicht nach, nimmt aber seine Unterpunkte mit (ein Befehl, rückgängig zu machen);
   die Mindmap ordnet sich danach neu.
 - **Zuklappen:** kleiner Kreis mit Zahl am Ende eines Asts („+5“), Tipp klappt auf/zu. Zugeklappte Unterpunkte werden
-  nicht gezeichnet und nicht getroffen. *Offen:* braucht ein gespeichertes Feld → nur, wenn K1 ohnehin eine neue
-  Version bringt; sonst als eigene kleine Etappe später.
+  nicht gezeichnet und nicht getroffen; Ordnen lässt ihren Platz frei. Feld `zu?: true` am Knoten (Version 23).
+  Zuklappen ist ein Befehl (rückgängig zu machen) und wird mit der Tafel gespeichert und abgeglichen.
 
 ### Automatisch ordnen
 - Nach jedem Hinzufügen, Löschen und Text-Ende eines Knotens wird **diese** Mindmap geordnet: Hauptäste abwechselnd
@@ -75,9 +78,9 @@ und Maus, am iPad und am SMART Board.
   Ast (Kern), dann alle Nachfahren. Ist das nicht eindeutig (Kreis, zwei Eltern), ist es keine Mindmap: keine
   Knöpfe, kein Ordnen.
 - **Unterscheidung von gewöhnlichen Blöcken:** Damit nicht jede Kette aus Blöcken plötzlich „+ Unterpunkt“ zeigt und
-  sich umordnet, braucht der Kern eine Markierung. Vorschlag: optionales Feld `map?: 'kern'` an der Form →
+  sich umordnet, trägt der Kern eine Markierung: optionales Feld `map?: 'kern'` an der Form →
   **Datenmodell Version 23** mit Umwandlung (Version 22 wird ohne Änderung übernommen). Grund wie bei Version 19/21:
-  ein Gerät mit Version 22 würde das unbekannte Feld sonst still verwerfen. Mit derselben Version kommt ggf.
+  ein Gerät mit Version 22 würde das unbekannte Feld sonst still verwerfen. Mit derselben Version kommt
   `zu?: true` für zugeklappte Knoten.
 - Logik und Tests in `src/kern/mindmap.ts` (Baum lesen, neuer Unterpunkt/Geschwister, Astfarbe, Layout,
   Löschen mit Unterpunkten) – ohne Browser getestet.
@@ -120,7 +123,6 @@ und Maus, am iPad und am SMART Board.
 ## Etappen
 | Etappe | Inhalt | Format |
 |---|---|---|
-| K1 | Knopf „Map“ mit Startfeld, Mindmap (Kern, Unterpunkt/Daneben, Astfarben, automatisch ordnen, Tastatur, Löschen mit Unterpunkten) | Version 23 (`map`) |
+| K1 | Knopf „Map“ mit Startfeld, Mindmap (Kern, Unterpunkt/Daneben, Astfarben, automatisch ordnen, Tastatur, Löschen mit Unterpunkten, Zuklappen) | Version 23 (`map`, `zu`) |
 | K2 | Concept Map (Begriffspool, Verbinden durch Tippen, Beschriftung mit Vorschlägen, „?“ an unbeschrifteten, Aufräumen) | gleiche Version 23 |
 | K3 | Concept Map über Mitmachen auf Schülergeräten (offen) | – |
-| später | Zuklappen von Ästen, falls nicht in K1 | ggf. Version 24 |
