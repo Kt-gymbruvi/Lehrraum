@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Fehlerbehebung: Vorschläge fürs Verbindungswort am iPad (20.12.2026)
+- Gemeldet von der Lehrkraft: Antippen eines Vorschlags („bewirkt“ …) schrieb nichts an den Pfeil. Ursache (Vermutung aus dem Verhalten, am iPad nicht nachgemessen): Safari nimmt dem Eingabefeld beim Antippen den Fokus, das Feld schließt sich samt Vorschlägen, bevor der „click“ ankommt. In Chromium trat es nicht auf.
+- Jetzt: Das Wort wird schon beim Aufsetzen von Finger/Stift/Maus übernommen; Tastatur weiter über „click“. Code: `tafel/Zeichenflaeche.tsx`.
+- Test: `maps.test.tsx` stellt den Ablauf nach (nur Aufsetzen, dann Fokusverlust) – mit dem alten Code rot, jetzt grün; gesamt 69 Dateien, 891 Tests grün; Build grün. **Am iPad noch zu bestätigen.**
+
 ## Etappe K2: Concept Map (SPEC-maps, 20.12.2026) – veröffentlicht am 20.12.2026 (gleiche **Datenmodell Version 23** wie K1)
 - Knopf „Map“ → Kachel **Concept Map**: Leitfrage (optional, bis 160 Zeichen) und Begriffe (einer pro Zeile, bis 40). „Anlegen“ legt einen Abschnitt mit der Leitfrage als Titel an; links liegt der **Begriffspool** (Spalten zu 10), rechts die freie Arbeitsfläche. Ohne Begriffe: ein leerer Begriff mit offenem Schreibfeld. Ein Rückgängig nimmt alles zurück.
 - **Verbinden durch Tippen:** Begriff antippen → „Verbinden“ → Zielbegriff antippen = Pfeil. Esc oder Tipp daneben bricht ab; die Auswahlleiste verschwindet solange, damit sie kein Ziel verdeckt. Ziehen aus den Plus-Griffen auf einen anderen Begriff geht weiterhin.
