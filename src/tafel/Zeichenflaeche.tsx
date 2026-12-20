@@ -53,6 +53,7 @@ import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text, type Startknopf } from '../kern/modell.ts'
 import { istTipp, startknopfBei, TIPP_WEG as KNOPF_TIPP_WEG } from '../kern/startknopf.ts'
 import { mindmapVon, type Wie } from '../kern/mindmap.ts'
+import type { Frage } from '../kern/conceptmap.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
@@ -66,7 +67,7 @@ import { beiBildGeladen } from './bildquellen.ts'
 import { messBeginn, obenGezeichnet, untenGezeichnet } from './messung.ts'
 import { aufBlatt, type Blatt } from '../kern/blatt.ts'
 import { frei } from '../kern/sperren.ts'
-import { schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneHintergrund, zeichneLaser, zeichneMuster, zeichnePlaketten } from './zeichnen.ts'
+import { alsFrage, schneideAufBlatt, SCHRIFT, zeichne, zeichneBlatt, zeichneFragen, zeichneHintergrund, zeichneLaser, zeichneMuster, zeichnePlaketten } from './zeichnen.ts'
 
 export type { Werkzeug }
 
@@ -130,7 +131,19 @@ type Props = {
     beiKlapp: (id: string) => void
     plaketten: Plakette[]
   }
+  /**
+   * Concept Map (SPEC-maps, K2): Fragezeichen an unbeschrifteten Pfeilen, laufendes „Verbinden“ (Kennung des Anfangs),
+   * Ziel gewählt (null: abgebrochen), liegt ein Element in einer Concept Map, Vorschläge für das Verbindungswort.
+   */
+  concept?: {
+    fragen: Frage[]
+    verbinden: string | null
+    beiZiel: (id: string | null) => void
+    istDrin: (id: string) => boolean
+    vorschlaege: () => string[]
+  }
 }
+const KEINE_FRAGEN: Frage[] = []
 
 /** Plakette an einem zugeklappten Mindmap-Knoten (kern/mindmap.ts `plaketten`) */
 export type Plakette = { id: string; x: number; y: number; r: number; n: number; farbe: string }
@@ -240,6 +253,8 @@ type Aktiv =
   | { art: 'antippen'; zeiger: number; x: number; y: number; t: number; knopf: Startknopf }
   /** Auf der Plakette eines zugeklappten Mindmap-Knotens aufgesetzt (jedes Werkzeug): ein Tipp klappt auf */
   | { art: 'plakette'; zeiger: number; x: number; y: number; t: number; id: string }
+  /** Concept Map nach „Verbinden“: der Tipp wählt das Ziel (ziel null: daneben – abbrechen) */
+  | { art: 'verbinden'; zeiger: number; x: number; y: number; t: number; ziel: string | null }
   /** Abschnitt aufziehen (Tafel-Koordinaten) */
   | { art: 'abschnitt'; zeiger: number; x1: number; y1: number; x2: number; y2: number }
   /** Aus einem Plus-Griff weiterbauen: Zeiger bei x/y (Tafel); weit: schon gezogen (sonst Antippen) */
@@ -307,7 +322,7 @@ function titelLage(e: Verbinder | Abschnitt): { x: number; y: number; b: number;
   return { x: mx - b / 2, y: my - h / 2, b, h }
 }
 
-export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, beiStart, bearbeiten, klassenNamen = [], mindmap }: Props) {
+export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug, farbe, staerke, radierer = RADIERER_STANDARD, auswahlArt = 'rechteck', formwahl = OHNE_FORMWAHL, auswahl, beiHinzu, beiRadieren, beiBefehl, beiErsetzen, beiHinweis, beiAuswahl, beiKamera, blatt = null, begrenze = keineGrenze, dehne, fahrtZiel, instrumente = KEINE, kontext, beiStart, bearbeiten, klassenNamen = [], mindmap, concept }: Props) {
   const rahmen = useRef<HTMLDivElement>(null)
   const unten = useRef<HTMLCanvasElement>(null)
   const oben = useRef<HTMLCanvasElement>(null)
@@ -346,8 +361,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   const kameraOffen = useRef<Kamera | null>(null)
   // Aktuelle Werte für die Eingabe-Funktionen (die sich sonst bei jedem Zeichnen neu anmelden müssten)
   const dehnen = dehne ?? begrenze
-  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap })
-  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap }
+  const stand = useRef({ elemente, kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap, concept })
+  stand.current = { elemente, kamera: kameraOffen.current ?? kamera, werkzeug, farbe, staerke, radierer, auswahlArt, formwahl, auswahl, editor, blatt, begrenze, dehnen, instrumente, kontext, beiStart, mindmap, concept }
   /** Wo Maus oder schwebender Stift gerade ist (Bildschirm) – dort zeigt ein Kreis die Größe des Radierers (beim Laserpointer: ein roter Punkt) */
   const schwebe = useRef<{ x: number; y: number } | null>(null)
   /** Spuren des Laserpointers: nur hier auf der oberen Ebene, nie gespeichert, nicht im Verlauf */
@@ -418,7 +433,8 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
   useEffect(() => {
     const beginn = messBeginn()
     const plaketten = mindmap?.plaketten ?? KEINE_PLAKETTEN
-    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, plaketten]
+    const fragen = concept?.fragen ?? KEINE_FRAGEN
+    const rest = [hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, plaketten, fragen]
     const alt = gezeigt.current
     gezeigt.current = { elemente, rest }
     const nurDazu = alt !== null && alt.rest.every((x, i) => x === rest[i]) && alt.elemente.length <= elemente.length && alt.elemente.every((e, i) => e === elemente[i])
@@ -450,13 +466,15 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
         zeichneMuster(ctx, muster, [-kamera.x / z, -kamera.y / z, (groesse.b - kamera.x) / z, (groesse.h - kamera.y) / z], blatt, z)
       }
       if (hintergrund) zeichneHintergrund(ctx, hintergrund)
-      for (const e of elemente) if (!versteckt.has(e.id)) zeichne(ctx, e, false, e.id === textAus)
+      const offen = new Set(fragen.map((f) => f.id))
+      for (const e of elemente) if (!versteckt.has(e.id)) zeichne(ctx, offen.has(e.id) ? alsFrage(e) : e, false, e.id === textAus)
       zeichnePlaketten(ctx, plaketten)
+      zeichneFragen(ctx, fragen.filter((f) => !versteckt.has(f.id) && f.id !== textAus))
       ctx.restore()
     }
     untenGezeichnet(beginn)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, mindmap?.plaketten])
+  }, [elemente, hintergrund, kamera, groesse, versteckt, bildStand, blatt, muster, textAus, mindmap?.plaketten, concept?.fragen])
 
   function zeichneOben() {
     const beginn = messBeginn()
@@ -911,6 +929,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
     return null
   }
+  /** Concept Map: ein Vorschlag wird zum Verbindungswort */
+  function nimmWort(w: string) {
+    const e = stand.current.editor
+    if (!e) return
+    stand.current.editor = { ...e, text: w }
+    schliesseEditor()
+  }
   /** Beschriftung eines Verbinders oder Titel eines Abschnitts schreiben */
   function bearbeiteTitel(t: Verbinder | Abschnitt) {
     setVersteckt(new Set())
@@ -1258,6 +1283,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
     }
     if (aktiv.current) return // es wird schon mit einem anderen Zeiger gearbeitet
 
+    // Concept Map nach „Verbinden“: der nächste Tipp wählt den Zielbegriff (mit jedem Werkzeug)
+    if (stand.current.concept?.verbinden) {
+      const [tx, ty] = zuTafel(stand.current.kamera, x, y)
+      const ziel = endeBei(frei(stand.current.elemente).filter((el) => el.art === 'zettel' || el.art === 'form'), tx, ty, FANG_RADIUS / stand.current.kamera.zoom)
+      aktiv.current = { art: 'verbinden', zeiger: e.pointerId, x, y, t: jetzt(), ziel: ziel && stand.current.concept.istDrin(ziel.id) ? ziel.id : null }
+      return
+    }
     // Plakette eines zugeklappten Mindmap-Knotens: mit jedem Werkzeug antippen zum Aufklappen
     const plakette = plaketteAn(stand.current.mindmap?.plaketten, ...zuTafel(stand.current.kamera, x, y), stand.current.kamera.zoom)
     if (plakette) {
@@ -1454,6 +1486,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       }
       return
     }
+    if (a.art === 'verbinden') return
     if (a.art === 'plakette') return // nur ein Tipp klappt auf; Ziehen auf der Plakette tut nichts
     const [tx, ty] = zuTafel(k, x, y)
 
@@ -1571,6 +1604,11 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.beiStart?.(a.knopf)
       return
     }
+    if (a.art === 'verbinden') {
+      const [x, y] = ort(e)
+      if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.concept?.beiZiel(a.ziel)
+      return
+    }
     if (a.art === 'plakette') {
       const [x, y] = ort(e)
       if (!abgebrochen && istTipp(Math.hypot(x - a.x, y - a.y), jetzt() - a.t)) stand.current.mindmap?.beiKlapp(a.id)
@@ -1638,6 +1676,10 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (block) {
         beiAuswahl([block.id])
         bearbeiteBlock(block) // gleich beschreiben
+      } else if (stand.current.concept?.istDrin(a.block.id) && stand.current.concept.istDrin(ziel.id)) {
+        // Concept Map: gleich das Verbindungswort schreiben
+        beiAuswahl([v.id])
+        bearbeiteTitel(v)
       }
     }
     if (a.art === 'verbiegen') {
@@ -1860,6 +1902,25 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
             }
           }}
         />
+      )}
+      {editor && titel && !titel.abschnitt && concept?.istDrin(editor.id ?? '') && (
+        <div
+          className="wortvorschlaege"
+          role="group"
+          aria-label="Vorschläge für das Verbindungswort"
+          style={{ left: kamera.x + titel.x * kamera.zoom, top: kamera.y + (titel.y + titel.h) * kamera.zoom + 8 }}
+          onPointerDown={(e) => {
+            // das Eingabefeld behält den Fokus, und die Tafel sieht den Druck nicht
+            e.preventDefault()
+            e.stopPropagation()
+          }}
+        >
+          {concept.vorschlaege().map((w) => (
+            <button key={w} type="button" className="wortvorschlag" onClick={() => nimmWort(w)}>
+              {w}
+            </button>
+          ))}
+        </div>
       )}
       {schloss && (
         <div key={schloss.n} className="schloss-hinweis" style={{ left: schloss.x, top: schloss.y }} aria-hidden="true">

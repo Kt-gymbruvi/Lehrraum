@@ -180,6 +180,8 @@ export type Abschnitt = Gemeinsam & {
   farbe: string
   /** Schriftgröße des Titels (seit Version 15; fehlt: 24) */
   titelGroesse?: number
+  /** Concept Map (seit Version 23): Begriffe darin verbinden sich mit beschrifteten Pfeilen (kern/conceptmap.ts) */
+  map?: 'concept'
 }
 
 export type Bild = Gemeinsam & {
@@ -611,7 +613,7 @@ function pruefeElement(x: unknown): Element | null {
   if (x.art === 'abschnitt') {
     if (!istZahl(x.x) || !istZahl(x.y) || !istMass(x.b) || !istMass(x.h)) return null
     const titel = typeof x.titel === 'string' ? x.titel.slice(0, MAX_BESCHRIFTUNG) : ''
-    return { art: 'abschnitt', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, titel, farbe: x.farbe, ...(istSchrift(x.titelGroesse) ? { titelGroesse: x.titelGroesse } : {}), ...zusatz(x, false) }
+    return { art: 'abschnitt', id: x.id, x: x.x, y: x.y, b: x.b, h: x.h, titel, farbe: x.farbe, ...(istSchrift(x.titelGroesse) ? { titelGroesse: x.titelGroesse } : {}), ...(x.map === 'concept' ? { map: 'concept' as const } : {}), ...zusatz(x, false) }
   }
   return null
 }

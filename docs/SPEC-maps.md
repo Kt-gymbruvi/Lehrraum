@@ -123,6 +123,6 @@ und Maus, am iPad und am SMART Board.
 ## Etappen
 | Etappe | Inhalt | Format |
 |---|---|---|
-| K1 | Knopf „Map“ mit Startfeld, Mindmap (Kern, Unterpunkt/Daneben, Astfarben, automatisch ordnen, Tastatur, Löschen mit Unterpunkten, Zuklappen) | Version 23 (`map`, `zu`) |
-| K2 | Concept Map (Begriffspool, Verbinden durch Tippen, Beschriftung mit Vorschlägen, „?“ an unbeschrifteten, Aufräumen) | gleiche Version 23 |
+| K1 (umgesetzt 20.12.2026) | Knopf „Map“ mit Startfeld, Mindmap (Kern, Unterpunkt/Daneben, Astfarben, automatisch ordnen, Tastatur, Löschen mit Unterpunkten, Zuklappen) | Version 23 (`map`, `zu`) |
+| K2 | Concept Map (Begriffspool, Verbinden durch Tippen, Beschriftung mit Vorschlägen, „?“ an unbeschrifteten, Aufräumen) – umgesetzt 20.12.2026 | gleiche Version 23 |
 | K3 | Concept Map über Mitmachen auf Schülergeräten (offen) | – |

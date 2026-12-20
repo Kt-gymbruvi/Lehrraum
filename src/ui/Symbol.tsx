@@ -157,6 +157,8 @@ const ZEICHNUNGEN = {
   unterpunkt: 'M3 9.5h7v5H3zM10 12c3 0 3-5 6-5M18.5 4.5v5M16 7h5',
   // Daneben: Knoten und darunter ein neuer (Plus)
   daneben: 'M5 4h9v5H5zM9.5 9v4M18 15v5M15.5 17.5h5M5 13h9v5H5z',
+  // Verbinden: zwei Begriffe mit Pfeil dazwischen
+  verbinden: 'M2.5 9h6v6h-6zM15.5 9h6v6h-6zM8.5 12h6.5M12.5 9.5 15 12l-2.5 2.5',
   zuklappen: 'M3 9.5h7v5H3zM10 12h4M17.5 12h.01M14.5 9l3 3-3 3',
   aufklappen: 'M3 9.5h7v5H3zM10 12c3 0 3-5 6-5M10 12c3 0 3 5 6 5M10 12h6M18 7h3M18 12h3M18 17h3',
   ordnen: 'M10 10h4v4h-4zM14 12c2 0 2-6 4-6M14 12c2 0 2 6 4 6M10 12c-2 0-2-6-4-6M10 12c-2 0-2 6-4 6M18 4.5h3v3h-3zM18 16.5h3v3h-3zM3 4.5h3v3H3zM3 16.5h3v3H3z',

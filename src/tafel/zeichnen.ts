@@ -10,6 +10,7 @@ import klassenfunkLogo from '../assets/klassenfunk.png'
 import { abschnitte, type Spur } from '../kern/laser.ts'
 import { musterTeile, type Bereich, type Musterteil } from '../kern/muster.ts'
 import { plaketten, sichtbar } from '../kern/mindmap.ts'
+import { fragen } from '../kern/conceptmap.ts'
 
 export const SCHRIFT = 'ui-rounded, "Nunito", system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif'
 
@@ -661,8 +662,32 @@ export function zeichneSeite(ctx: Ctx, s: Seite, ausschnitt: [number, number, nu
   if (s.muster && mitMuster && !s.hintergrund) zeichneMuster(ctx, s.muster, [l, o, l + b, o + h], blatt, massstab)
   if (s.hintergrund) zeichneHintergrund(ctx, s.hintergrund)
   const el = sichtbar(s.elemente) // zugeklappte Unterpunkte einer Mindmap erscheinen auch im PDF nicht
-  for (const e of el) zeichne(ctx, e, true)
+  const f = fragen(s.elemente) // unbeschriftete Pfeile einer Concept Map: gestrichelt mit „?“
+  const offen = new Set(f.map((x) => x.id))
+  for (const e of el) zeichne(ctx, offen.has(e.id) ? alsFrage(e) : e, true)
   if (el !== s.elemente) zeichnePlaketten(ctx, plaketten(s.elemente))
+  zeichneFragen(ctx, f)
+}
+
+/** Concept Map: ein unbeschrifteter Pfeil wird gestrichelt gezeichnet (nur Darstellung, gespeichert bleibt er, wie er ist) */
+export const alsFrage = (e: Element): Element => (e.art === 'verbinder' && !e.linie ? { ...e, linie: 'gestrichelt' } : e)
+
+/** Concept Map: kleines „?“ in der Mitte jedes unbeschrifteten Pfeils – zum Nachfragen im Unterricht */
+export function zeichneFragen(ctx: Ctx, liste: { x: number; y: number }[]) {
+  for (const p of liste) {
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, 15, 0, Math.PI * 2)
+    ctx.fillStyle = '#ffffff'
+    ctx.fill()
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#e68a00'
+    ctx.stroke()
+    ctx.fillStyle = '#b35f00'
+    ctx.font = `700 20px ${SCHRIFT}`
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+    ctx.fillText('?', p.x, p.y + 1)
+  }
 }
 
 /** Mindmap: Kreis mit „+N“ außen an jedem zugeklappten Knoten (N = verborgene Unterpunkte) */

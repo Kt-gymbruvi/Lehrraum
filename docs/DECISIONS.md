@@ -3,6 +3,13 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-20 – Concept Map (SPEC-maps, Etappe K2)
+- **Direkt nach K1 (Lehrkraft)**, Gerätetest für K1 und K2 zusammen.
+- **Marke am Abschnitt in derselben Version 23:** K1 ist noch nicht veröffentlicht, also kein Gerät mit Version 23 ohne `map: 'concept'`. Verworfen: Version 24.
+- **Auswahlleiste während „Verbinden“ ausblenden:** im Browser verdeckte sie den Zielbegriff, und der Tipp landete auf einem Knopf.
+- **Aufräumen nur der verbundenen Begriffe**, Pool bleibt liegen; erst in die Fläche einpassen, der Abschnitt wächst nur notfalls. Verworfen: alle Begriffe ordnen (der Pool wäre zerstreut).
+- **„?“ nur als Darstellung**, nichts am gespeicherten Pfeil.
+
 ## 2026-12-20 – Mindmap (SPEC-maps, Etappe K1)
 - **Ein Knopf „Map“ mit zwei Kacheln (Lehrkraft)** in der rechten Leiste; verworfen: zwei eigene Knöpfe, Werkzeug in der linken Leiste.
 - **Mindmap ordnet sich automatisch (Lehrkraft)**; Reihenfolge der Geschwister folgt der Lage, damit Umsortieren von Hand bleibt; gesperrte Knoten bleiben stehen. Verworfen: frei ohne Ordnen.

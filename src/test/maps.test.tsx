@@ -1,9 +1,9 @@
-// Mindmap an der Tafel (SPEC-maps, Etappe K1): Knopf „Map“ in der rechten Leiste, Anlegen, Unterpunkt/Daneben mit
+// Mindmap und Concept Map an der Tafel (SPEC-maps, Etappen K1 und K2): Knopf „Map“ in der rechten Leiste, Anlegen, Unterpunkt/Daneben mit
 // Knöpfen und Tastatur, leere Knoten verwerfen, Zuklappen mit Plakette, Löschen mit Unterpunkten, Rückgängig.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { baumAb, plaketten } from '../kern/mindmap.ts'
-import { neueSeite, neuesTafelbild, type Element, type Form } from '../kern/modell.ts'
+import { neueSeite, neuesTafelbild, type Abschnitt, type Element, type Form, type Verbinder } from '../kern/modell.ts'
 import { ladeLetzteTafel, speichereTafel } from '../speicher/datenbank.ts'
 import Tafel from '../tafel/Tafel.tsx'
 import { vergissStift } from '../tafel/Zeichenflaeche.tsx'
@@ -36,8 +36,8 @@ describe('Knopf „Map“', () => {
     expect(namen.indexOf('Map')).toBe(namen.indexOf('Hintergrund') + 1)
     await nutzer.click(knopf('Map'))
     const dialog = screen.getByRole('dialog', { name: 'Map anlegen' })
-    expect(within(dialog).getByRole('button', { name: 'Anlegen' })).toBeDisabled()
-    expect(within(dialog).getByLabelText('Concept Map')).toHaveAttribute('aria-disabled', 'true')
+    expect(within(within(dialog).getByRole('form', { name: 'Mindmap' })).getByRole('button', { name: 'Anlegen' })).toBeDisabled()
+    expect(within(within(dialog).getByRole('form', { name: 'Concept Map' })).getByRole('button', { name: 'Anlegen' })).toBeEnabled()
     await nutzer.type(within(dialog).getByLabelText('Thema'), 'Fotosynthese{Enter}')
     await waitFor(async () => expect(kernIn(await elemente())).toBeTruthy())
     expect(kernIn(await elemente())).toMatchObject({ text: 'Fotosynthese', form: 'pille', gefuellt: true })
@@ -127,5 +127,68 @@ describe('Mindmap bauen', () => {
       expect(danach.filter((e) => e.art === 'form')).toHaveLength(1)
       expect(danach.filter((e) => e.art === 'verbinder')).toHaveLength(0)
     })
+  })
+})
+
+describe('Concept Map', () => {
+  const tippAuf = async (f: Form) => {
+    const kam = (await ladeLetzteTafel())!.kamera
+    const x = kam.x + ((f.x1 + f.x2) / 2) * kam.zoom
+    const y = kam.y + ((f.y1 + f.y2) / 2) * kam.zoom
+    fireEvent.pointerDown(screen.getByTestId('zeichenflaeche'), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+    fireEvent.pointerUp(screen.getByTestId('zeichenflaeche'), { pointerId: 1, pointerType: 'mouse', button: 0, clientX: x, clientY: y })
+  }
+  const anlegen = async (nutzer: ReturnType<typeof userEvent.setup>) => {
+    await nutzer.click(knopf('Map'))
+    const form = within(screen.getByRole('dialog', { name: 'Map anlegen' })).getByRole('form', { name: 'Concept Map' })
+    await nutzer.type(within(form).getByLabelText('Leitfrage (optional)'), 'Wie entsteht Zucker?')
+    await nutzer.type(within(form).getByLabelText('Begriffe (einer pro Zeile, optional)'), 'Licht{Enter}Glucose{Enter}Wasser')
+    expect(within(form).getByText('3 Begriffe für den Begriffspool')).toBeTruthy()
+    await nutzer.click(within(form).getByRole('button', { name: 'Anlegen' }))
+    let el: Element[] = []
+    await waitFor(async () => {
+      el = await elemente()
+      expect(el.filter((e) => e.art === 'form')).toHaveLength(3)
+    })
+    return el
+  }
+
+  it('legt Abschnitt mit Leitfrage und Begriffspool an – ein Rückgängig nimmt alles zurück', async () => {
+    const nutzer = userEvent.setup()
+    await auf()
+    const el = await anlegen(nutzer)
+    expect(el[0]).toMatchObject({ art: 'abschnitt', titel: 'Wie entsteht Zucker?', map: 'concept' })
+    expect(el.filter((e): e is Form => e.art === 'form').map((f) => f.text)).toEqual(['Licht', 'Glucose', 'Wasser'])
+    await nutzer.click(knopf('Rückgängig'))
+    await waitFor(async () => expect(await elemente()).toHaveLength(0))
+  })
+
+  it('„Verbinden“, Tipp auf den Zielbegriff: Pfeil; Vorschlag antippen beschriftet ihn; Esc bricht „Verbinden“ ab', async () => {
+    const nutzer = userEvent.setup()
+    await auf()
+    const el = await anlegen(nutzer)
+    const [licht, glucose, wasser] = el.filter((e): e is Form => e.art === 'form')
+    await tippAuf(licht)
+    await nutzer.click(await screen.findByRole('button', { name: 'Verbinden' }))
+    await tippAuf(glucose)
+    const vorschlaege = await screen.findByRole('group', { name: 'Vorschläge für das Verbindungswort' })
+    expect(screen.getByRole('textbox', { name: 'Beschriftung des Verbinders' })).toBeTruthy()
+    await nutzer.click(within(vorschlaege).getByRole('button', { name: 'bewirkt' }))
+    await waitFor(async () => {
+      const v = (await elemente()).filter((e): e is Verbinder => e.art === 'verbinder')
+      expect(v).toHaveLength(1)
+      expect(v[0]).toMatchObject({ von: licht.id, nach: glucose.id, beschriftung: 'bewirkt' })
+    })
+    expect(screen.queryByRole('group', { name: 'Vorschläge für das Verbindungswort' })).toBeNull()
+    // Abbrechen: Verbinden, Esc, Tipp auf einen Begriff → kein neuer Pfeil
+    await tippAuf(wasser)
+    await nutzer.click(await screen.findByRole('button', { name: 'Verbinden' }))
+    fireEvent.keyDown(window, { key: 'Escape' })
+    await tippAuf(licht)
+    await screen.findByRole('button', { name: 'Verbinden' })
+    expect((await elemente()).filter((e) => e.art === 'verbinder')).toHaveLength(1)
+    // „Aufräumen“ steht an jedem Begriff der Map
+    expect(knopf('Aufräumen')).toBeTruthy()
+    expect((await elemente()).find((e): e is Abschnitt => e.art === 'abschnitt')?.map).toBe('concept')
   })
 })

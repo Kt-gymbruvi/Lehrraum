@@ -64,6 +64,7 @@ import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Mapwahl } from './Mapwahl.tsx'
+import { aufraeumenBefehl, conceptVon, fragen as conceptFragen, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
 import { astFarbe, baumAb, istKern, ueberDemBlatt, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
 import type { Plakette } from './Zeichenflaeche.tsx'
 import { Instrumente } from './Instrumente.tsx'
@@ -155,6 +156,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   const [auswahlRoh, setAuswahl] = useState<string[]>([])
   /** Auftrag an die Zeichenfläche: dieses Element beschreiben (Knopf „T“ an der Auswahl) */
   const [bearbeiten, setBearbeiten] = useState<{ id: string; n: number; neu?: boolean } | null>(null)
+  /** Concept Map: „Verbinden“ ist gedrückt – der nächste Tipp auf einen Begriff legt den Pfeil von diesem aus */
+  const [verbindenVon, setVerbindenVon] = useState<string | null>(null)
   const [speicher, setSpeicher] = useState<Speicherstand>('laedt')
   const [abgleich, setAbgleich] = useState<Abgleichstand>('nur-hier')
   const [abgleichFehler, setAbgleichFehler] = useState('')
@@ -674,6 +677,54 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     setMeldung({ text: 'Die Mindmap ragt über den Rand des Blatts. Mehr Platz: „Format“ → „Unendlich“ – oder Äste zuklappen.' })
   }, [seite.elemente, blatt, schueler])
   const mindmapAnbindung = { beiText: mindmapText, beiDazu: (id: string, wie: Wie) => mindmapDazu(id, wie), beiKlapp: mindmapKlapp, plaketten: mapPlaketten }
+
+  // ---------- Concept Map (SPEC-maps, Etappe K2) ----------
+  const legeConceptMap = (leitfrage: string, begriffe: string[]) => {
+    const m = neueConceptMap(leitfrage, begriffe, sichtMitte())
+    const dazu = [...m.begriffe, ...(m.leer ? [m.leer] : [])]
+    // der Abschnitt ganz nach hinten, die Begriffe obenauf – ein Schritt zum Zurücknehmen
+    fuehreAus({ art: 'mehrere', schritte: [{ art: 'hinzufuegen', elemente: [m.abschnitt], stelle: 0 }, { art: 'hinzufuegen', elemente: dazu }] })
+    setWerkzeug('auswahl')
+    if (m.leer) {
+      const id = m.leer.id
+      setAuswahl([id])
+      setBearbeiten((b) => ({ id, n: (b?.n ?? 0) + 1 }))
+    } else setAuswahl([])
+    setMeldung({ text: m.leer ? 'Concept Map angelegt. Ersten Begriff schreiben – „+“-Griffe für weitere, „Verbinden“ für Pfeile.' : 'Concept Map angelegt. Begriffe in die Fläche ziehen; Begriff antippen → „Verbinden“ → Ziel antippen.' })
+  }
+  /** Fragezeichen an unbeschrifteten Pfeilen (gleiche Liste, solange sich nichts ändert) */
+  const fragenMerk = useRef<Frage[]>([])
+  const mapFragen = useMemo(() => {
+    const neu = conceptFragen(seite.elemente)
+    if (JSON.stringify(neu) !== JSON.stringify(fragenMerk.current)) fragenMerk.current = neu
+    return fragenMerk.current
+  }, [seite.elemente])
+  // „Verbinden“ endet, wenn der Begriff verschwindet oder die Seite wechselt
+  useEffect(() => {
+    if (verbindenVon && !seite.elemente.some((e) => e.id === verbindenVon)) setVerbindenVon(null)
+  }, [seite.elemente, verbindenVon])
+  const verbindeZu = (ziel: string | null) => {
+    const von = verbindenVon
+    setVerbindenVon(null)
+    setMeldung(null)
+    if (!von || !ziel) return
+    const r = verbindeBefehl(seite.elemente, von, ziel)
+    if (!r) {
+      if (ziel !== von) setMeldung({ text: 'Diese Verbindung gibt es schon.' })
+      return
+    }
+    fuehreAus(r.befehl)
+    setAuswahl([r.verbinder.id])
+    // gleich das Verbindungswort schreiben (mit Vorschlägen)
+    setBearbeiten((b) => ({ id: r.verbinder.id, n: (b?.n ?? 0) + 1 }))
+  }
+  const conceptAnbindung = {
+    fragen: mapFragen,
+    verbinden: verbindenVon,
+    beiZiel: verbindeZu,
+    istDrin: (id: string) => conceptVon(seite.elemente, id) !== null,
+    vorschlaege: () => conceptVorschlaege(seite.elemente),
+  }
 
   // ---------- Start-Knöpfe (SPEC-stunden-und-startknoepfe, Etappe K) ----------
   /** Kennung der Klasse für Rückweg und Klassenfunk-PIN an die Freigabe – wie beim Feld „Unterricht“ */
@@ -1414,7 +1465,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }, [])
 
   // ---------- Tastatur ----------
-  const tastenWerte = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, betreteBuehne, verlasseBuehne, verdunkelt, hinweis: praesentationsHinweis !== null, video: video !== null, schueler: !!schueler }
+  const tastenWerte = { zurueck, vor, loescheAuswahl, dopple, waehleWerkzeug, waehleAlles, kopiereAuswahl, schneideAus, fuegeEin, fuegeTextEin, gruppiereOderLoese, auswahl, buehne, betreteBuehne, verlasseBuehne, verdunkelt, hinweis: praesentationsHinweis !== null, video: video !== null, schueler: !!schueler, verbinden: verbindenVon !== null }
   const tasten = useRef(tastenWerte)
   tasten.current = tastenWerte
   useEffect(() => {
@@ -1472,7 +1523,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       if ((e.key === 'Delete' || e.key === 'Backspace') && t.auswahl.length) {
         e.preventDefault()
         t.loescheAuswahl()
-      } else if (e.key === 'Escape' && t.auswahl.length) setAuswahl([])
+      } else if (e.key === 'Escape' && t.verbinden) {
+        setVerbindenVon(null)
+        setMeldung(null)
+      }
+      else if (e.key === 'Escape' && t.auswahl.length) setAuswahl([])
       else if (t.buehne && buehnenTaste(e.key)) {
         // Bühne: Tastatur und Presenter (kern/buehne.ts)
         const a = buehnenTaste(e.key)!
@@ -1718,8 +1773,30 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
         return k
       })()
     : []
+  const conceptMap = einzeln && !mmKnoten ? conceptVon(seite.elemente, einzeln.id) : null
+  const conceptKnoepfe: Befehlsknopf[] = conceptMap && einzeln
+    ? [
+        ...(istBegriff(seite.elemente, einzeln.id) && !einzeln.gesperrt
+          ? [{ name: 'Verbinden', text: 'Verbinden', symbol: 'verbinden' as const, titel: 'Pfeil zu einem anderen Begriff: danach den Zielbegriff antippen (Esc bricht ab)', tun: () => {
+              setVerbindenVon(einzeln.id)
+              setMeldung({ text: 'Jetzt den Begriff antippen, zu dem der Pfeil zeigen soll. Tipp daneben oder Esc bricht ab.' })
+            } }]
+          : []),
+        {
+          name: 'Aufräumen',
+          symbol: 'ordnen' as const,
+          titel: 'Verbundene Begriffe übersichtlich anordnen – die Pfeile bleiben, der Begriffspool bleibt liegen',
+          tun: () => {
+            const b = aufraeumenBefehl(seite.elemente, einzeln.id)
+            if (b) fuehreAus(b)
+            else setMeldung({ text: 'Zum Aufräumen braucht es mindestens zwei verbundene Begriffe.' })
+          },
+        },
+      ]
+    : []
   const auswahlKnoepfe: Befehlsknopf[] = [
     ...mindmapKnoepfe,
+    ...conceptKnoepfe,
     ...startKnoepfe,
     ...textKnoepfe,
     { name: 'Kopieren', symbol: 'kopieren', titel: 'Kopieren – einfügen lässt es sich auch in einer anderen Tafel (Strg + C)', tun: () => kopiereAuswahl() },
@@ -2018,10 +2095,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               klassenNamen={!schueler && klasseId ? klasse?.schueler : undefined}
               beiStart={schueler ? undefined : (k) => void starteKnopf(k)}
               mindmap={mindmapAnbindung}
+              concept={conceptAnbindung}
             />
             {instrumente.length > 0 && <Instrumente liste={instrumente} kamera={kamera} beiAendern={aendereInstrument} />}
             {suchRing && suchZiel && <div key={suchZiel.n} className="such-ring" style={suchRing} aria-hidden="true" />}
-            {leistenRahmen && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} plus={gewaehlte.length === 1 && zeigtPlus(gewaehlte[0])} />}
+            {leistenRahmen && !verbindenVon && <Auswahlleiste rahmen={leistenRahmen} knoepfe={auswahlKnoepfe} plus={gewaehlte.length === 1 && zeigtPlus(gewaehlte[0])} />}
             {abdeckung && <AbdeckEbene key={seite.id} wert={abdeckung} beiAendern={(a) => setAbdeckungen((alle) => setzeAbdeckung(alle, seite.id, a))} beiSchliessen={() => setAbdeckungen((alle) => setzeAbdeckung(alle, seite.id, null))} />}
             {scheinwerfer && <ScheinwerferEbene wert={scheinwerfer} beiAendern={setScheinwerfer} beiSchliessen={() => setScheinwerfer(null)} />}
             {!schueler && <Fensterebene fenster={fenster} beiAendern={setFenster} schueler={klasseId ? (klasse?.schueler ?? []) : null} beiText={schreibeText} />}
@@ -2147,7 +2225,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               ohneMusterExport={ohneMusterExport}
               beiOhneMusterExport={setOhneMusterExport}
             />
-            <Mapwahl beiMindmap={legeMindmap} />
+            <Mapwahl beiMindmap={legeMindmap} beiConceptMap={legeConceptMap} />
             </>
           }
         />
