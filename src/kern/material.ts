@@ -59,6 +59,9 @@ export const materialAdresse = (ordner: string, basis = '/'): string => `${basis
 /** Adresse des Angebots im eigenen Tab (Beamer) – mit Leiste „‹ Lernangebote“ */
 export const lernangebotAdresse = (ordner: string, basis = '/'): string => (istOrdner(ordner) ? `${basis}lernen/${ordner}/` : `${basis}lernen/`)
 
+/** Volle Adresse des Angebots für den QR-Code der Schüler: Herkunft (z. B. https://kt-gymbruvi.github.io) davor, ohne Rückweg zur Tafel */
+export const lernangebotLink = (ordner: string, ursprung: string): string => `${ursprung.replace(/\/+$/, '')}${lernangebotAdresse(ordner)}`
+
 /** Prüft die Liste aus `angebote.js`; Ungültiges fällt weg */
 export function pruefeAngebote(roh: unknown): Lernangebot[] {
   if (!Array.isArray(roh)) return []

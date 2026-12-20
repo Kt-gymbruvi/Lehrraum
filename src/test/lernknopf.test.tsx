@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event'
 import { neueSeite, neuesTafelbild, pruefeTafel, TAFEL_VERSION, type Startknopf } from '../kern/modell.ts'
 import { neuerStartknopf, startUntertitel, umverknuepft } from '../kern/startknopf.ts'
-import { MAX_MATERIAL } from '../kern/material.ts'
+import { lernangebotLink, MAX_MATERIAL } from '../kern/material.ts'
 import { neuerSitzungsCode, neuerSitzungsSchluessel } from '../kern/sitzung.ts'
 import { lernangebotAnFreigabe, merkeFreigabe, vergissFreigabe } from '../speicher/freigabe.ts'
 import { ladeLetzteTafel, speichereTafel } from '../speicher/datenbank.ts'
@@ -151,5 +151,28 @@ describe('Lernangebot-Knopf – Bedienung', () => {
     expect(oeffne).toHaveBeenCalledWith('/lernen/zellatmung/?tafel=frei', '_blank', 'noopener') // „‹ Tafel“ im Lernangebot
     expect(await screen.findByText('„Zellatmung“ ist am Beamer offen (neuer Tab).')).toBeInTheDocument()
     expect((await ladeLetzteTafel())!.seiten[0].elemente).toEqual([knopf()])
+  })
+
+  it('Auswahlleiste: „QR-Code“ zeigt die Adresse des Lernangebots groß, ohne es zu öffnen; Esc schließt', async () => {
+    const nutzer = userEvent.setup()
+    await speichereTafel({ ...neuesTafelbild('Tafel', 'unendlich'), kamera: { x: 0, y: 0, zoom: 1 }, seiten: [neueSeite([knopf()])] })
+    render(<Tafel />)
+    await screen.findByText('Auf diesem Gerät gespeichert')
+    await nutzer.click(screen.getByRole('button', { name: 'Auswahl' }))
+    const flaeche = screen.getByTestId('zeichenflaeche')
+    const maus = { pointerId: 2, pointerType: 'mouse', button: 0 }
+    fireEvent.pointerDown(flaeche, { ...maus, clientX: 170, clientY: 170 })
+    fireEvent.pointerUp(flaeche, { ...maus, clientX: 170, clientY: 170 })
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code' }))
+    const karte = await screen.findByRole('dialog', { name: 'QR-Code: Zellatmung' })
+    expect(within(karte).getByRole('img', { name: /QR-Code zu .*\/lernen\/zellatmung\/$/ })).toBeInTheDocument()
+    expect(oeffne).not.toHaveBeenCalled()
+    await nutzer.keyboard('{Escape}')
+    expect(screen.queryByRole('dialog', { name: 'QR-Code: Zellatmung' })).not.toBeInTheDocument()
+  })
+
+  it('Adresse für den QR-Code: Herkunft plus Ordner, ohne Rückweg; unbekannter Ordner fällt auf die Übersicht', () => {
+    expect(lernangebotLink('zellatmung', 'https://kt-gymbruvi.github.io/')).toBe('https://kt-gymbruvi.github.io/lernen/zellatmung/')
+    expect(lernangebotLink('Zellatmung!', 'https://x.de')).toBe('https://x.de/lernen/')
   })
 })

@@ -2479,6 +2479,88 @@ input {
     background: rgb(8 14 12);
   }
 }
+/* QR-Code eines Lernangebots groß über der Tafel: quadratisch, so groß wie die Höhe erlaubt */
+.qrkarte {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(8 14 12 / 0.9);
+  animation: videospieler-ein 0.2s ease-out;
+}
+.qrkarte-rahmen {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(100%, calc(100dvh - 11rem), 40rem);
+  color: #fff;
+}
+.qrkarte-kopf {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.qrkarte-titel {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+}
+.qrkarte-titel strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+.qrkarte-titel small {
+  font-size: 0.875rem;
+  color: rgb(255 255 255 / 0.7);
+}
+.qrkarte .qrkarte-zu {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+}
+.qrkarte .qrkarte-zu:hover {
+  background: rgb(255 255 255 / 0.24);
+}
+.qrkarte-bild {
+  aspect-ratio: 1;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 20px 60px rgb(0 0 0 / 0.45);
+}
+.qrkarte-bild svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.qrkarte-adresse {
+  margin: 0;
+  text-align: center;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  color: rgb(255 255 255 / 0.85);
+}
+@media (prefers-reduced-motion: reduce) {
+  .qrkarte {
+    animation: none;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .qrkarte {
+    background: rgb(8 14 12);
+  }
+}
 /* Menü nach langem Drücken (Finger) oder Rechtsklick: Einfügen, Datei wählen, Tabelle – dort, wo gedrückt wurde */
 .aufklappfeld.kontextmenue {
   position: absolute;

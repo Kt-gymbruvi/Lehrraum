@@ -41,6 +41,7 @@ import type { Fund } from '../kern/suche.ts'
 import { frei, gesperrtBei, sperre } from '../kern/sperren.ts'
 import { kannAufraeumen, raeumeAuf, type Aufraeumen } from '../kern/ausrichten.ts'
 import { Auswahlleiste, type Befehlsknopf } from './Auswahlleiste.tsx'
+import { Qrkarte } from './Qrkarte.tsx'
 import { Formatwahl } from './Formatwahl.tsx'
 import { Dateiwahl } from './Dateiwahl.tsx'
 import { Stundenfeld, type StundenAngaben } from './Stundenfeld.tsx'
@@ -57,7 +58,7 @@ import { fehlerText, istAngemeldet } from '../speicher/server.ts'
 import { neuerStartknopf, umverknuepft, zielName, type Startzusatz } from '../kern/startknopf.ts'
 import { VIDEO_TITEL, youtubeAusText, type Videoangabe } from '../kern/video.ts'
 import { Videospieler } from './Videospieler.tsx'
-import { lernangebotAdresse, MAX_MATERIAL } from '../kern/material.ts'
+import { istOrdner, lernangebotAdresse, lernangebotLink, MAX_MATERIAL } from '../kern/material.ts'
 import { mitRueckweg } from '../kern/quizzo.ts'
 import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
@@ -630,6 +631,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
   }
   /** Video, das gerade groß über der Tafel läuft */
   const [video, setVideo] = useState<Startknopf | null>(null)
+  /** Lernangebot, dessen QR-Code gerade groß über der Tafel steht (Schüler scannen ihn und öffnen es selbst) */
+  const [qrKnopf, setQrKnopf] = useState<Startknopf | null>(null)
   const knopfStartet = useRef(false)
   /** Lobbys, deren Tab der Browser gesperrt hat: der nächste Tipp auf denselben Knopf öffnet sie (je Knopf) */
   const gesperrteLobby = useRef(new Map<string, string>())
@@ -1607,7 +1610,10 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       }]
     : []
   const startKnoepfe: Befehlsknopf[] = knopfAllein && !schueler
-    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'video' ? 'Video abspielen – groß über der Tafel; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'zettel' ? 'Zettel sammeln – startet „Mitmachen“ mit der Frage des Knopfs; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) }]
+    ? [{ name: 'Starten', symbol: 'praesentieren', titel: knopfAllein.ziel === 'video' ? 'Video abspielen – groß über der Tafel; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'zettel' ? 'Zettel sammeln – startet „Mitmachen“ mit der Frage des Knopfs; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : knopfAllein.ziel === 'lernangebot' ? 'Lernangebot öffnen – am Beamer, bei laufendem Mitmachen auch auf den Schülergeräten; geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)' : `${zielName(knopfAllein.ziel)} starten – geht auch mit einem Tipp auf den Knopf (ohne Auswahlwerkzeug)`, tun: () => void starteKnopf(knopfAllein) },
+        ...(knopfAllein.ziel === 'lernangebot' && istOrdner(knopfAllein.zielId)
+          ? [{ name: 'QR-Code', symbol: 'qr' as const, titel: 'QR-Code des Lernangebots zeigen – die Schüler öffnen es damit auf dem eigenen Gerät', tun: () => setQrKnopf(knopfAllein) }]
+          : [])]
     : []
   const auswahlKnoepfe: Befehlsknopf[] = [
     ...startKnoepfe,
@@ -1921,6 +1927,7 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
               </div>
             )}
             {video && !schueler && <Videospieler knopf={video} beiSchliessen={() => setVideo(null)} />}
+            {qrKnopf && !schueler && <Qrkarte titel={qrKnopf.titel || zielName(qrKnopf.ziel)} adresse={lernangebotLink(qrKnopf.zielId, window.location.origin)} beiSchliessen={() => setQrKnopf(null)} />}
             {praesentationsHinweis && (
               <div className="praesentation-hinweis" role="dialog" aria-modal="false" aria-labelledby="praesentation-titel">
                 <h2 id="praesentation-titel">{PRAESENTATION_NAME[praesentationsHinweis]}-Datei als PDF öffnen</h2>

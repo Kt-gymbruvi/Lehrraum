@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## QR-Code für Lernangebote auf der Tafel (Wunsch der Lehrkraft, 20.12.2026) – nicht veröffentlicht (Zweig `claude/happy-cannon-e5w3qe`)
+- Ist ein Lernangebot-Knopf ausgewählt, hat die Auswahlleiste neben „Starten“ einen Knopf **„QR-Code“**: der Code der öffentlichen Seite des Angebots (`https://<Herkunft>/lernen/<Ordner>/`, ohne Rückweg) steht groß über der Tafel, damit die Schüler es mit dem Handy selbst öffnen. Schließen: Knopf, Esc oder Tipp daneben. Nichts wird gespeichert oder gesendet.
+- Code: `kern/material.ts` (`lernangebotLink`), `tafel/Qrkarte.tsx` (+ Stile `.qrkarte` in `index.css`), `tafel/Tafel.tsx` (`startKnoepfe`). Kein neues Datenformat.
+- Getestet: `lernknopf.test.tsx` +2 (Adresse, Knopf in der Leiste → Karte → Esc); 66 Dateien, 858 Tests grün; Build grün. Am iPad/SMART Board und mit echtem Handy-Scan ungeprüft. Nur über die Auswahlleiste, nicht auf der Bühne „Präsentieren“.
+
 ## Fehlerbehebung: „Das Foto ist zu groß.“ beim Freigeben von PDF-Seiten (17.12.2026) – veröffentlicht am 17.12.2026
 - Gemeldet von der Lehrkraft am iPad (4 PDF-Seiten, „Seite bearbeiten“): Bilder des Aufgabenblatts gingen unverändert mit; eine PDF-Seite war größer als die Grenze je Bild (2 500 000 Zeichen Base64 ≈ 1,8 MB). Betraf auch schon eine einzelne Seite und „Seiten verteilen“.
 - Jetzt: Ist ein Bild größer als `MAX_BILD_BYTES` (`kern/sitzung.ts`), verkleinert `verkleinereFuerFreigabe` (`tafel/bilder.ts`) es nur für die Schüler (JPEG auf Weiß, Güte 0,85→0,55, Kante 2400→1000). Auf der Tafel bleibt es unverändert.
