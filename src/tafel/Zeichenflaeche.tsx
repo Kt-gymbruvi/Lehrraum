@@ -1916,7 +1916,21 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
           }}
         >
           {concept.vorschlaege().map((w) => (
-            <button key={w} type="button" className="wortvorschlag" onClick={() => nimmWort(w)}>
+            <button
+              key={w}
+              type="button"
+              className="wortvorschlag"
+              // Schon beim Aufsetzen übernehmen: Safari (iPad) nimmt dem Eingabefeld beim Antippen den Fokus, das Feld
+              // schließt sich – ein „click“ käme zu spät. Tastatur (Eingabe/Leertaste) löst weiter „click“ aus.
+              onPointerDown={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                if (e.button === 0) nimmWort(w)
+              }}
+              onClick={(e) => {
+                if (e.detail === 0) nimmWort(w)
+              }}
+            >
               {w}
             </button>
           ))}

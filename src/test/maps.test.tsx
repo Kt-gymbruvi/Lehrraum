@@ -180,13 +180,25 @@ describe('Concept Map', () => {
       expect(v[0]).toMatchObject({ von: licht.id, nach: glucose.id, beschriftung: 'bewirkt' })
     })
     expect(screen.queryByRole('group', { name: 'Vorschläge für das Verbindungswort' })).toBeNull()
+    // Wie Safari am iPad: nur Aufsetzen mit dem Finger, danach verliert das Feld den Fokus, kein „click“ – das Wort gilt trotzdem
+    await tippAuf(glucose)
+    await nutzer.click(await screen.findByRole('button', { name: 'Verbinden' }))
+    await tippAuf(licht)
+    const gruppe = await screen.findByRole('group', { name: 'Vorschläge für das Verbindungswort' })
+    fireEvent.pointerDown(within(gruppe).getByRole('button', { name: 'hemmt' }), { pointerId: 2, pointerType: 'touch', button: 0 })
+    const offen = screen.queryByRole('textbox', { name: 'Beschriftung des Verbinders' })
+    if (offen) fireEvent.blur(offen)
+    await waitFor(async () => {
+      const v = (await elemente()).filter((e): e is Verbinder => e.art === 'verbinder')
+      expect(v.find((x) => x.von === glucose.id)?.beschriftung).toBe('hemmt')
+    })
     // Abbrechen: Verbinden, Esc, Tipp auf einen Begriff → kein neuer Pfeil
     await tippAuf(wasser)
     await nutzer.click(await screen.findByRole('button', { name: 'Verbinden' }))
     fireEvent.keyDown(window, { key: 'Escape' })
     await tippAuf(licht)
     await screen.findByRole('button', { name: 'Verbinden' })
-    expect((await elemente()).filter((e) => e.art === 'verbinder')).toHaveLength(1)
+    expect((await elemente()).filter((e) => e.art === 'verbinder')).toHaveLength(2)
     // „Aufräumen“ steht an jedem Begriff der Map
     expect(knopf('Aufräumen')).toBeTruthy()
     expect((await elemente()).find((e): e is Abschnitt => e.art === 'abschnitt')?.map).toBe('concept')
