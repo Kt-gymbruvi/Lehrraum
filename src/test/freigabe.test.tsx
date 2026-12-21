@@ -266,6 +266,23 @@ describe('Freigabefenster', () => {
     expect(daten.vorlage?.elemente).toHaveLength(1)
   })
 
+  it('schickt eine Concept Map von selbst als Aufgabenblatt mit; ohne Häkchen ein Hinweis', async () => {
+    const k = klasse()
+    const m = neueConceptMap('Leitfrage', ['Licht', 'Glucose'], [400, 300])
+    zeige(k, { seite: neueSeite(m.elemente) })
+    const nutzer = userEvent.setup()
+    const haken = await screen.findByLabelText('Die gezeigte Seite als Aufgabenblatt mitschicken')
+    expect(haken).toBeChecked()
+    await nutzer.click(haken)
+    expect(screen.getByText(/Ohne Häkchen bekommen die Schüler ein leeres Blatt/)).toBeInTheDocument()
+    await nutzer.click(haken)
+    await nutzer.click(screen.getByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const merk = gemerkteFreigabe(k.id)!
+    const daten = (await oeffneSitzung(await sitzungsSchluessel(merk.schluessel), { iv: lege.mock.calls[0][2], daten: lege.mock.calls[0][3] }))!
+    expect(daten.vorlage?.elemente).toHaveLength(3)
+  })
+
   it('zeigt die Seite eines Schülers, lässt auswählen und gibt sie mit Namen zum Kopieren frei', async () => {
     const k = klasse()
     const { beiUebernehmen } = zeige(k)

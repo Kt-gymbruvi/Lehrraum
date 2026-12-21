@@ -19,7 +19,7 @@ import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, gemerkteGelegte, ladeFreigabe, merkeGelegte, starteFreigabe, wechsleZumAbstimmen, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
 import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause, setzeQuizzo } from '../speicher/server.ts'
-import { conceptStand, standKurz } from '../kern/conceptmap.ts'
+import { conceptStand, istConcept, standKurz } from '../kern/conceptmap.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
@@ -119,7 +119,9 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
   const [arbeitet, setArbeitet] = useState(false)
   // Einstellungen für eine neue Freigabe
   const [minuten, setMinuten] = useState<number>(20)
-  const [mitVorlage, setMitVorlage] = useState(false)
+  // Liegt eine Concept Map auf der gezeigten Seite, ist sie gemeint: dann gleich als Aufgabenblatt (sonst leeres Blatt)
+  const mitMap = seite.elemente.some(istConcept)
+  const [mitVorlage, setMitVorlage] = useState(mitMap)
   // Aufgabenblatt mit mehreren Seiten: von–bis (Zählung ab 1; null = die gezeigte Seite)
   const [von, setVon] = useState<number | null>(null)
   const [bis, setBis] = useState<number | null>(null)
@@ -785,6 +787,11 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
                         {Math.abs(bisNr - vonNr) + 1 > MAX_SEITEN_JE_GRUPPE && ` Höchstens ${MAX_SEITEN_JE_GRUPPE} Seiten je Freigabe.`}
                       </p>
                     </>
+                  )}
+                  {!mitVorlage && mitMap && (
+                    <p className="schueler-hinweis" role="status">
+                      Ohne Häkchen bekommen die Schüler ein leeres Blatt – die Concept Map dieser Seite geht nur mit Häkchen mit.
+                    </p>
                   )}
                   {mitVorlage && hatBilder && <p className="klein">Bilder und PDF-Seiten gehen verschlüsselt mit (höchstens {MAX_VORLAGE_BILDER} je Freigabe).</p>}
                   {mitVorlage && <p className="klein">Die Schüler bekommen eine Kopie, die sie ändern können. Was du vorher gesperrt hast, bleibt bei ihnen fest.</p>}

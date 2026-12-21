@@ -115,6 +115,8 @@ und Maus, am iPad und am SMART Board.
   4. **Übersicht der Lehrkraft:** an der Kachel „8/12 verbunden · 2 ohne Wort“ (über alle Seiten des Schülers).
 - Code: `kern/conceptmap.ts` (`conceptStand`, `standText`, `standKurz`, `sperreRahmen`, `entsperreRahmen`),
   `kern/blatt.ts`, `kern/sitzung.ts`, `tafel/Tafel.tsx`, `schueler/Freigabefenster.tsx`, `schueler/schueler.css`.
+- Liegt auf der gezeigten Seite eine Concept Map, ist „Die gezeigte Seite als Aufgabenblatt mitschicken“ im Fenster
+  „Mitmachen“ schon angehakt; ohne Häkchen ein Hinweis (sonst bekommen die Schüler ein leeres Blatt).
 - Handy: die Map erscheint dort sehr klein (≈ 17 %); Concept Maps sind fürs Tablet gedacht.
 
 ## Andocken: Begriff an einen anderen ziehen (Wunsch der Lehrkraft, umgesetzt 21.12.2026)

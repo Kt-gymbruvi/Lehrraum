@@ -3,6 +3,9 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-21 – Aufgabenblatt bei Concept Map vorbelegt
+- Häkchen „als Aufgabenblatt mitschicken“ ist gesetzt, wenn auf der gezeigten Seite eine Concept Map liegt (sonst wie bisher aus). Grund: ohne Häkchen kam bei der Lehrkraft nur ein leeres Blatt an. Verworfen: Häkchen immer an (bei anderen Seiten soll weiter ein leeres Blatt möglich sein, ohne umzudenken).
+
 ## 2026-12-21 – Concept Map: Begriffe andocken (Wunsch der Lehrkraft)
 - **Nah + kurz halten (0,5 s)** statt sofort bei Nähe – sonst entstehen beim Ordnen ungewollte Pfeile. **Begriff rückt auf Abstand** (Platz für Pfeil und Wort) statt liegen zu bleiben. **Pfeil vom gezogenen zum Ziel** wie beim Knopf „Verbinden“.
 - Fangbereich 48 Bildschirm-Pixel (36 war im Browser zu knapp).

@@ -1,4 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { neueConceptMap } from '../kern/conceptmap.ts'
+import { fuerSchueler } from '../kern/blatt.ts'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { neueSeite, type Bild, type Seite, type Strich } from '../kern/modell.ts'
@@ -252,6 +254,17 @@ describe('Schülerseite: Schreiben', () => {
     await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
     await screen.findByTestId('zeichenflaeche')
     expect(screen.getByRole('button', { name: 'Seite leeren' })).toBeEnabled()
+  })
+
+  it('zeigt eine Concept Map als Aufgabenblatt (Rahmen gesperrt, Zeile „was fehlt“)', async () => {
+    const m = neueConceptMap('Leitfrage', ['Licht', 'Glucose', 'Wasser'], [400, 300])
+    const a = await sitzung({ vorlage: fuerSchueler(neueSeite(m.elemente), 'a4-quer') })
+    zeige(a)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'Anna Adler' }))
+    await nutzer.click(screen.getByRole('button', { name: 'Ja, das bin ich' }))
+    expect(await screen.findByText('Noch 3 Begriffe ohne Pfeil')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Auswahl' })).toHaveAttribute('aria-pressed', 'true')
   })
 
   it('findet nach einem Neuladen den Platz und die eigene Seite wieder', async () => {

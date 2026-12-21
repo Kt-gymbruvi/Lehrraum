@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Fehlerbehebung: Concept Map kam nicht auf die Schülergeräte (21.12.2026) – nicht veröffentlicht (Zweig `claude/sweet-brown-n4ng8p`)
+- Meldung der Lehrkraft: „Es erscheint keine Concept Map auf den Schülergeräten.“ Ursache (Annahme, nicht am Gerät bestätigt): Im Fenster „Mitmachen“ war „Die gezeigte Seite als Aufgabenblatt mitschicken“ standardmäßig aus – ohne Häkchen bekommen die Schüler ein leeres Blatt. Daten und Schülerseite selbst geprüft: die Map übersteht Prüfung und Sitzung vollständig und erscheint auf dem Schülergerät.
+- Jetzt: Liegt auf der gezeigten Seite eine Concept Map, ist das Häkchen schon gesetzt; wird es abgewählt, steht ein Hinweis da.
+- Getestet: `freigabe.test.tsx` +1 (Häkchen vorbelegt, Hinweis, Map im Aufgabenblatt), `mitmachen.test.tsx` +1 (Concept Map als Aufgabenblatt auf dem Schülergerät, Start mit Auswahl, Zeile); alle Tests und Build grün. Nicht getestet: echte Freigabe mit Server und zwei Geräten.
+
 ## Concept Map: Begriffe andocken (Wunsch der Lehrkraft, 21.12.2026) – nicht veröffentlicht (Zweig `claude/sweet-brown-n4ng8p`)
 - Begriff nah an einen anderen ziehen und kurz halten → Ziel färbt sich orange → Loslassen: Pfeil vom gezogenen zum Ziel, der Begriff rückt auf Abstand, Wortvorschläge gehen auf (SPEC-maps, Abschnitt „Andocken“).
 - Getestet: `conceptmap.test.ts` +3 (Ziel finden, Lage und Richtung, Ausweichen am Rand, Rückgängig), `maps.test.tsx` +2 (Halten verbindet, Vorbeiziehen nicht); gesamt 69 Dateien, 905 Tests grün; Build grün. In Chromium (iPad quer) mit einer vorübergehenden Prüfseite angesehen: oranger Rahmen beim Halten, Abstand und Pfeil nach dem Loslassen, keine Konsolenfehler. Fangbereich nach dem Ansehen von 36 auf 48 px vergrößert.
