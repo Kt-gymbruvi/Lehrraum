@@ -354,3 +354,61 @@ export function aufraeumenBefehl(elemente: Element[], id: string): Befehl | null
   const { vorher, nachher } = aufraeumen(elemente, a.id)
   return nachher.length ? { art: 'ersetzen', vorher, nachher } : null
 }
+
+// ---------- Mitmachen (Etappe K3) ----------
+
+/** Stand der Concept Maps einer Seite: Begriffe mit Text, davon ohne Pfeil; Pfeile, davon ohne Verbindungswort */
+export type ConceptStand = { begriffe: number; ohnePfeil: number; pfeile: number; ohneWort: number }
+
+/** Zählt nur, bewertet nichts. null, wenn auf der Seite keine Concept Map liegt. */
+export function conceptStand(elemente: Element[]): ConceptStand | null {
+  const maps = elemente.filter(istConcept)
+  if (!maps.length) return null
+  const ids = new Set<string>()
+  for (const a of maps) for (const b of begriffeIn(elemente, a)) if (b.text?.trim()) ids.add(b.id)
+  const pfeile = conceptVerbinder(elemente)
+  const angebunden = new Set(pfeile.flatMap((v) => [v.von, v.nach]))
+  return {
+    begriffe: ids.size,
+    ohnePfeil: [...ids].filter((id) => !angebunden.has(id)).length,
+    pfeile: pfeile.length,
+    ohneWort: pfeile.filter((v) => !v.beschriftung?.trim()).length,
+  }
+}
+
+const anzahl = (n: number, eins: string, mehr: string) => `${n} ${n === 1 ? eins : mehr}`
+
+/** Zeile für das Schülergerät: was noch fehlt – oder dass alles verbunden und beschriftet ist */
+export function standText(s: ConceptStand): string {
+  if (!s.begriffe) return 'Noch keine Begriffe'
+  const teile: string[] = []
+  if (s.ohnePfeil) teile.push(`Noch ${anzahl(s.ohnePfeil, 'Begriff', 'Begriffe')} ohne Pfeil`)
+  if (s.ohneWort) teile.push(`${anzahl(s.ohneWort, 'Pfeil', 'Pfeile')} ohne Wort`)
+  return teile.length ? teile.join(' · ') : 'Alle Begriffe verbunden und beschriftet'
+}
+
+/** Kurzform für die Übersicht der Lehrkraft: „8/12 verbunden · 2 ohne Wort“ */
+export function standKurz(s: ConceptStand): string {
+  const teile = [`${s.begriffe - s.ohnePfeil}/${s.begriffe} verbunden`]
+  if (s.ohneWort) teile.push(`${s.ohneWort} ohne Wort`)
+  return teile.join(' · ')
+}
+
+/**
+ * Rahmen der Concept Maps für das Schülergerät sperren: Leitfrage und Abschnitt lassen sich dort weder
+ * verschieben noch löschen noch umschreiben (Schüler können nicht entsperren). Begriffe und Pfeile bleiben frei.
+ */
+export function sperreRahmen(elemente: Element[]): Element[] {
+  return elemente.some((e) => istConcept(e) && !e.gesperrt) ? elemente.map((e) => (istConcept(e) && !e.gesperrt ? { ...e, gesperrt: true as const } : e)) : elemente
+}
+
+/** Beim Übernehmen auf die Klassentafel: Rahmen der Concept Maps wieder frei */
+export function entsperreRahmen(elemente: Element[]): Element[] {
+  return elemente.some((e) => istConcept(e) && e.gesperrt)
+    ? elemente.map((e) => {
+        if (!istConcept(e) || !e.gesperrt) return e
+        const { gesperrt: _g, ...rest } = e
+        return rest
+      })
+    : elemente
+}

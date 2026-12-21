@@ -9,6 +9,7 @@ import { pruefeAbstimmen, type Abstimmen } from './abstimmen.ts'
 import { MAX_SEITEN_JE_GRUPPE, pruefeVerteilen, type Verteilen } from './verteilen.ts'
 import { b64, entschluessele, unb64, verschluessele, type Box } from './tresor.ts'
 import { kopiere } from './seiten.ts'
+import { entsperreRahmen } from './conceptmap.ts'
 import { neueId, neueSeite, neuesTafelbild, pruefeTafel, type Element, type Seite, type Text } from './modell.ts'
 import { namenSortiert, pruefeSchueler, type Schueler } from './klassen.ts'
 
@@ -353,7 +354,8 @@ export function seitenFuerKlassentafel(abgaben: { name: string; seite: Seite }[]
   return abgaben.map(({ name, seite }) => {
     const beschriftung: Text = { art: 'text', id: neueId(), x: 24, y: 24, text: `${name}, ${datumText(datum)}`.slice(0, 120), groesse: 18, farbe: '#6b7280' }
     const { id: _id, elemente, ...rest } = seite
-    const neu: Seite = { ...neueSeite(kopiere(elemente) as Element[]), ...rest }
+    // Rahmen von Concept Maps waren nur auf dem Schülergerät gesperrt (SPEC-maps, K3)
+    const neu: Seite = { ...neueSeite(entsperreRahmen(kopiere(elemente) as Element[])), ...rest }
     return { ...neu, elemente: [...neu.elemente, beschriftung] }
   })
 }

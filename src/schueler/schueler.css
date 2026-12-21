@@ -964,3 +964,30 @@
   max-width: calc(100vw - 32px);
   text-align: center;
 }
+
+/* Concept Map auf dem Schülergerät: was noch fehlt (SPEC-maps, K3) – greift nie in die Eingabe ein */
+.concept-stand {
+  position: absolute;
+  left: 50%;
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  z-index: 20;
+  margin: 0;
+  padding: 0.5rem 1rem;
+  border-radius: 999px;
+  background: var(--leiste);
+  box-shadow: var(--schatten-hoch);
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  max-width: calc(100% - 2rem);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.fg-concept {
+  display: block;
+  font-size: 0.75rem;
+  color: var(--text-2);
+}

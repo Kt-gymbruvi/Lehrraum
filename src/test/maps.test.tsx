@@ -2,6 +2,8 @@
 // Knöpfen und Tastatur, leere Knoten verwerfen, Zuklappen mit Plakette, Löschen mit Unterpunkten, Rückgängig.
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { fuerSchueler } from '../kern/blatt.ts'
+import { neueConceptMap, verbindeBefehl } from '../kern/conceptmap.ts'
 import { baumAb, plaketten } from '../kern/mindmap.ts'
 import { neueSeite, neuesTafelbild, type Abschnitt, type Element, type Form, type Verbinder } from '../kern/modell.ts'
 import { ladeLetzteTafel, speichereTafel } from '../speicher/datenbank.ts'
@@ -258,5 +260,26 @@ describe('Concept Map', () => {
     // „Aufräumen“ steht an jedem Begriff der Map
     expect(knopf('Aufräumen')).toBeTruthy()
     expect((await elemente()).find((e): e is Abschnitt => e.art === 'abschnitt')?.map).toBe('concept')
+  })
+})
+
+describe('Concept Map auf dem Schülergerät (K3)', () => {
+  const schuelerSeite = (el: Element[]) => fuerSchueler({ ...neueSeite(), elemente: el }, 'a4-quer')
+  const modus = (seite: ReturnType<typeof neueSeite>) => ({ seite, titel: '7b', beiAenderung: () => undefined, maxBilder: 8, speicherText: 'Gespeichert' })
+
+  it('startet mit der Auswahl und zeigt, was noch fehlt', async () => {
+    const m = neueConceptMap('Wie baut die Pflanze Zucker auf?', ['Licht', 'Glucose', 'Wasser'], [400, 300])
+    const pfeil = verbindeBefehl(m.elemente, m.begriffe[0].id, m.begriffe[1].id)!.verbinder
+    render(<Tafel gast schueler={modus(schuelerSeite([...m.elemente, pfeil]))} />)
+    expect(await screen.findByText('Noch 1 Begriff ohne Pfeil · 1 Pfeil ohne Wort')).toBeInTheDocument()
+    expect(knopf('Auswahl')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByRole('button', { name: 'Map' })).toBeNull()
+  })
+
+  it('ohne Concept Map: Stift wie bisher, keine Zeile', async () => {
+    render(<Tafel gast schueler={modus(schuelerSeite([]))} />)
+    await screen.findByText('Gespeichert')
+    expect(knopf('Stift')).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.queryByText(/ohne Pfeil|Begriffe verbunden/)).toBeNull()
   })
 })

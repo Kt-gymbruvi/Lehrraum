@@ -9,6 +9,12 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Etappe K3: Concept Map auf Schülergeräten (SPEC-maps, 21.12.2026) – nicht veröffentlicht (Zweig `claude/sweet-brown-n4ng8p`)
+- Auf dem Aufgabenblatt ist der Rahmen mit der Leitfrage gesperrt (Begriffe und Pfeile frei), beim Übernehmen auf die Klassentafel wieder frei. Das Schülergerät startet bei einer Concept Map mit der Auswahl. Unten mittig zählt eine Zeile, was fehlt („Noch 5 Begriffe ohne Pfeil · 2 Pfeile ohne Wort“). Im Fenster „Mitmachen“ steht an jeder Kachel „8/12 verbunden · 2 ohne Wort“.
+- Keine Formatänderung, keine Migration.
+- Getestet: `conceptmap.test.ts` +3 (Zählung, Texte, Sperren/Entsperren über `fuerSchueler` und `seitenFuerKlassentafel`), `maps.test.tsx` +2 (Schülermodus: Start mit Auswahl, Zeile; ohne Map wie bisher), `freigabe.test.tsx` +1 (Zählung an der Kachel); gesamt 69 Dateien, 900 Tests grün; Build grün. In Chromium (iPad quer, hell/dunkel) mit einer vorübergehenden Prüfseite durchgespielt: Titel nicht antippbar, Begriff ziehen, verbinden, Wort antippen, Zeile zählt mit – ohne Konsolenfehler.
+- **Nicht getestet:** echtes iPad/SMART Board mit Finger und Stift; echte Freigabe mit Server und zwei Geräten.
+
 ## Mindmap: Knoten auf einen anderen ziehen = einreihen (Wunsch der Lehrkraft, 20.12.2026)
 - Einen Knoten auf einen anderen Knoten derselben Mindmap ziehen: Das Ziel leuchtet orange, beim Loslassen wird der Knoten samt Unterpunkten dort als letzter Unterpunkt eingereiht. Farbe und Aststärke passen sich an, ein zugeklapptes Ziel klappt auf, die Mindmap ordnet sich – ein Rückgängig-Schritt. Nicht möglich: Kern umhängen, unter die eigenen Unterpunkte, gesperrte Knoten.
 - Beim Ziehen eines Knotens wandern seine Unterpunkte mit, beim Kern die ganze Mindmap (vorher blieben sie stehen).
@@ -39,7 +45,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 - Technik: keine neue Elementart – Knoten sind Formen (`pille`), Äste Verbinder; Version 23 fügt nur `map: 'kern'` und `zu: true` an Formen hinzu. Code: `kern/mindmap.ts`, `kern/befehle.ts` (`mehrere`), `kern/modell.ts`, `tafel/Mapwahl.tsx`, `tafel/Tafel.tsx`, `tafel/Zeichenflaeche.tsx` (Tab/Enter im Textfeld, Plaketten), `tafel/zeichnen.ts`, `ui/Symbol.tsx`.
 - Getestet: `mindmap.test.ts` (16, Kern ohne Browser), `maps.test.tsx` (3, Oberfläche); gesamt 68 Dateien, 877 Tests grün; Build grün. Im Chromium (Playwright) durchgespielt: anlegen, Tab/Enter schnell tippen, Esc, Zuklappen, Ordnen – ohne Konsolenfehler. **Am iPad/SMART Board mit Finger und Stift ungeprüft** (auch die Tastatur-Bedienung auf dem iPad).
 - Grenze: auf 16:9/A4 wird es ab etwa 8 Hauptästen mit je 3 Unterpunkten eng; dafür Format „Unendlich“ oder Zuklappen.
-- Nächste Schritte: K3 Mitmachen (offen).
+- K3 Mitmachen umgesetzt am 21.12.2026 (siehe oben).
 
 ## QR-Code für Lernangebote auf der Tafel (Wunsch der Lehrkraft, 20.12.2026) – nicht veröffentlicht (Zweig `claude/happy-cannon-e5w3qe`)
 - Ist ein Lernangebot-Knopf ausgewählt, hat die Auswahlleiste neben „Starten“ einen Knopf **„QR-Code“**: der Code der öffentlichen Seite des Angebots (`https://<Herkunft>/lernen/<Ordner>/`, ohne Rückweg) steht groß über der Tafel, damit die Schüler es mit dem Handy selbst öffnen. Schließen: Knopf, Esc oder Tipp daneben. Nichts wird gespeichert oder gesendet.

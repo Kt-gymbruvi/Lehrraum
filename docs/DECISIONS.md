@@ -3,6 +3,11 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-21 – Concept Map auf Schülergeräten (SPEC-maps, Etappe K3)
+- **Alle vier Verbesserungen** (Wahl der Lehrkraft): Rahmen sperren, Start mit Auswahl, Zeile „was fehlt“, Zählung in der Übersicht.
+- **Sperre nur auf dem Aufgabenblatt** (`fuerSchueler`), beim Übernehmen wieder frei – ohne neues Feld im Format. Folge: Ein Rahmen, den die Lehrkraft selbst gesperrt hatte, kommt entsperrt zurück (selten, mit einem Tipp wieder zu sperren). Verworfen: eigene Marke „vom Aufgabenblatt gesperrt“ (Formatänderung).
+- **Nur zählen, nicht bewerten:** keine Musterlösung, kein Vergleich der Inhalte (keine KI).
+
 ## 2026-12-20 – Mindmap: Umhängen durch Ziehen (Wunsch der Lehrkraft)
 - **Ziehen auf einen Knoten = als letzten Unterpunkt einreihen**, Ziel hervorgehoben; verworfen: eigener Knopf „Verschieben nach …“ (umständlich am Board). Ablegen daneben verschiebt wie bisher.
 - **Unterpunkte wandern beim Ziehen mit**, der Kern nimmt die ganze Mindmap mit – sonst sieht die Vorschau zerrissen aus.

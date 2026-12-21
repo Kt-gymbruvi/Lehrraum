@@ -12,7 +12,7 @@ und Maus, am iPad und am SMART Board.
    „Ordnen“ setzt zurück. Verworfen: frei, Ordnen nur per Knopf.
 3. **Concept Map startet mit Leitfrage und Begriffspool** (Begriffe optional, einer pro Zeile). Verworfen: nur leere
    Fläche mit Leitfrage.
-4. **Erst diese Spezifikation, dann Etappe K1 (Mindmap)**; K2 (Concept Map) danach, K3 (Mitmachen) offen.
+4. **Erst diese Spezifikation, dann Etappe K1 (Mindmap)**; K2 (Concept Map) danach, K3 (Mitmachen) am 21.12.2026.
 5. **Datenmodell Version 23** mit Markierung `map` an Kern bzw. Abschnitt, damit gewöhnliche Blöcke mit Pfeilen nicht
    als Mindmap gelten. Verworfen: Erkennung nur aus der Lage der Verbinder.
 6. **Zuklappen von Ästen gleich in K1** (gleiche Version 23). Verworfen: später mit Version 24; gar nicht.
@@ -102,10 +102,20 @@ und Maus, am iPad und am SMART Board.
 - Erkennung „Concept Map“: Abschnitt mit Markierung `map?: 'concept'` (gleiche Version 23) – Verbinder zwischen
   Blöcken darin bekommen das Verhalten oben. Außerhalb bleibt alles wie bisher.
 
-## Mitmachen (K3, offen)
-- Schüler bekommen die Seite mit Begriffspool über „Seite bearbeiten“ und bauen die Concept Map selbst; zurück auf die
-  Klassentafel wie bisher. Geht mit „Seite bearbeiten“ grundsätzlich schon heute (Blöcke und Verbinder sind normale
-  Elemente) – K3 prüft und verbessert nur die Bedienung auf dem Schülergerät. Keine Migration erwartet.
+## Mitmachen (K3, umgesetzt 21.12.2026)
+- Schüler bekommen die Seite mit Begriffspool über „Seite bearbeiten“ (oder „Seiten verteilen“) und bauen die Concept
+  Map selbst; zurück auf die Klassentafel wie bisher. Keine neue Elementart, keine Formatänderung, keine Migration.
+- Entscheidungen der Lehrkraft (21.12.2026), alle vier:
+  1. **Rahmen gesperrt:** `fuerSchueler` sperrt Abschnitte mit `map: 'concept'` (Leitfrage nicht verschiebbar,
+     löschbar, umschreibbar; Schüler können nicht entsperren). Begriffe und Pfeile bleiben frei. `seitenFuerKlassentafel`
+     entsperrt sie wieder (auch einen Rahmen, den die Lehrkraft selbst gesperrt hatte).
+  2. **Start mit der Auswahl** statt mit dem Stift, wenn die Seite eine Concept Map enthält.
+  3. **Zeile für Schüler** unten mittig: „Noch 5 Begriffe ohne Pfeil · 2 Pfeile ohne Wort“ bzw. „Alle Begriffe verbunden
+     und beschriftet“. Nur gezählt, nicht bewertet; leere Blöcke zählen nicht.
+  4. **Übersicht der Lehrkraft:** an der Kachel „8/12 verbunden · 2 ohne Wort“ (über alle Seiten des Schülers).
+- Code: `kern/conceptmap.ts` (`conceptStand`, `standText`, `standKurz`, `sperreRahmen`, `entsperreRahmen`),
+  `kern/blatt.ts`, `kern/sitzung.ts`, `tafel/Tafel.tsx`, `schueler/Freigabefenster.tsx`, `schueler/schueler.css`.
+- Handy: die Map erscheint dort sehr klein (≈ 17 %); Concept Maps sind fürs Tablet gedacht.
 
 ## Nicht Teil dieser Spezifikation
 - Mindmap/Concept Map auf der Bühne „Präsentieren“ (dort nur Stift, Radierer, Laser).
@@ -125,4 +135,4 @@ und Maus, am iPad und am SMART Board.
 |---|---|---|
 | K1 (umgesetzt 20.12.2026) | Knopf „Map“ mit Startfeld, Mindmap (Kern, Unterpunkt/Daneben, Astfarben, automatisch ordnen, Tastatur, Löschen mit Unterpunkten, Zuklappen) | Version 23 (`map`, `zu`) |
 | K2 | Concept Map (Begriffspool, Verbinden durch Tippen, Beschriftung mit Vorschlägen, „?“ an unbeschrifteten, Aufräumen) – umgesetzt 20.12.2026 | gleiche Version 23 |
-| K3 | Concept Map über Mitmachen auf Schülergeräten (offen) | – |
+| K3 | Concept Map über Mitmachen auf Schülergeräten: Rahmen gesperrt, Start mit Auswahl, Zeile „was fehlt“, Zählung in der Übersicht – umgesetzt 21.12.2026 | keine Änderung |

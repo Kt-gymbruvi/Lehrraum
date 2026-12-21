@@ -187,3 +187,54 @@ describe('Format (Version 23)', () => {
     expect(a.find((e) => e.id === 'x')?.map).toBeUndefined()
   })
 })
+
+// ---------- Mitmachen (Etappe K3) ----------
+import { conceptStand, entsperreRahmen, sperreRahmen, standKurz, standText } from '../kern/conceptmap.ts'
+import { fuerSchueler } from '../kern/blatt.ts'
+import { neueSeite } from '../kern/modell.ts'
+import { seitenFuerKlassentafel } from '../kern/sitzung.ts'
+
+describe('Concept Map auf Schülergeräten (K3)', () => {
+  it('zählt Begriffe ohne Pfeil und Pfeile ohne Wort', () => {
+    const { begriffe, el } = karte()
+    expect(conceptStand([])).toBeNull()
+    const s0 = conceptStand(el)!
+    expect(s0).toEqual({ begriffe: 6, ohnePfeil: 6, pfeile: 0, ohneWort: 0 })
+    expect(standText(s0)).toBe('Noch 6 Begriffe ohne Pfeil')
+    let neu = verbinde(el, begriffe[0].id, begriffe[1].id, 'braucht')
+    neu = verbinde(neu, begriffe[1].id, begriffe[2].id)
+    const s1 = conceptStand(neu)!
+    expect(s1).toEqual({ begriffe: 6, ohnePfeil: 3, pfeile: 2, ohneWort: 1 })
+    expect(standText(s1)).toBe('Noch 3 Begriffe ohne Pfeil · 1 Pfeil ohne Wort')
+    expect(standKurz(s1)).toBe('3/6 verbunden · 1 ohne Wort')
+  })
+
+  it('meldet „alles verbunden“ und zählt leere Blöcke nicht mit', () => {
+    const { begriffe, el } = karte(['A', 'B'])
+    const fertig = verbinde(el, begriffe[0].id, begriffe[1].id, 'ist ein')
+    const s = conceptStand(fertig)!
+    expect(standText(s)).toBe('Alle Begriffe verbunden und beschriftet')
+    expect(standKurz(s)).toBe('2/2 verbunden')
+    // ohne Begriffe liegt ein leerer Block da: zählt nicht
+    const leer = karte([]).el
+    expect(standText(conceptStand(leer)!)).toBe('Noch keine Begriffe')
+  })
+
+  it('sperrt den Rahmen auf dem Aufgabenblatt, Begriffe bleiben frei; beim Übernehmen wieder frei', () => {
+    const { abschnitt, el } = karte()
+    const blatt = fuerSchueler({ ...neueSeite(), elemente: el }, 'a4-quer')
+    const rahmenS = blatt.elemente.find((e) => e.id === abschnitt.id)!
+    expect(rahmenS.gesperrt).toBe(true)
+    expect(blatt.elemente.filter((e) => e.art === 'form').every((e) => !e.gesperrt)).toBe(true)
+    // das Original der Lehrkraft bleibt unverändert
+    expect(el.find((e) => e.id === abschnitt.id)!.gesperrt).toBeUndefined()
+    const [zurueck] = seitenFuerKlassentafel([{ name: 'Anna', seite: blatt }], new Date(2026, 11, 21))
+    const r = zurueck.elemente.find((e) => e.art === 'abschnitt')!
+    expect(r.gesperrt).toBeUndefined()
+    expect((r as Abschnitt).map).toBe('concept')
+    // ohne Concept Map ändert sich nichts
+    const andere: Element[] = [{ art: 'abschnitt', id: 'a1', x: 0, y: 0, b: 100, h: 100, titel: 'X', farbe: '#000000' } as Abschnitt]
+    expect(sperreRahmen(andere)).toBe(andere)
+    expect(entsperreRahmen(andere)).toBe(andere)
+  })
+})

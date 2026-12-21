@@ -19,6 +19,7 @@ import { pruefeMaterial, stufeAusKlasse, type Material } from '../kern/material.
 import { qrPfad } from '../kern/qrcode.ts'
 import { aendereEnde, aktualisiereAbgaben, beendeUndLoesche, freigabeAdresse, gemerkteGelegte, ladeFreigabe, merkeGelegte, starteFreigabe, wechsleZumAbstimmen, type AbgabeCache, type Freigabe } from '../speicher/freigabe.ts'
 import { fehlerText, gibPlatzFrei, istAngemeldet, mitmachenStand, serverVorhanden, setzeKlassenfunk, setzeMaterial, setzePause, setzeQuizzo } from '../speicher/server.ts'
+import { conceptStand, standKurz } from '../kern/conceptmap.ts'
 import { Symbol } from '../ui/Symbol.tsx'
 import { Vorschau } from '../tafel/Seitenuebersicht.tsx'
 import './schueler.css'
@@ -544,6 +545,9 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
     const e = cache.current.get(z.platz)
     const liste = e ? (e.seiten ?? [e.seite]) : []
     const m = e?.meldung
+    // Concept Map: verbundene Begriffe und Pfeile ohne Wort, über alle Seiten des Schülers (SPEC-maps K3)
+    const staende = liste.map((x) => conceptStand(x.elemente)).filter((x) => x !== null)
+    const karte = staende.length ? standKurz(staende.reduce((a, b) => ({ begriffe: a.begriffe + b.begriffe, ohnePfeil: a.ohnePfeil + b.ohnePfeil, pfeile: a.pfeile + b.pfeile, ohneWort: a.ohneWort + b.ohneWort }))) : null
     return (
       <li key={z.platz} className={'fg-kachel ' + z.status + (m ? ` meldung-${m}` : '')}>
         <label className="fg-wahl">
@@ -551,6 +555,7 @@ export function Freigabefenster({ klasse, seite, seiten = [], format = 'a4-quer'
           <span>
             <strong>{z.name}</strong>
             <small className="schueler-vergeben">{STATUS_TEXT[z.status]}</small>
+            {karte && <small className="fg-concept">{karte}</small>}
             {m && (
               <span className={'fg-meldung ' + m}>
                 <Symbol name={m === 'hilfe' ? 'hand' : 'haken'} />

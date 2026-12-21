@@ -1,4 +1,5 @@
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import { neueConceptMap, verbindeBefehl } from '../kern/conceptmap.ts'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import App from '../App.tsx'
@@ -285,6 +286,20 @@ describe('Freigabefenster', () => {
     const beschriftung = seiten[0].elemente.at(-1) as Text
     expect(beschriftung.text).toMatch(/^Anna Adler, \d\d\.\d\d\.\d{4}$/)
     expect(await screen.findByText(/1 Seite auf die Klassentafel kopiert/)).toBeInTheDocument()
+  })
+
+  it('zeigt an der Kachel, wie weit eine Concept Map ist (K3)', async () => {
+    const k = klasse()
+    zeige(k)
+    const nutzer = userEvent.setup()
+    await nutzer.click(await screen.findByRole('button', { name: 'QR-Code erzeugen' }))
+    await screen.findByRole('img', { name: 'QR-Code zum Mitmachen' })
+    const m = neueConceptMap('Leitfrage', ['Licht', 'Glucose', 'Wasser'], [400, 300])
+    const pfeil = verbindeBefehl(m.elemente, m.begriffe[0].id, m.begriffe[1].id)!.verbinder
+    await schuelerSchreibt(k.id, 0, neueSeite([...m.elemente, pfeil]))
+    await schuelerSchreibt(k.id, 1, neueSeite([strich('s1')]))
+    expect(await screen.findByText('2/3 verbunden · 1 ohne Wort')).toBeInTheDocument()
+    expect(screen.getAllByText(/verbunden/)).toHaveLength(1) // nur bei der Concept Map
   })
 
   it('öffnet eine Seite groß', async () => {

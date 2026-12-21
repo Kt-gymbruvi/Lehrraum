@@ -1,6 +1,7 @@
 // Seiten mit fester Größe („Blätter“ wie in einem Heft): Maße der Formate, Ansicht einpassen und begrenzen,
 // Inhalt außerhalb des Blatts finden und aufs Blatt holen. Reine Funktionen, ohne React und ohne Browser.
 import { entfernenBefehl, type Befehl } from './befehle.ts'
+import { sperreRahmen } from './conceptmap.ts'
 import { gesamtRahmen, skaliert, verschoben } from './geometrie.ts'
 import { gummiband, ZOOM_DEHNUNG } from './schwung.ts'
 import { hintergrundMass, ZOOM_MAX, type Bild, type Format, type Hintergrund, type Kamera, type Seite } from './modell.ts'
@@ -141,8 +142,11 @@ export function aufsBlattBefehl(seite: Seite, blatt: Blatt): Befehl | null {
  * Seiten mit Hintergrund (PDF-Seite, Bild) behalten dessen Größe.
  */
 export function fuerSchueler(roh: Seite, format: Format): Seite {
-  // Start-Knöpfe starten nur im Konto der Lehrkraft – sie gehören nicht aufs Aufgabenblatt
-  const seite = roh.elemente.some((e) => e.art === 'start') ? { ...roh, elemente: roh.elemente.filter((e) => e.art !== 'start') } : roh
+  // Start-Knöpfe starten nur im Konto der Lehrkraft – sie gehören nicht aufs Aufgabenblatt.
+  // Rahmen von Concept Maps (Leitfrage) sind dort gesperrt; Begriffe und Pfeile bleiben frei (SPEC-maps, K3).
+  const ohneStart = roh.elemente.some((e) => e.art === 'start') ? roh.elemente.filter((e) => e.art !== 'start') : roh.elemente
+  const gesperrt = sperreRahmen(ohneStart)
+  const seite = gesperrt === roh.elemente ? roh : { ...roh, elemente: gesperrt }
   if (seite.hintergrund) return seite
   const basis = blattVon(format, seite)
   const r = gesamtRahmen(seite.elemente)

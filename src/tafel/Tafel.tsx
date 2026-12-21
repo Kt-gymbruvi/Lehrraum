@@ -64,7 +64,7 @@ import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Mapwahl } from './Mapwahl.tsx'
-import { aufraeumenBefehl, conceptVon, fragen as conceptFragen, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
+import { aufraeumenBefehl, conceptStand, conceptVon, fragen as conceptFragen, standText, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
 import { astFarbe, baumAb, istKern, ueberDemBlatt, umhaengenBefehl, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
 import type { Plakette } from './Zeichenflaeche.tsx'
 import { Instrumente } from './Instrumente.tsx'
@@ -301,6 +301,8 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
       inhaltStand.current = { seiten, format: 'a4-quer', titel: t.titel, am: '' }
       setBuch({ seiten, nr: 0, verlaeufe: {} })
       setSpeicher('gespeichert')
+      // Concept Map auf dem Blatt: gleich mit der Auswahl, damit ein Tipp den Begriff greift (SPEC-maps, K3)
+      if (conceptStand(s.seite.elemente)) setWerkzeug('auswahl')
       return
     }
     let abgebrochen = false
@@ -724,6 +726,12 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     // gleich das Verbindungswort schreiben (mit Vorschlägen)
     setBearbeiten((b) => ({ id: r.verbinder.id, n: (b?.n ?? 0) + 1 }))
   }
+  /** Schülergerät: was in der Concept Map noch fehlt (nur gezählt, SPEC-maps K3) */
+  const schuelerStand = useMemo(() => {
+    if (!schueler) return null
+    const st = conceptStand(seite.elemente)
+    return st ? { text: standText(st), fertig: st.begriffe > 0 && !st.ohnePfeil && !st.ohneWort } : null
+  }, [schueler, seite.elemente])
   const conceptAnbindung = {
     fragen: mapFragen,
     verbinden: verbindenVon,
@@ -2110,6 +2118,11 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
             {scheinwerfer && <ScheinwerferEbene wert={scheinwerfer} beiAendern={setScheinwerfer} beiSchliessen={() => setScheinwerfer(null)} />}
             {!schueler && <Fensterebene fenster={fenster} beiAendern={setFenster} schueler={klasseId ? (klasse?.schueler ?? []) : null} beiText={schreibeText} />}
             {pruefen && <Pruefansicht elemente={seite.elemente.length} />}
+            {schuelerStand && !schueler?.gesperrt && (
+              <p className={'concept-stand' + (schuelerStand.fertig ? ' fertig' : '')} role="status">
+                {schuelerStand.text}
+              </p>
+            )}
             {schueler?.gesperrt && (
               <div className="schueler-gesperrt" role="alert">
                 <p>{schueler.gesperrtText ?? 'Die Zeit ist um.'}</p>
