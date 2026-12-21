@@ -9,6 +9,11 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
+## Concept Map: Begriffe andocken (Wunsch der Lehrkraft, 21.12.2026) – nicht veröffentlicht (Zweig `claude/sweet-brown-n4ng8p`)
+- Begriff nah an einen anderen ziehen und kurz halten → Ziel färbt sich orange → Loslassen: Pfeil vom gezogenen zum Ziel, der Begriff rückt auf Abstand, Wortvorschläge gehen auf (SPEC-maps, Abschnitt „Andocken“).
+- Getestet: `conceptmap.test.ts` +3 (Ziel finden, Lage und Richtung, Ausweichen am Rand, Rückgängig), `maps.test.tsx` +2 (Halten verbindet, Vorbeiziehen nicht); gesamt 69 Dateien, 905 Tests grün; Build grün. In Chromium (iPad quer) mit einer vorübergehenden Prüfseite angesehen: oranger Rahmen beim Halten, Abstand und Pfeil nach dem Loslassen, keine Konsolenfehler. Fangbereich nach dem Ansehen von 36 auf 48 px vergrößert.
+- **Nicht getestet:** echtes iPad/SMART Board mit Finger und Stift (ob eine halbe Sekunde und 48 px sich gut anfühlen).
+
 ## Etappe K3: Concept Map auf Schülergeräten (SPEC-maps, 21.12.2026) – nicht veröffentlicht (Zweig `claude/sweet-brown-n4ng8p`)
 - Auf dem Aufgabenblatt ist der Rahmen mit der Leitfrage gesperrt (Begriffe und Pfeile frei), beim Übernehmen auf die Klassentafel wieder frei. Das Schülergerät startet bei einer Concept Map mit der Auswahl. Unten mittig zählt eine Zeile, was fehlt („Noch 5 Begriffe ohne Pfeil · 2 Pfeile ohne Wort“). Im Fenster „Mitmachen“ steht an jeder Kachel „8/12 verbunden · 2 ohne Wort“.
 - Keine Formatänderung, keine Migration.

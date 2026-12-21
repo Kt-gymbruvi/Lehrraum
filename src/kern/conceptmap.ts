@@ -6,7 +6,7 @@
 // Blöcke darin, Verbindungen als Verbinder mit Beschriftung. Was dazugehört, folgt aus der Lage (wie bei jedem
 // Abschnitt, kern/verbinder.ts `abschnittInhalt`).
 import { geschaetzt, mitFormText, type Messung } from './bloecke.ts'
-import { rahmen } from './geometrie.ts'
+import { rahmen, verschoben as verschiebe } from './geometrie.ts'
 import { MAX_BESCHRIFTUNG, MAX_BLOCKTEXT, neueId, type Abschnitt, type Element, type Form, type Verbinder, type Zettel } from './modell.ts'
 import { abschnittInhalt, istBlock, neuerVerbinder } from './verbinder.ts'
 import type { Befehl } from './befehle.ts'
@@ -411,4 +411,79 @@ export function entsperreRahmen(elemente: Element[]): Element[] {
         return rest
       })
     : elemente
+}
+
+// ---------- Andocken: Begriff an einen anderen ziehen (Wunsch der Lehrkraft, 21.12.2026) ----------
+
+/** So lange (ms) muss ein gezogener Begriff nah an einem anderen verweilen, bis der sich färbt */
+export const ANDOCK_HALTEN = 500
+/** Fangabstand in Bildschirm-Pixeln zwischen den Rändern zweier Begriffe */
+export const ANDOCK_NAH = 48
+/** Abstand der Ränder nach dem Andocken: Platz für Pfeil und Verbindungswort (waagerecht / senkrecht) */
+const ANDOCK_ABSTAND: [number, number] = [170, 110]
+
+/**
+ * Begriff, an den der gezogene (allein, um dx/dy verschoben) andocken würde: ein anderer Block derselben Concept Map,
+ * dessen Rand höchstens `fang` (Tafel-Einheiten) entfernt ist oder der berührt wird; der nächste gewinnt.
+ * null, wenn es keinen gibt oder es den Pfeil in dieser Richtung schon gibt.
+ */
+export function andockZiel(elemente: Element[], id: string, dx: number, dy: number, fang: number): string | null {
+  const e = elemente.find((x) => x.id === id)
+  if (!e || !istBlock(e) || e.gesperrt) return null
+  const a = conceptVon(elemente, id)
+  if (!a) return null
+  const [l, o, r, u] = rahmen(verschiebe(e, dx, dy))
+  let best: string | null = null
+  let bestAbstand = Infinity
+  for (const b of begriffeIn(elemente, a)) {
+    if (b.id === id || b.gesperrt) continue
+    const [bl, bo, br, bu] = rahmen(b)
+    const abstand = Math.hypot(Math.max(0, bl - r, l - br), Math.max(0, bo - u, o - bu))
+    if (abstand > fang || abstand >= bestAbstand) continue
+    if (elemente.some((v) => v.art === 'verbinder' && v.von === id && v.nach === b.id)) continue
+    best = b.id
+    bestAbstand = abstand
+  }
+  return best
+}
+
+/**
+ * Gezogenen Begriff an `zielId` andocken: er rückt auf Abstand (auf der Seite, von der er kam; ragt das links/oben über
+ * den Abschnitt, auf die andere Seite) und bekommt einen Pfeil zum Ziel. Rechts/unten wächst der Abschnitt mit.
+ * Ein Befehl (ein Rückgängig-Schritt).
+ */
+export function andockenBefehl(elemente: Element[], id: string, zielId: string, dx: number, dy: number): { befehl: Befehl; verbinder: Verbinder } | null {
+  const e = elemente.find((x) => x.id === id)
+  const z = elemente.find((x) => x.id === zielId)
+  const a = conceptVon(elemente, id)
+  if (!e || !z || !istBlock(e) || !istBlock(z) || !a || id === zielId) return null
+  if (elemente.some((v) => v.art === 'verbinder' && v.von === id && v.nach === zielId)) return null
+  const gezogen = verschiebe(e, dx, dy)
+  const [l, o, r, u] = rahmen(gezogen)
+  const [zl, zo, zr, zu] = rahmen(z)
+  const [b, h] = [r - l, u - o]
+  const [mx, my] = [(l + r) / 2 - (zl + zr) / 2, (o + u) / 2 - (zo + zu) / 2]
+  const waagerecht = Math.abs(mx) / (b + (zr - zl)) >= Math.abs(my) / (h + (zu - zo))
+  let [nl, no] = [l, o]
+  if (waagerecht) {
+    nl = mx >= 0 ? zr + ANDOCK_ABSTAND[0] : zl - ANDOCK_ABSTAND[0] - b
+    if (nl < a.x + RAND) nl = zr + ANDOCK_ABSTAND[0]
+    no = Math.max(o, a.y + KOPF)
+  } else {
+    no = my >= 0 ? zu + ANDOCK_ABSTAND[1] : zo - ANDOCK_ABSTAND[1] - h
+    if (no < a.y + KOPF) no = zu + ANDOCK_ABSTAND[1]
+    nl = Math.max(l, a.x + RAND)
+  }
+  const neu = verschiebe(e, r2(dx + nl - l), r2(dy + no - o))
+  const v = neuerVerbinder(neu, z, { farbe: PFEIL_FARBE, staerke: 3 })
+  const vorher: Element[] = [e]
+  const nachher: Element[] = [neu]
+  const [, , nr, nu] = rahmen(neu)
+  const neuB = Math.max(a.b, r2(nr + RAND - a.x))
+  const neuH = Math.max(a.h, r2(nu + RAND - a.y))
+  if (neuB > a.b + 0.5 || neuH > a.h + 0.5) {
+    vorher.unshift(a)
+    nachher.unshift({ ...a, b: neuB, h: neuH })
+  }
+  return { befehl: { art: 'mehrere', schritte: [{ art: 'ersetzen', vorher, nachher }, { art: 'hinzufuegen', elemente: [v] }] }, verbinder: v }
 }

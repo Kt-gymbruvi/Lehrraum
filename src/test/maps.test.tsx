@@ -283,3 +283,53 @@ describe('Concept Map auf dem Schülergerät (K3)', () => {
     expect(screen.queryByText(/ohne Pfeil|Begriffe verbunden/)).toBeNull()
   })
 })
+
+describe('Concept Map: Begriff andocken', () => {
+  const lege = async () => {
+    const m = neueConceptMap('Leitfrage', ['Licht', 'Glucose', 'Wasser'], [400, 300])
+    const [a, b] = m.begriffe
+    // b in die Arbeitsfläche
+    const b2 = { ...b, x1: b.x1 + 500, x2: b.x2 + 500, y1: b.y1 + 120, y2: b.y2 + 120 }
+    await auf(m.elemente.map((e) => (e.id === b.id ? b2 : e)))
+    fireEvent.click(knopf('Auswahl'))
+    const kam = (await ladeLetzteTafel())!.kamera
+    const bild = (x: number, y: number): [number, number] => [kam.x + x * kam.zoom, kam.y + y * kam.zoom]
+    const start = bild((a.x1 + a.x2) / 2, (a.y1 + a.y2) / 2)
+    // Mitte von a knapp rechts neben b
+    const ziel = bild(b2.x2 + 8 + (a.x2 - a.x1) / 2, (b2.y1 + b2.y2) / 2)
+    const zf = () => screen.getByTestId('zeichenflaeche')
+    const p = (x: number, y: number) => ({ pointerId: 4, pointerType: 'mouse', button: 0, buttons: 1, clientX: x, clientY: y })
+    fireEvent.pointerDown(zf(), p(...start))
+    fireEvent.pointerMove(zf(), p((start[0] + ziel[0]) / 2, (start[1] + ziel[1]) / 2))
+    fireEvent.pointerMove(zf(), p(...ziel))
+    return { a, b: b2, los: () => fireEvent.pointerUp(zf(), p(...ziel)) }
+  }
+
+  it('nah gezogen und kurz gehalten: Pfeil zum Ziel, Begriff rückt auf Abstand, Wortvorschläge gehen auf', async () => {
+    const { a, b, los } = await lege()
+    await new Promise((r) => setTimeout(r, 650))
+    los()
+    await screen.findByRole('group', { name: 'Vorschläge für das Verbindungswort' })
+    fireEvent.blur(screen.getByRole('textbox', { name: 'Beschriftung des Verbinders' }))
+    await waitFor(async () => {
+      const el = await elemente()
+      const v = el.find((e): e is Verbinder => e.art === 'verbinder')!
+      expect(v).toMatchObject({ von: a.id, nach: b.id })
+      const a2 = el.find((e) => e.id === a.id) as Form
+      const luecke = Math.min(a2.x1, a2.x2) - Math.max(b.x1, b.x2) // Rahmen mit Strichbreite: 170 + 3
+      expect(luecke).toBeGreaterThan(165)
+      expect(luecke).toBeLessThan(180)
+    })
+  })
+
+  it('nur vorbeigezogen (ohne Halten): kein Pfeil, der Begriff liegt einfach da', async () => {
+    const { a, los } = await lege()
+    los()
+    await waitFor(async () => {
+      const el = await elemente()
+      expect((el.find((e) => e.id === a.id) as Form).x1).not.toBe(a.x1)
+    })
+    expect((await elemente()).some((e) => e.art === 'verbinder')).toBe(false)
+    expect(screen.queryByRole('group', { name: 'Vorschläge für das Verbindungswort' })).toBeNull()
+  })
+})

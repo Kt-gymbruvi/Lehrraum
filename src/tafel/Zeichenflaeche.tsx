@@ -53,7 +53,7 @@ import { kuerze, lebt, punktLeben, type Spur } from '../kern/laser.ts'
 import { FUELLBARE_FORMEN, MAX_BLOCKTEXT, MAX_TEXT, type Formart, type Zettel, type Verbinder, type Abschnitt, MAX_BESCHRIFTUNG, MAX_ZELLTEXT, neueId, normiereWinkel, schriftgroesse, type Element, type Form, type Hintergrund, type Kamera, type Muster, type Strich, type Tabelle, type Text, type Startknopf } from '../kern/modell.ts'
 import { istTipp, startknopfBei, TIPP_WEG as KNOPF_TIPP_WEG } from '../kern/startknopf.ts'
 import { kannUmhaengen, mindmapVon, nachfahren, type Wie } from '../kern/mindmap.ts'
-import type { Frage } from '../kern/conceptmap.ts'
+import { ANDOCK_HALTEN, ANDOCK_NAH, andockZiel, type Frage } from '../kern/conceptmap.ts'
 import { aufsBlatt, DUNKEL, hellerTon, kannText, wortPasst, mitFormText, neuerZettel, textFarbe, textfeld, zettelFeld } from '../kern/bloecke.ts'
 import { imInnern, abschnittKopf, beschriftungsGroesse, beschriftungsMitte, rahmen as rahmenVon, titelGroesse, verbinderMitte } from '../kern/geometrie.ts'
 import { abschnittInhalt, ABSCHNITT_MASS, biegungZu, endeBei, gleicherBlock, mitlaufende, mitWeg, neuerAbschnitt, neuerVerbinder, plusGriffe, stilAusForm, verbinderAn, zeigtPlus, type Richtung } from '../kern/verbinder.ts'
@@ -143,6 +143,8 @@ type Props = {
     beiZiel: (id: string | null) => void
     istDrin: (id: string) => boolean
     vorschlaege: () => string[]
+    /** Begriff nah an einen anderen gezogen, kurz gehalten und losgelassen: auf Abstand rücken und verbinden */
+    beiAndocken?: (id: string, zielId: string, dx: number, dy: number) => void
   }
 }
 const KEINE_FRAGEN: Frage[] = []
@@ -236,7 +238,7 @@ type Aktiv =
   /** x/y: Zeiger (Bildschirm), vx/vy: wo er zuletzt war; wisch: der Wischzug des Schwamms (Element-Radierer: null) */
   | { art: 'radieren'; zeiger: number; ids: Set<string>; x: number; y: number; vx: number; vy: number; wisch: Wischzug | null }
   /** tipp: das angetippte Element – wird bei einem bloßen Antippen (ohne Ziehen) allein ausgewählt */
-  | { art: 'ziehen'; zeiger: number; startX: number; startY: number; originale: Element[]; dx: number; dy: number; tipp: Element | null; /** Mindmap: Knoten, unter den der gezogene beim Loslassen kommt */ ziel?: string | null }
+  | { art: 'ziehen'; zeiger: number; startX: number; startY: number; originale: Element[]; dx: number; dy: number; tipp: Element | null; /** Mindmap: Knoten, unter den der gezogene beim Loslassen kommt */ ziel?: string | null; /** Concept Map: Begriff in der Nähe (wartet), gefärbt nach kurzem Halten (`dock`) */ nah?: string | null; dock?: string | null; uhr?: number }
   | { art: 'skalieren'; zeiger: number; griff: Griffname; startX: number; startY: number; inhalt: Rechteck; originale: Element[]; s: Skalierung | null }
   /** Drehen um die Mitte (cx, cy) der Auswahl; x/y: Zeiger (Tafel-Koordinaten), basis: bisherige Drehung zum Einrasten */
   | { art: 'drehen'; zeiger: number; cx: number; cy: number; startX: number; startY: number; x: number; y: number; basis: number; originale: Element[]; winkel: number }
@@ -498,9 +500,9 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       if (a?.art === 'abschnitt') zeichne(ctx, neuerAbschnitt(rechteckAus(a.x1, a.y1, a.x2, a.y2), s.farbe))
       if (a?.art === 'weiter' && a.weit) weiterVorschau(a).forEach((e) => zeichne(ctx, e, true))
       if (a?.art === 'verbiegen') zeichne(ctx, a.neu, true)
-      if (a?.art === 'ziehen' && a.ziel) {
-        // Mindmap: das Ziel leuchtet auf – hier wird eingereiht
-        const z = s.elemente.find((e) => e.id === a.ziel)
+      if (a?.art === 'ziehen' && (a.ziel || a.dock)) {
+        // Mindmap: das Ziel leuchtet auf – hier wird eingereiht; Concept Map: hier entsteht der Pfeil
+        const z = s.elemente.find((e) => e.id === (a.ziel ?? a.dock))
         if (z) {
           const [l, o, r, u] = rahmenVon(z)
           const p = 10 / k.zoom
@@ -973,6 +975,28 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       return kannUmhaengen(el, id, e.id) ? e.id : null
     }
     return null
+  }
+  /**
+   * Concept Map: liegt der allein gezogene Begriff nah an einem anderen, färbt der sich nach kurzem Halten
+   * (ANDOCK_HALTEN) – Loslassen verbindet dann. Kurz vorbeiziehen oder nur ordnen verbindet nicht.
+   */
+  function andockPruefen(a: Extract<Aktiv, { art: 'ziehen' }>) {
+    const s = stand.current
+    const o = a.originale
+    const kand = s.concept?.beiAndocken && !a.ziel && o.length === 1 ? andockZiel(s.elemente, o[0].id, a.dx, a.dy, ANDOCK_NAH / s.kamera.zoom) : null
+    if (kand === a.nah) return
+    a.nah = kand
+    window.clearTimeout(a.uhr)
+    if (a.dock) {
+      a.dock = null
+      plane()
+    }
+    if (!kand) return
+    a.uhr = window.setTimeout(() => {
+      if (aktiv.current !== a || a.nah !== kand) return
+      a.dock = kand
+      plane()
+    }, ANDOCK_HALTEN)
   }
   /** Beschriftung eines Verbinders oder Titel eines Abschnitts schreiben */
   function bearbeiteTitel(t: Verbinder | Abschnitt) {
@@ -1558,6 +1582,7 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       a.dy = ty - a.startY
       if (erstmals && (a.dx !== 0 || a.dy !== 0)) versteckeMit(a.originale)
       a.ziel = umhaengZiel(a.originale, tx, ty)
+      andockPruefen(a)
     } else if (a.art === 'drehen') {
       if (a.x === a.startX && a.y === a.startY) versteckeMit(a.originale)
       a.x = tx
@@ -1741,9 +1766,13 @@ export function Zeichenflaeche({ elemente, hintergrund, muster, kamera, werkzeug
       setVersteckt(new Set())
     }
     if (a.art === 'ziehen') {
+      window.clearTimeout(a.uhr)
       if (!abgebrochen && a.ziel && stand.current.mindmap) {
         // Mindmap: auf einen anderen Knoten gezogen – dort als Unterpunkt einreihen
         stand.current.mindmap.beiUmhaengen(a.originale[0].id, a.ziel)
+      } else if (!abgebrochen && a.dock && stand.current.concept?.beiAndocken) {
+        // Concept Map: an einen Begriff angedockt – auf Abstand rücken und verbinden
+        stand.current.concept.beiAndocken(a.originale[0].id, a.dock, a.dx, a.dy)
       } else if (!abgebrochen && Math.hypot(a.dx, a.dy) * k.zoom >= 2) {
         const neu = a.originale.map((el) => verschoben(el, a.dx, a.dy))
         neu.forEach(fest)

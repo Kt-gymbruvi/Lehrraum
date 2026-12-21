@@ -238,3 +238,66 @@ describe('Concept Map auf Schülergeräten (K3)', () => {
     expect(entsperreRahmen(andere)).toBe(andere)
   })
 })
+
+// ---------- Andocken (21.12.2026) ----------
+import { andockZiel, andockenBefehl } from '../kern/conceptmap.ts'
+
+describe('Begriff an einen anderen andocken', () => {
+  const mitte = (e: Element): [number, number] => {
+    const [l, o, r, u] = rahmen(e)
+    return [(l + r) / 2, (o + u) / 2]
+  }
+  it('findet den nahen Begriff derselben Map, nicht den fernen und keinen schon verbundenen', () => {
+    const { begriffe, el } = karte()
+    const [a, b] = begriffe
+    // a liegt im Pool direkt über b: schon ohne Verschieben nah
+    expect(andockZiel(el, a.id, 0, 0, 36)).toBe(b.id)
+    // weit nach rechts in die Arbeitsfläche: nichts in der Nähe
+    expect(andockZiel(el, a.id, 600, 0, 36)).toBeNull()
+    // Pfeil a → b gibt es schon: b ist kein Ziel mehr (der nächste Nachbar dagegen schon)
+    const verb = verbinde(el, a.id, b.id)
+    expect(andockZiel(verb, a.id, 0, 0, 36)).not.toBe(b.id)
+    // Elemente außerhalb einer Concept Map docken nie an
+    expect(andockZiel([{ ...a }, { ...b }], a.id, 0, 0, 36)).toBeNull()
+  })
+
+  it('rückt auf Abstand, verbindet in Zugrichtung und ist ein Rückgängig-Schritt', () => {
+    const { abschnitt, begriffe, el } = karte()
+    const [a, b] = begriffe
+    // b in die Arbeitsfläche, a rechts daneben fallen lassen
+    const zuerst = anwenden(el, { art: 'ersetzen', vorher: [b], nachher: [{ ...b, x1: b.x1 + 400, x2: b.x2 + 400, y1: b.y1 + 100, y2: b.y2 + 100 }] })
+    const b2 = zuerst.find((e) => e.id === b.id)!
+    const [, , br] = rahmen(b2)
+    const [bmx, bmy] = mitte(b2)
+    const [amx, amy] = mitte(a)
+    const dx = br + 20 + (rahmen(a)[2] - rahmen(a)[0]) / 2 - amx
+    const dy = bmy - amy
+    const r = andockenBefehl(zuerst, a.id, b.id, dx, dy)!
+    expect(r.verbinder.von).toBe(a.id)
+    expect(r.verbinder.nach).toBe(b.id)
+    const nach = anwenden(zuerst, r.befehl)
+    const a2 = nach.find((e) => e.id === a.id)!
+    expect(rahmen(a2)[0] - br).toBeCloseTo(170, 0) // Platz für das Verbindungswort
+    expect(mitte(a2)[1]).toBeCloseTo(bmy, 0)
+    expect(mitte(a2)[0]).toBeGreaterThan(bmx)
+    expect(conceptVon(nach, a.id)?.id).toBe(abschnitt.id) // bleibt in der Map
+    expect(nach.filter((e) => e.art === 'verbinder')).toHaveLength(1)
+    // ein Schritt zurück: alles wie vorher
+    const z = ausfuehren(zuerst, leererVerlauf(), r.befehl)
+    expect(z.elemente).toEqual(nach)
+    expect(rueckgaengig(z.elemente, z.verlauf).elemente).toEqual(zuerst)
+  })
+
+  it('weicht vom linken Rand auf die andere Seite aus und lässt den Abschnitt wachsen', () => {
+    const { abschnitt, begriffe, el } = karte()
+    const [a, b] = begriffe
+    // a links neben b (im Pool, ganz links) fallen lassen: links ist kein Platz
+    const r = andockenBefehl(el, a.id, b.id, -10, rahmen(b)[1] - rahmen(a)[1])!
+    const nach = anwenden(el, r.befehl)
+    const a2 = nach.find((e) => e.id === a.id)!
+    const neuA = nach.find((e) => e.id === abschnitt.id) as Abschnitt
+    expect(rahmen(a2)[0]).toBeGreaterThan(rahmen(b)[2])
+    expect(innen(neuA, a2)).toBe(true)
+    expect(andockenBefehl(el, a.id, a.id, 0, 0)).toBeNull()
+  })
+})

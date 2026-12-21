@@ -3,6 +3,10 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-21 – Concept Map: Begriffe andocken (Wunsch der Lehrkraft)
+- **Nah + kurz halten (0,5 s)** statt sofort bei Nähe – sonst entstehen beim Ordnen ungewollte Pfeile. **Begriff rückt auf Abstand** (Platz für Pfeil und Wort) statt liegen zu bleiben. **Pfeil vom gezogenen zum Ziel** wie beim Knopf „Verbinden“.
+- Fangbereich 48 Bildschirm-Pixel (36 war im Browser zu knapp).
+
 ## 2026-12-21 – Concept Map auf Schülergeräten (SPEC-maps, Etappe K3)
 - **Alle vier Verbesserungen** (Wahl der Lehrkraft): Rahmen sperren, Start mit Auswahl, Zeile „was fehlt“, Zählung in der Übersicht.
 - **Sperre nur auf dem Aufgabenblatt** (`fuerSchueler`), beim Übernehmen wieder frei – ohne neues Feld im Format. Folge: Ein Rahmen, den die Lehrkraft selbst gesperrt hatte, kommt entsperrt zurück (selten, mit einem Tipp wieder zu sperren). Verworfen: eigene Marke „vom Aufgabenblatt gesperrt“ (Formatänderung).

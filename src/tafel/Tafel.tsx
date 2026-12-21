@@ -64,7 +64,7 @@ import { lernangebotAnFreigabe } from '../speicher/freigabe.ts'
 import { ZETTEL_KNOPF_ID, type Startziel } from '../kern/modell.ts'
 import { Hintergrundwahl } from './Hintergrundwahl.tsx'
 import { Mapwahl } from './Mapwahl.tsx'
-import { aufraeumenBefehl, conceptStand, conceptVon, fragen as conceptFragen, standText, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
+import { andockenBefehl, aufraeumenBefehl, conceptStand, conceptVon, fragen as conceptFragen, standText, istBegriff, neueConceptMap, verbindeBefehl, vorschlaege as conceptVorschlaege, type Frage } from '../kern/conceptmap.ts'
 import { astFarbe, baumAb, istKern, ueberDemBlatt, umhaengenBefehl, klappBefehl, knotenDazu, loeschBefehl, mindmapVon, neueMindmap, ordnenBefehl as mindmapOrdnen, plaketten, sichtbar, textBefehl, type Wie } from '../kern/mindmap.ts'
 import type { Plakette } from './Zeichenflaeche.tsx'
 import { Instrumente } from './Instrumente.tsx'
@@ -732,7 +732,16 @@ export default function Tafel({ klasseId, pruefen = false, gast: gastRoh = false
     const st = conceptStand(seite.elemente)
     return st ? { text: standText(st), fertig: st.begriffe > 0 && !st.ohnePfeil && !st.ohneWort } : null
   }, [schueler, seite.elemente])
+  /** Begriff an einen anderen angedockt: auf Abstand, Pfeil, gleich das Verbindungswort schreiben */
+  const dockeAn = (id: string, zielId: string, dx: number, dy: number) => {
+    const r = andockenBefehl(seite.elemente, id, zielId, dx, dy)
+    if (!r) return
+    fuehreAus(r.befehl)
+    setAuswahl([r.verbinder.id])
+    setBearbeiten((b) => ({ id: r.verbinder.id, n: (b?.n ?? 0) + 1 }))
+  }
   const conceptAnbindung = {
+    beiAndocken: dockeAn,
     fragen: mapFragen,
     verbinden: verbindenVon,
     beiZiel: verbindeZu,

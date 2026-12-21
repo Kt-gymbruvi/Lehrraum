@@ -117,6 +117,16 @@ und Maus, am iPad und am SMART Board.
   `kern/blatt.ts`, `kern/sitzung.ts`, `tafel/Tafel.tsx`, `schueler/Freigabefenster.tsx`, `schueler/schueler.css`.
 - Handy: die Map erscheint dort sehr klein (≈ 17 %); Concept Maps sind fürs Tablet gedacht.
 
+## Andocken: Begriff an einen anderen ziehen (Wunsch der Lehrkraft, umgesetzt 21.12.2026)
+- Einen Begriff (allein) nah an einen anderen derselben Concept Map ziehen (Ränder höchstens 48 Bildschirm-Pixel
+  auseinander oder überlappend) und **etwa eine halbe Sekunde halten**: das Ziel bekommt einen orangen Rahmen.
+  Loslassen = **Pfeil vom gezogenen zum Ziel**, der gezogene Begriff **rückt auf Abstand** (waagerecht 170, senkrecht
+  110 Einheiten zwischen den Rändern, auf der Seite, von der er kam; links/oben über den Rahmen hinaus: andere Seite;
+  rechts/unten wächst der Abschnitt), danach öffnen sich die Wortvorschläge. Ein Rückgängig-Schritt.
+- Nur kurz vorbeiziehen oder ordnen verbindet nicht. Gibt es den Pfeil in dieser Richtung schon, färbt sich nichts.
+- Gilt an der Tafel der Lehrkraft und auf Schülergeräten. Code: `kern/conceptmap.ts` (`andockZiel`, `andockenBefehl`,
+  `ANDOCK_HALTEN`, `ANDOCK_NAH`), `tafel/Zeichenflaeche.tsx` (Halten, Hervorhebung), `tafel/Tafel.tsx`.
+
 ## Nicht Teil dieser Spezifikation
 - Mindmap/Concept Map auf der Bühne „Präsentieren“ (dort nur Stift, Radierer, Laser).
 - Import/Export in Fremdformate (FreeMind, XMind, CmapTools).
