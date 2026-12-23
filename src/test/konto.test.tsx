@@ -6,11 +6,12 @@ import { neueKlasse, namenAusText } from '../kern/klassen.ts'
 import { neueElementTafel } from './konto-hilfe.ts'
 import { Altbestand } from '../klassen/Altbestand.tsx'
 import Abmelden from '../konto/Abmelden.tsx'
+import { hole } from '../konto/Holen.tsx'
 import { abgleichInfo, entsperre, gleicheAb, merkeGeloescht } from '../speicher/abgleich.ts'
 import { meldeAbUndRaeumeAuf, sichereAlles, ungesichertes } from '../speicher/abmelden.ts'
 import { ladeFarbplaetze, ladeFreieTafel, ladeKlassen, loescheKlasse, merkeFarbplaetze, merkeFreieTafel, schliesseFuerTests, speichereKlasse, speichereTafel } from '../speicher/datenbank.ts'
 import { seitenKonto, speicherName } from '../speicher/konto.ts'
-import { ladeBund } from '../speicher/schluesselbund.ts'
+import { ladeBund, speichereBund } from '../speicher/schluesselbund.ts'
 import { gleicheTafelAb } from '../speicher/tafelabgleich.ts'
 
 const NAME = 'sb-probe-auth-token'
@@ -187,6 +188,24 @@ describe('Abmelden', () => {
     await entsperre('ada-geheim')
     expect(await namen()).toEqual(['7a'])
     expect(welt.konten.ada.tafeln.has('frei')).toBe(true)
+  })
+
+  it('holt nach dem nächsten Anmelden die Klassen für die Startseite, ohne dass „Meine Klassen“ geöffnet wird', async () => {
+    await melde('ada')
+    await entsperre('ada-geheim', { neu: true })
+    await speichereKlasse(klasse('7a'))
+    await sichereAlles()
+    const bund = await ladeBund()
+    await meldeAbUndRaeumeAuf()
+    await melde('ada')
+    const sag = vi.fn()
+    await hole(sag) // noch ohne Passwort
+    expect(sag.mock.calls).toEqual([['fehler']])
+    await speichereBund(bund!.basis) // wie nach der Passworteingabe auf der Startseite
+    sag.mockClear()
+    await hole(sag)
+    expect(sag.mock.calls).toEqual([['klassen'], ['fertig']])
+    expect(await namen()).toEqual(['7a'])
   })
 
   it('warnt ohne Verbindung, löscht nichts und meldet trotzdem ab', async () => {

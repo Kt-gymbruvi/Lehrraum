@@ -5,6 +5,7 @@ import { merkeThemen } from './speicher/jahresplan.ts'
 import Jahresplanung from './jahresplan/Jahresplanung.tsx'
 import Klassen from './klassen/Klassen.tsx'
 import Abmelden from './konto/Abmelden.tsx'
+import Holen from './konto/Holen.tsx'
 import Mitmachen from './schueler/Mitmachen.tsx'
 import { istGast } from './speicher/gast.ts'
 import Tafel from './tafel/Tafel.tsx'
@@ -25,11 +26,11 @@ function TafelSeite({ pruefen = false }: { pruefen?: boolean }) {
 
 // „Bibliothek“ und weitere Bereiche kommen als eigene Routen dazu, sobald sie gebaut sind.
 export default function App() {
-  const abmelden = useLocation().pathname === '/abmelden' // dort nichts mehr auf das Gerät schreiben
+  const ohneThemen = ['/abmelden', '/holen'].includes(useLocation().pathname) // Abmelden schreibt nichts mehr, Holen rechnet selbst
   // Thema der Stunde für die Startseite auf diesem Gerät auffrischen (SPEC-thema-startseite); nicht für Gäste und Schüler
   useEffect(() => {
-    if (!istGast() && !abmelden) void merkeThemen(heuteISO()).catch(() => undefined)
-  }, [abmelden])
+    if (!istGast() && !ohneThemen) void merkeThemen(heuteISO()).catch(() => undefined)
+  }, [ohneThemen])
   return (
     <Routes>
       <Route path="/tafel" element={<TafelSeite />} />
@@ -37,6 +38,7 @@ export default function App() {
       <Route path="/klassen" element={<Klassen />} />
       <Route path="/jahresplan" element={<Jahresplanung />} />
       <Route path="/abmelden" element={<Abmelden />} />
+      <Route path="/holen" element={<Holen />} />
       <Route path="/mitmachen/:code/:schluessel" element={<Mitmachen />} />
       <Route path="*" element={<Navigate to="/tafel" replace />} />
     </Routes>
