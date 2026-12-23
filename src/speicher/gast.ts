@@ -15,14 +15,13 @@ export function istGast(): boolean {
   }
 }
 
-/** Name der Datenbank: Gäste bekommen eine eigene */
-export const datenbankName = () => (istGast() ? 'lehrraum-gast' : 'lehrraum')
+export const GAST_DATENBANK = 'lehrraum-gast'
 
 /** Leert die Gast-Datenbank (beim Start eines Gastbesuchs). Gelingt es nicht, wird trotzdem weitergemacht. */
 export function leereGastDatenbank(): Promise<void> {
   return new Promise((ok) => {
     try {
-      const a = indexedDB.deleteDatabase('lehrraum-gast')
+      const a = indexedDB.deleteDatabase(GAST_DATENBANK)
       a.onsuccess = a.onerror = a.onblocked = () => ok()
     } catch {
       ok()

@@ -19,6 +19,7 @@ import {
 } from '../kern/klassen.ts'
 import { b64, entschluessele, neuesSalz, unb64, verschluessele } from '../kern/tresor.ts'
 import { ladeKlassen, loescheKlasse, speichereKlasse, vorgang } from './datenbank.ts'
+import { mitKonten } from './konto.ts'
 import { merkeAusNotenbuch, merkeThemen } from './jahresplan.ts'
 import { heuteISO } from '../kern/zeitstrahl.ts'
 import { basisAus, ladeBund, loescheBund, schluesselAus, speichereBund, type Bund } from './schluesselbund.ts'
@@ -26,6 +27,7 @@ import { istAngemeldet, ladeTresor, loescheTafelZeile, serverVorhanden, sitzungG
 
 const ALTER_SCHLUESSEL = 'tresor-schluessel' // bis Etappe B: Schlüssel nur für Lehrraum (wird beim Start entfernt)
 const GELOESCHT = 'klassen-geloescht'
+const GESICHERT = 'klassen-gesichert' // Klassen und Löschungen, wie sie zuletzt auf dem Server lagen (für das Abmelden)
 const TAFEL_SCHLUESSEL = 'tafel-schluessel' // Kopie des Tafel-Schlüssels (Base64) – übersteht eine Passwortänderung
 
 // ---------- Tafel-Schlüssel (Etappe C) ----------
@@ -79,6 +81,13 @@ const speichereGeloescht = (g: Geloescht[]) => vorgang('einstellungen', 'readwri
 export async function merkeGeloescht(id: string): Promise<void> {
   const alt = (await ladeGeloescht()).filter((g) => g.id !== id)
   await speichereGeloescht([...alt, { id, am: new Date().toISOString() }])
+}
+
+/** Liegen alle Klassen und Löschungen dieses Geräts auf dem Server? */
+export async function klassenGesichert(): Promise<boolean> {
+  const [klassen, geloescht] = [await ladeKlassen(), await ladeGeloescht()]
+  if (!klassen.length && !geloescht.length) return true
+  return (await vorgang<unknown>('einstellungen', 'readonly', (l) => l.get(GESICHERT))) === JSON.stringify(klassenTresor(klassen, geloescht))
 }
 
 // ---------- Passwort ----------
@@ -199,6 +208,9 @@ async function einmal(): Promise<void> {
 
     for (let versuch = 0; versuch < 3; versuch++) {
       const [namenZeile, klassenZeile] = await Promise.all([ladeTresor('namen'), ladeTresor('klassen')])
+      // Ein älterer Bund ohne Konto, und hier gibt es noch nichts, woran er sich prüfen ließe: Er könnte von einer anderen
+      // Lehrkraft sein – ihr Passwort darf diesen Tresor nicht anlegen
+      if (mitKonten() && !bund.konto && !namenZeile && !klassenZeile) return setze({ stand: 'gesperrt', notenbuch: false })
       // Namensliste des Notenbuchs (fehlt sie, bleibt alles, wie es ist). Sie gilt: Passt der Bund nicht, ist er veraltet.
       let notenbuch: NotenbuchKlasse[] | null = null
       let auszugNotenbuch: unknown = null
@@ -242,7 +254,8 @@ async function einmal(): Promise<void> {
         await merkeThemen(heuteISO()).catch(() => undefined) // Thema der Stunde für die Startseite
       }
 
-      const neu = klassenTresor(await ladeKlassen(), erg.geloescht, tafelRoh)
+      const jetzt = await ladeKlassen()
+      const neu = klassenTresor(jetzt, erg.geloescht, tafelRoh)
       const bisher = server ? JSON.stringify(klassenTresor(server.klassen, server.geloescht, server.tafelSchluessel)) : null
       if (JSON.stringify(neu) !== bisher || !klassenZeile || klassenZeile.salt !== salz) {
         const box = await verschluessele(await schluesselAus(bund, salz), neu)
@@ -253,6 +266,7 @@ async function einmal(): Promise<void> {
           throw e
         }
       }
+      await vorgang('einstellungen', 'readwrite', (l) => l.put(JSON.stringify(klassenTresor(jetzt, erg.geloescht)), GESICHERT))
       if (tafelRoh) {
         if (lokalRoh !== tafelRoh) await vorgang('einstellungen', 'readwrite', (l) => l.put(tafelRoh, TAFEL_SCHLUESSEL))
         merkeTafelKey(tafelRoh)

@@ -2,15 +2,21 @@
 // Klassenfunk), Tresore, Tafeln und Dateien.
 // Schülernamen gehen nur verschlüsselt über den Server (Tresore, siehe unten). In Tests wird dieses Modul ersetzt.
 import type { AngebotOrdnung } from '../kern/material.ts'
+import { kontoGewechselt, seitenKonto, sitzungsName } from './konto.ts'
 import { db, supabase } from './supabase.ts'
 
 export const serverVorhanden = (): boolean => supabase !== null
 
 // ---------- Anmeldung der Lehrkraft ----------
+/** Angemeldet – und zwar mit dem Konto, dessen Speicher diese Seite geöffnet hat (sonst nie abgleichen) */
 export async function istAngemeldet(): Promise<boolean> {
   if (!supabase) return false
   const { data } = await supabase.auth.getSession()
-  return data.session !== null
+  return data.session !== null && data.session.user.id === seitenKonto()
+}
+/** Vor jedem Schreiben: Hat sich inzwischen ein anderes Konto angemeldet, geht nichts dorthin. */
+function nurEigenesKonto() {
+  if (kontoGewechselt()) throw new Error('Inzwischen ist ein anderes Konto angemeldet.')
 }
 
 /** Meldet Änderungen der Anmeldung (auch aus einem anderen Tab). Liefert die Funktion zum Abbestellen. */
@@ -19,8 +25,8 @@ export async function istAngemeldet(): Promise<boolean> {
 export function sitzungGespeichert(): boolean {
   if (!supabase) return false
   try {
-    const ref = new URL(import.meta.env.VITE_SUPABASE_URL as string).hostname.split('.')[0]
-    return window.localStorage.getItem(`sb-${ref}-auth-token`) !== null
+    const name = sitzungsName()
+    return !name || window.localStorage.getItem(name) !== null
   } catch {
     return true // im Zweifel nichts löschen
   }
@@ -35,6 +41,18 @@ export function beiAnmeldung(tun: (angemeldet: boolean) => void): () => void {
 export async function melde_an(email: string, passwort: string): Promise<void> {
   const { error } = await db().auth.signInWithPassword({ email, password: passwort })
   if (error) throw error
+}
+
+/** Meldet auf diesem Gerät ab – für alle Anwendungen der Plattform; gelingt auch ohne Netz */
+export async function melde_ab(): Promise<void> {
+  if (supabase) await Promise.race([supabase.auth.signOut({ scope: 'local' }).catch(() => undefined), new Promise((ok) => setTimeout(ok, 4000))])
+  try {
+    const name = sitzungsName()
+    if (name) window.localStorage.removeItem(name)
+    window.sessionStorage.removeItem('lernen-sitzung') // eigene Anmeldung der Lernübersicht in diesem Tab
+  } catch {
+    /* ohne Speicher gibt es keine Anmeldung */
+  }
 }
 
 // ---------- Tresore (lr_tresore): verschlüsselte Inhalte je Lehrkraft ----------
@@ -58,6 +76,7 @@ export async function ladeTresor(art: TresorArt | 'notenbuch'): Promise<TresorZe
 
 /** Speichert nur, wenn auf dem Server noch die Fassung `revErwartet` liegt (0 = noch keine); sonst TresorKonflikt. */
 export async function speichereTresor(art: TresorArt, revErwartet: number, salt: string, iv: string, daten: string): Promise<number> {
+  nurEigenesKonto()
   const { data, error } = await db().rpc('lr_tresor_speichern', { p_art: art, p_rev_erwartet: revErwartet, p_salt: salt, p_iv: iv, p_daten: daten })
   if (error) {
     if (/konflikt/.test(error.message ?? '')) throw new TresorKonflikt()
@@ -113,6 +132,7 @@ export async function ladeAlleTafelZeilen(): Promise<(TafelZeile & { tafel: stri
 
 /** Speichert nur, wenn auf dem Server noch die Fassung `revErwartet` liegt (0 = noch keine); sonst TresorKonflikt. */
 export async function speichereTafelZeile(tafel: string, revErwartet: number, iv: string, daten: string): Promise<number> {
+  nurEigenesKonto()
   const { data, error } = await db().rpc('lr_tafel_speichern', { p_tafel: tafel, p_rev_erwartet: revErwartet, p_iv: iv, p_daten: daten })
   if (error) {
     if (/konflikt/.test(error.message ?? '')) throw new TresorKonflikt()
@@ -122,11 +142,13 @@ export async function speichereTafelZeile(tafel: string, revErwartet: number, iv
 }
 
 export async function loescheTafelZeile(tafel: string): Promise<void> {
+  nurEigenesKonto()
   const { error } = await db().from('lr_tafeln').delete().eq('tafel', tafel)
   if (error) throw error
 }
 
 async function ordner(): Promise<string> {
+  nurEigenesKonto()
   const { data } = await db().auth.getSession()
   const id = data.session?.user.id
   if (!id) throw new Error('nicht angemeldet')

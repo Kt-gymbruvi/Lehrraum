@@ -35,6 +35,27 @@ async function merkeStand(kennung: string, rev: number, basis: unknown) {
 
 const gleich = (a: unknown, b: unknown) => stabil(a) === stabil(b)
 
+/** Alles auf diesem Gerät: Kennung → Inhalt */
+async function ladeLokal(): Promise<Map<string, { art: Art; wert: Wert }>> {
+  const lokal = new Map<string, { art: Art; wert: Wert }>()
+  for (const p of await ladeJahresplaene()) {
+    const k = planKennung(p.id)
+    if (k) lokal.set(k, { art: 'plan', wert: p })
+  }
+  for (const kal of await ladeAlleKalender()) lokal.set(kalenderKennung(kal.schuljahr), { art: 'kalender', wert: kal })
+  for (const v of await ladeSchulvorlagen()) {
+    const k = vorlageKennung(v.id)
+    if (k) lokal.set(k, { art: 'vorlage', wert: v })
+  }
+  return lokal
+}
+
+/** Zahl der Pläne, Kalender und Vorlagen, deren Stand noch nicht auf dem Server liegt */
+export async function ungesichertePlaene(): Promise<number> {
+  const stand = await ladeStand()
+  return [...(await ladeLokal())].filter(([k, l]) => !stand[k] || !gleich(stand[k].basis, l.wert)).length
+}
+
 export type JahresplanAbgleich =
   | { art: 'nur-hier' }
   | { art: 'ueberall'; geaendert: boolean; hinweis?: string }
@@ -69,17 +90,7 @@ async function abgleichen(): Promise<JahresplanAbgleich> {
       let zuNeu = 0
       const stand = await ladeStand()
 
-      // Gerät: Kennung → Inhalt
-      const lokal = new Map<string, { art: Art; wert: Wert }>()
-      for (const p of await ladeJahresplaene()) {
-        const k = planKennung(p.id)
-        if (k) lokal.set(k, { art: 'plan', wert: p })
-      }
-      for (const kal of await ladeAlleKalender()) lokal.set(kalenderKennung(kal.schuljahr), { art: 'kalender', wert: kal })
-      for (const v of await ladeSchulvorlagen()) {
-        const k = vorlageKennung(v.id)
-        if (k) lokal.set(k, { art: 'vorlage', wert: v })
-      }
+      const lokal = await ladeLokal()
       // Server: Kennung → Fassung
       const server = new Map<string, number>()
       for (const z of [...(await ladeTafelRevs(PLAN_PRAEFIX)), ...(await ladeTafelRevs(KALENDER_PRAEFIX)), ...(await ladeTafelRevs(VORLAGE_PRAEFIX))]) {

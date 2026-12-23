@@ -72,6 +72,7 @@
   color: var(--text-2);
   font-weight: 700;
 }
+.abgleich-hinweis .reihe,
 .klassen-karte .reihe {
   display: flex;
   flex-wrap: wrap;

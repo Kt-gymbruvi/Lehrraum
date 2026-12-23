@@ -3,6 +3,14 @@
 Neue Entscheidungen oben anfügen: Datum, Entscheidung, Grund, verworfene Alternativen.
 Grundsatzentscheidungen zur Plattform stehen in `../Kt-gymbruvi.github.io/docs/DECISIONS.md` (11.11.2026).
 
+## 2026-12-23 – Jedes Lehrkraft-Konto hat auf dem Gerät einen eigenen Speicher (Zustimmung der Lehrkraft)
+- **Grund:** Prüfung mit zwei erfundenen Lehrkräften am selben PC: Klassen und Namen blieben nach dem Abmelden sichtbar, die zweite Lehrkraft sah sie, der Abgleich lud sie in ihr Konto, und Löschen dort entfernte sie aus dem Konto der ersten.
+- **Eigene Datenbank je Konto** (`lehrraum-konto-<Kennung>`, `src/speicher/konto.ts`) statt einer Spalte „Konto“ an jedem Eintrag: Keine Abfrage kann vergessen werden. Ohne Anmeldung `lehrraum-ohne-konto` (freie Tafel), wird nie in ein Konto übernommen.
+- **Kein Umkopieren:** Der bisherige Speicher `lehrraum` bekommt einen Besitzer (localStorage `lehrraum-altbestand`). Automatisch nur bei einem Beleg: leer, seit der Anmeldung geändert oder Kennungen daraus liegen auf dem Server dieses Kontos. Sonst fragt „Meine Klassen“, ohne Namen zu zeigen.
+- **Das Konto steht beim Laden fest;** bei einem Wechsel lädt die Seite neu. Vor jedem Schreiben auf den Server wird das Konto noch einmal verglichen.
+- **Abmelden (`#/abmelden`)** sichert erst, meldet dann ab und leert den Gerätespeicher nur, wenn alles auf dem Server liegt. Sonst Warnung und nach 30 s Abmelden ohne Löschen. Verworfen: Abmelden verweigern (dann bliebe das Konto am Schul-PC offen).
+- **Der Schlüsselbund trägt das Konto** (`konto`, wahlfrei; Version bleibt 1).
+
 ## 2026-12-21 – Aufgabenblatt bei Concept Map vorbelegt
 - Häkchen „als Aufgabenblatt mitschicken“ ist gesetzt, wenn auf der gezeigten Seite eine Concept Map liegt (sonst wie bisher aus). Grund: ohne Häkchen kam bei der Lehrkraft nur ein leeres Blatt an. Verworfen: Häkchen immer an (bei anderen Seiten soll weiter ein leeres Blatt möglich sein, ohne umzudenken).
 

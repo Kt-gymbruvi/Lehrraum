@@ -1,6 +1,7 @@
 // Abgleich auf der Klassenseite: Stand in der Kopfzeile und – wenn nötig – Anmeldung oder Passwort.
 import { useEffect, useState, type FormEvent } from 'react'
 import { Anmeldung } from './Anmeldung.tsx'
+import { mitKonten } from '../speicher/konto.ts'
 import { abgleichInfo, beiAbgleich, entsperre, gleicheAb, type AbgleichInfo } from '../speicher/abgleich.ts'
 
 export function useAbgleich(): AbgleichInfo {
@@ -33,7 +34,7 @@ export function AbgleichHinweis({ info }: { info: AbgleichInfo }) {
   if (info.stand === 'abgemeldet')
     return (
       <section className="abgleich-hinweis" aria-label="Klassen auf allen Geräten">
-        <h2>Klassen auf allen Geräten</h2>
+        <h2>{mitKonten() ? 'Bitte anmelden' : 'Klassen auf allen Geräten'}</h2>
         <p>Mit dem Lehrkraft-Konto angemeldet erscheinen deine Klassen auf jedem Gerät – und die Lerngruppen aus dem Notenbuch kommen automatisch dazu.</p>
         {anmelden ? (
           <Anmeldung />

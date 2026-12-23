@@ -1,16 +1,18 @@
 // Schlüsselbund dieses Geräts – gemeinsam mit dem Notenbuch und der Startseite (gleiche Adresse, gleicher Speicher).
-//   IndexedDB „lehrraum-schluessel“, Lager „bund“, Eintrag „bund“: { version: 1, basis: CryptoKey, am: ISO-Zeit }
+//   IndexedDB „lehrraum-schluessel“, Lager „bund“, Eintrag „bund“: { version: 1, basis: CryptoKey, am: ISO-Zeit, konto? }
+// `konto` (seit 23.12.2026): Kennung des Lehrkraft-Kontos; für ein anderes Konto gilt der Bund als nicht vorhanden.
 // `basis` ist das Notenbuch-Passwort als nicht exportierbarer PBKDF2-Schlüssel: Daraus lassen sich die Schlüssel für
 // Notenbuch, Namensliste und Klassen ableiten (je eigenes Salz), das Passwort selbst lässt sich nie auslesen.
 // Wer das Passwort zuerst bekommt (Startseite, Tafel oder Notenbuch), legt den Bund an; Abmelden und „Auf diesem
 // Gerät sperren“ löschen ihn. Das Format ist in ../../docs/SPEC-tafeln-abgleich-pdf-tabelle.md beschrieben und
 // im Notenbuch (index.html) und auf der Startseite (gemeinsam/schluesselbund.js) gleich umgesetzt.
 import { RUNDEN, unb64 } from '../kern/tresor.ts'
+import { seitenKonto } from './konto.ts'
 
 const NAME = 'lehrraum-schluessel'
 const LAGER = 'bund'
 
-export type Bund = { version: 1; basis: CryptoKey; am: string }
+export type Bund = { version: 1; basis: CryptoKey; am: string; konto?: string }
 
 function oeffne(): Promise<IDBDatabase> {
   return new Promise((ok, fehler) => {
@@ -45,6 +47,7 @@ export async function ladeBund(): Promise<Bund | null> {
     const b = await vorgang<unknown>('readonly', (l) => l.get(LAGER))
     if (typeof b !== 'object' || b === null) return null
     const r = b as Bund
+    if (r.konto && r.konto !== seitenKonto()) return null // von einer anderen Lehrkraft
     return r.version === 1 && r.basis instanceof CryptoKey && typeof r.am === 'string' ? r : null
   } catch {
     return null
@@ -56,7 +59,8 @@ export const basisAus = (passwort: string): Promise<CryptoKey> =>
   crypto.subtle.importKey('raw', new TextEncoder().encode(passwort), 'PBKDF2', false, ['deriveKey'])
 
 export async function speichereBund(basis: CryptoKey): Promise<void> {
-  const b: Bund = { version: 1, basis, am: new Date().toISOString() }
+  const konto = seitenKonto()
+  const b: Bund = { version: 1, basis, am: new Date().toISOString(), ...(konto ? { konto } : {}) }
   await vorgang('readwrite', (l) => l.put(b, LAGER))
 }
 

@@ -362,6 +362,12 @@ export async function gleicheTafelAb(kennung: string, lokal: Tafelbild): Promise
   }
 }
 
+/** Liegt der Inhalt dieser Tafel auf dem Server? (leere, nie abgeglichene Tafeln zählen als gesichert) */
+export async function tafelGesichert(kennung: string, t: Tafelbild): Promise<boolean> {
+  const stand = (await ladeStand())[kennung]
+  return stand ? stand.pruef === (await pruefsumme(t)) : istLeer(t)
+}
+
 // ---------- Belegter Speicher und Aufräumen ----------
 export const SPEICHER_GRENZE = 1_000_000_000 // kostenloser Supabase-Tarif: 1 GB für Dateien
 

@@ -7,6 +7,7 @@
 //   klassen        – Klassen der Lehrkraft (Schlüssel: id)
 //   Die Bibliothek der Stunden liegt in „einstellungen“ unter „stunde:<Kennung>“ – so braucht es keine neue
 //   Datenbank-Version (die Startseite öffnet dieselbe Datenbank).
+// Jedes Lehrkraft-Konto hat auf dem Gerät eine eigene Datenbank (konto.ts).
 // Die Startseite der Plattform liest „klassen“ mit (gleiche Adresse, gleiche Datenbank) – nur lesend.
 import { pruefeAblage, type Ablage } from '../kern/ablage.ts'
 import { neueEinstellungen, pruefeEinstellungen, type Einstellungen } from '../kern/einstellungen.ts'
@@ -15,7 +16,8 @@ import { klassenName, pruefeKlasse, type Klasse } from '../kern/klassen.ts'
 import { pruefeBibStunde, zumSpeichern, type BibStunde } from '../kern/bibliothek.ts'
 import { neuesTafelbild, pruefeTafel, type Tafelbild } from '../kern/modell.ts'
 
-import { datenbankName, istGast, leereGastDatenbank } from './gast.ts'
+import { GAST_DATENBANK, istGast, leereGastDatenbank } from './gast.ts'
+import { speicherName, vergissKontoFuerTests } from './konto.ts'
 
 const VERSION = 3
 const LETZTE = 'letzte-tafel'
@@ -24,8 +26,8 @@ const FREIE = 'freie-tafel'
 let offen: Promise<IDBDatabase> | null = null
 
 function oeffne(): Promise<IDBDatabase> {
-  offen ??= (istGast() ? leereGastDatenbank() : Promise.resolve()).then(() => new Promise<IDBDatabase>((ok, fehler) => {
-    const anfrage = indexedDB.open(datenbankName(), VERSION)
+  offen ??= (istGast() ? leereGastDatenbank().then(() => GAST_DATENBANK) : speicherName()).then((name) => new Promise<IDBDatabase>((ok, fehler) => {
+    const anfrage = indexedDB.open(name, VERSION)
     anfrage.onupgradeneeded = () => {
       const db = anfrage.result
       if (!db.objectStoreNames.contains('tafeln')) db.createObjectStore('tafeln', { keyPath: 'id' })
@@ -207,8 +209,28 @@ export async function bitteUmDauerhaftenSpeicher(): Promise<boolean> {
   }
 }
 
+/**
+ * Beim Abmelden: Klassen, Tafeln, Dateien, Bibliothek und Pläne dieses Kontos vom Gerät nehmen. Es bleiben nur die
+ * Farbplätze und das zuletzt benutzte Werkzeug. Vorher prüfen, dass alles auf dem Server liegt (abmelden.ts).
+ */
+export async function leereSpeicher(): Promise<void> {
+  const db = await oeffne()
+  await new Promise<void>((ok, fehler) => {
+    const t = db.transaction(['tafeln', 'einstellungen', 'dateien', 'klassen'], 'readwrite')
+    for (const l of ['tafeln', 'dateien', 'klassen']) t.objectStore(l).clear()
+    const e = t.objectStore('einstellungen')
+    const alle = e.getAllKeys()
+    alle.onsuccess = () => {
+      for (const k of alle.result) if (k !== FARBPLAETZE && k !== WERKZEUGWAHL) e.delete(k)
+    }
+    t.oncomplete = () => ok()
+    t.onerror = t.onabort = () => fehler(t.error ?? new Error('Aufräumen fehlgeschlagen.'))
+  })
+}
+
 /** Nur für Tests: Verbindung schließen, damit die Datenbank gelöscht werden kann. */
 export async function schliesseFuerTests(): Promise<void> {
   if (offen) (await offen).close()
   offen = null
+  vergissKontoFuerTests()
 }

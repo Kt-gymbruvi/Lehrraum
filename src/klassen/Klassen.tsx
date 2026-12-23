@@ -28,8 +28,10 @@ import { MUSTER, MUSTERGRUPPEN } from '../kern/muster.ts'
 import { gleicheAb, merkeGeloescht, vergissSchluessel } from '../speicher/abgleich.ts'
 import { belegterSpeicher, SPEICHER_GRENZE } from '../speicher/tafelabgleich.ts'
 import { ladeKlassen, loescheKlasse, speichereKlasse } from '../speicher/datenbank.ts'
+import { mitKonten, seitenKonto } from '../speicher/konto.ts'
 import { beiAnmeldung } from '../speicher/server.ts'
 import { Symbol } from '../ui/Symbol.tsx'
+import { Altbestand } from './Altbestand.tsx'
 import { AbgleichHinweis, standText, useAbgleich } from './Abgleich.tsx'
 import './klassen.css'
 
@@ -62,6 +64,8 @@ export default function Klassen() {
   const [suche, setSuche] = useSearchParams()
   const erstesFeld = useRef<HTMLInputElement>(null)
   const abgleich = useAbgleich()
+  // Klassen mit Namen gehören immer zu einem Konto: Ohne Anmeldung gibt es hier nur die Anmeldung
+  const ohneKonto = mitKonten() && !seitenKonto()
 
   const laden = () =>
     ladeKlassen().then(
@@ -345,8 +349,9 @@ export default function Klassen() {
           </p>
         )}
         <AbgleichHinweis info={abgleich} />
-        {klassen === null && !fehler && <p className="hinweis">Klassen werden geladen …</p>}
-        {klassen && (
+        <Altbestand />
+        {!ohneKonto && klassen === null && !fehler && <p className="hinweis">Klassen werden geladen …</p>}
+        {!ohneKonto && klassen && (
           <>
             <ul className="klassen-liste">
               {aktiv.map(karte)}

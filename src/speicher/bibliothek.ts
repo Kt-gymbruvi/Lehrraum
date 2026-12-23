@@ -75,6 +75,17 @@ export async function legeStundeInBibliothek(stunde: Stunde, angaben: { fach: st
   return neu
 }
 
+/** Zahl der Stunden, deren Stand noch nicht auf dem Server liegt */
+export async function ungesicherteStunden(): Promise<number> {
+  const stand = await ladeStand()
+  let n = 0
+  for (const s of await ladeBibliothekLokal()) {
+    const st = stand[s.id]
+    if (st ? st.pruef !== (await pruefsumme(s)) : !s.geloescht) n++
+  }
+  return n
+}
+
 // ---------- Abgleich ----------
 export type BibAbgleich =
   | { art: 'nur-hier' }
