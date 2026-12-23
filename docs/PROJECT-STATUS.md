@@ -9,7 +9,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
-## `#/holen`: Klassen für die Startseite laden (23.12.2026) – nicht veröffentlicht (Zweig `konten-trennen`)
+## `#/holen`: Klassen für die Startseite laden (23.12.2026) – veröffentlicht am 23.12.2026
 - `konto/Holen.tsx`: von der Startseite unsichtbar geladen, holt Klassen und Jahresplanung und rechnet das Thema der Stunde. Vor der Startseite veröffentlichen. Getestet: `konto.test.tsx` +1.
 
 ## Speicher je Konto und aufräumendes Abmelden – veröffentlicht am 23.12.2026
