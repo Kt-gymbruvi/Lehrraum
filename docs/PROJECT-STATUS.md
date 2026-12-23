@@ -9,7 +9,7 @@ Etappe 4 „Stift“ (Teil 1 und 2) und Etappe 5 (Laserpointer, Einstellungen me
 **PDF-Seiten drehen und entfernen** ist veröffentlicht (14.11.2026) und bringt **Datenmodell Version 4**: auf jedem Gerät die Seite einmal neu laden, bevor dort weitergearbeitet wird.
 
 
-## Speicher je Konto und aufräumendes Abmelden (23.12.2026) – nicht veröffentlicht (Zweig `konten-trennen`)
+## Speicher je Konto und aufräumendes Abmelden – veröffentlicht am 23.12.2026
 - Gehört zu den gleichnamigen Zweigen in `Notenbuch` und `Kt-gymbruvi.github.io`. **Reihenfolge beim Veröffentlichen: erst Lehrraum und Notenbuch, dann die Startseite** (ihr Abmelden-Knopf führt auf `#/abmelden`).
 - Neu: `speicher/konto.ts`, `speicher/abmelden.ts`, `konto/Abmelden.tsx`, `klassen/Altbestand.tsx`. „Meine Klassen“ zeigt ohne Anmeldung nur die Anmeldung.
 - Getestet: `konto.test.tsx` (9 Tests), gesamt 70 Dateien, 916 Tests grün, Build grün; Probelauf im echten Browser mit allen drei Anwendungen, nachgestelltem Server und erfundenen Konten (`../Lehrraum-Trennung/pruefen-konten.mjs`, 75 Prüfpunkte).
